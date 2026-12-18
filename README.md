@@ -1,12 +1,12 @@
+![漫游犀浦实机画面 · 从犀湖上空望向图书馆、虹桥和教学区](docs/tour/xipu-campus.png)
+
 # 漫游犀浦 · 三维西南交大
 
 我想试试，能不能只用代码搭一座可以走进去的大学。于是我把西南交通大学犀浦校区做进了浏览器。这个项目用于学习 Three.js 和三维交互开发，从拆解建筑、编写代码到调试漫游和制作演示，**全程使用 GPT6.3Astra 完成**。
 
 从犀湖看过去，图书馆的玻璃幕墙倒映在水里。你可以走上台阶，穿过阅览厅，一直走到临湖露台。等到天色暗下来，回到天佑斋 108，打开台灯，把刚拍的校园照挂在床头。
 
-**[下载离线网页](https://github.com/mukiiiina/swjtu-3d/releases/download/v4.1.0/Xipu-Campus.html)　·　[完整演示视频](https://github.com/mukiiiina/swjtu-3d/releases/download/v4.1.0/Xipu-Tour.mp4)　·　[建筑模型 GLB](https://github.com/mukiiiina/swjtu-3d/releases/download/v4.1.0/Xipu-Architecture.glb)　·　[建模笔记](docs/modeling.md)**
-
-[![晚霞中的犀湖与图书馆，点击下载完整演示视频](docs/tour/twilight.webp)](https://github.com/mukiiiina/swjtu-3d/releases/download/v4.1.0/Xipu-Tour.mp4)
+**[下载离线网页](https://github.com/mukiiiina/swjtu-3d/releases/download/v4.1.0/Xipu-Campus.html)　·　[完整演示视频](https://github.com/mukiiiina/swjtu-3d/releases/download/v4.1.0/Xipu-Tour.mp4)　·　[建筑模型 GLB](https://github.com/mukiiiina/swjtu-3d/releases/download/v4.1.0/Xipu-Architecture.glb)　·　[建模笔记](docs/modeling.md)　·　[你是在哪里获取的 GPT？](#你是在哪里获取的-gpt)**
 
 > 个人学习作品，非校方出品。源码公开，**仅限非商业使用**。可免费运行、修改、Fork 和提交 PR。下载后无需登录，也不需要 GPT 账号或 API Key。
 
@@ -82,8 +82,8 @@
 | ![犀浦校区全景](docs/tour/overview.webp) | ![湖面映出图书馆立面](docs/tour/lake.webp) |
 | **主体育场** | **馆前长草坪与双花径** |
 | ![体育场和相邻运动设施](docs/tour/stadium.webp) | ![草坪两侧的粉色步道](docs/tour/avenue.webp) |
-
-![日落时的虹桥](docs/tour/bridge-dusk.webp)
+| **日落时的虹桥** | **晚霞中的犀湖与图书馆** |
+| ![日落时的虹桥](docs/tour/bridge-dusk.webp) | [![晚霞中的犀湖与图书馆，点击下载完整演示视频](docs/tour/twilight.webp)](https://github.com/mukiiiina/swjtu-3d/releases/download/v4.1.0/Xipu-Tour.mp4) |
 
 </details>
 
@@ -152,44 +152,29 @@ npm run dev
 
 ## Q&A
 
-<details>
-<summary><strong>你是在哪里获取的 GPT？</strong></summary>
+### 你是在哪里获取的 GPT？
 
-本次创作账号在 [Gravity Pass](https://gravity.cheesecat.app/c/CH-DKGTES) 采购。
+我做《漫游犀浦》用的 GPT 账号是在 **[Gravity Pass](https://gravity.cheesecat.app/c/CH-DKGTES)** 采购的。
 
-这是我的个人采购记录，链接带有推荐标识，使用该链接可能为我带来收益。下图是当时的第三方网站截图，页面宣传由该网站提供。请自行核实服务来源、账号安全和适用条款。**下载、运行和修改这个项目都无需购买任何服务。**
+> 这是第三方网站的推荐链接，我可能从中获得收益。下载、运行或修改这个项目都不需要购买账号。
 
-<img src="docs/images/gravity-pass.png" width="620" alt="图 1 · 创作账号采购时的 Gravity Pass 网站页面">
+<img src="docs/images/gravity-pass.png" width="720" alt="本次创作账号的采购页面 · Gravity Pass 网站截图">
 
-</details>
-
-<details>
-<summary><strong>为什么双击源码里的 index.html 看不到校园？</strong></summary>
+### 为什么双击源码里的 index.html 看不到校园？
 
 源码入口依赖 Vite 解析模块。只想体验时，请下载 [Xipu-Campus.html](https://github.com/mukiiiina/swjtu-3d/releases/download/v4.1.0/Xipu-Campus.html)。若提示 WebGL 2 无法启动，请更新浏览器和显卡驱动，打开硬件加速后重启浏览器。若行人和花瓣静止，按 `P` 恢复动态，系统的“减少动态效果”设置会影响初始状态。
 
-</details>
-
-<details>
-<summary><strong>为什么在 Blender 里看不到湖水和行人？</strong></summary>
+### 为什么在 Blender 里看不到湖水和行人？
 
 GLB 包含 75 个建筑分组和 211 张内嵌贴图，适合分组查看、编辑建筑和部分室内陈设。道路地表、湖面反射、花树、行人、车辆和交互逻辑由网页版运行。修改导出的 GLB 不会自动改写程序生成的校园。
 
-</details>
-
-<details>
-<summary><strong>照片和门牌保存在哪里？</strong></summary>
+### 照片和门牌保存在哪里？
 
 相机只截取三维画面，不会调用设备摄像头。门牌、物品状态和挂在墙上的一张照片保存在当前浏览器的本地存储中。更换浏览器、地址或端口可能无法读取原来的存档，清除网站数据会清掉这些记录。喜欢的照片请单独保存。
 
-</details>
-
-<details>
-<summary><strong>校园跟现实一样吗？能拿来导航吗？</strong></summary>
+### 校园跟现实一样吗？能拿来导航吗？
 
 位置和比例参考了[学校公开校园图](https://www.swjtu.edu.cn/xxgk/xydt.htm)及不同时期的照片。楼高、路网细节、室内和花期含有估算或创作，108 是虚拟房号，七号食堂按方案搭建。距离仅供模型体验，请勿用于实地导航、测绘或施工。
-
-</details>
 
 ## 非商业许可与贡献
 
