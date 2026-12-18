@@ -1,0 +1,654 @@
+import {walkX} from './promenade.js'
+import {zhixing} from './plan.js'
+import * as T from 'three'
+import {canvasMap,rng} from './kit.js'
+import {sunDir,wet} from './nature.js'
+import {METRES,localUnits} from './scale.js'
+
+// Models and speeds are in metres. Only road coordinates are in plan units.
+const unit=1/METRES, pi=Math.PI, tau=pi*2, sides=[-1,1]
+const {sin,cos,sqrt,abs,min,max,hypot}=Math
+const white=0xffffff, black=0x222733, dark=0x232027, steel=0x9eabb1
+const skin=0xe3ad86, shoe=0xf1eee7, glass=0x314451, amber=0xf1ad38
+const cube=new T.BoxGeometry()
+const sphere=new T.SphereGeometry(.5,8,6)
+const rod=new T.CylinderGeometry(.5,.5,1,7)
+const disk=new T.CylinderGeometry(.5,.5,1,16)
+const v=(x=0,y=0,z=0)=>new T.Vector3(x,y,z)
+
+// Closed elliptical sections for lightweight, smoothly shaded heads, clothing
+// and coachwork. Each section is [height, half width, half depth, centre z].
+function loft(rings,n=10,shape=1) {
+  const pos=[],index=[]
+  const signed=t=>Math.sign(t)*abs(t)**shape
+  for(const [j,[y,w,d,z=0]] of rings.entries()) {
+    for(let i=0;i<n;i++){
+      const a=tau*(i+.5)/n
+      pos.push(w*signed(sin(a)),y,z+d*signed(cos(a)))
+      if(!j)continue
+      const l=(j-1)*n+i,r=(j-1)*n+(i+1)%n
+      index.push(l,r,l+n,l+n,r,r+n)
+    }
+  }
+  const end=(rings.length-1)*n
+  for(let i=1;i<n-1;i++)index.push(0,i+1,i,end,end+i,end+i+1)
+  const g=new T.BufferGeometry()
+  g.setAttribute('position',new T.Float32BufferAttribute(pos,3))
+  g.setIndex(index)
+  g.computeVertexNormals()
+  return g
+}
+
+// Bake all rigid pieces into a single coloured buffer shared by every instance.
+function model() {
+  const points=[],normals=[],colors=[],indices=[]
+  const m=new T.Matrix4(),n=new T.Matrix3(),p=v(),q=new T.Quaternion()
+  function add(g,col,x=0,y=0,z=0,w=1,h=1,d=1,rx=0,ry=0,rz=0){
+    const c=new T.Color(col)
+    if(rx.isQuaternion)q.copy(rx)
+    else q.setFromEuler(new T.Euler(rx,ry,rz))
+    m.compose(v(x,y,z),q,v(w,h,d))
+    n.getNormalMatrix(m)
+    const {position,normal}=g.attributes,offset=points.length/3
+    for(let i=0;i<position.count;i++){
+      p.fromBufferAttribute(position,i).applyMatrix4(m)
+      points.push(p.x,p.y,p.z)
+      p.fromBufferAttribute(normal,i).applyNormalMatrix(n)
+      normals.push(p.x,p.y,p.z)
+      colors.push(c.r,c.g,c.b)
+    }
+    for(const i of g.index.array)indices.push(i+offset)
+  }
+  function line(a,b,r,c){
+    const dir=v(...b).sub(v(...a)),len=dir.length()
+    const rot=new T.Quaternion().setFromUnitVectors(v(0,1,0),dir.normalize())
+    add(rod,c,(a[0]+b[0])/2,(a[1]+b[1])/2,(a[2]+b[2])/2,r,len,r,rot)
+  }
+  function finish(){
+    const g=new T.BufferGeometry()
+    for(const [id,a] of [['position',points],['normal',normals],['color',colors]])
+      g.setAttribute(id,new T.Float32BufferAttribute(a,3))
+    g.setIndex(indices)
+    return g
+  }
+  return {add,line,finish,ball:(...args)=>add(sphere,...args),box:(...args)=>add(cube,...args)}
+}
+
+const looks=[
+  // Coat, hair, backpack, trim
+  [0x466b83,0x251e20,0x282933,0xc1c9c8],
+  [0xa14b3b,0x3c2c23,0x343d51,0xf4ece0],
+  [0xddd2b7,0x17191e,0x934c2d,0x845133],
+  [0x283849,0x211f20,0x495b54,0xa6b8cf],
+  [0xcf9447,0x433128,0x363538,0x684435],
+  [0x668171,0x242127,0xd2ac75,0xe2e0c9],
+  [0x8f96b7,0x231e22,0x373956,0xd7d8e3],
+  [0xdddfe1,0x241d20,0x1d334c,0x203b56],
+]
+const pants=[0x26313d,0x455464,0x393437,0x665850,0x324a68]
+const runners=[0,1,4,7]
+function torso(i,backpack=true) {
+  const [jacket,hair,pack,trim]=looks[i]
+  const {add,ball,box,line,finish}=model()
+  const open=i===1||i===5, long=i===2||i===3
+  add(loft([[long?-.118:-.032,.18,.119],[.065,.171,.136],[.22,.153,.112],
+    [.375,.188,.13,.008],[.463,.198,.105],[.508,.139,.083],[.53,.065,.06]],10),jacket)
+  if(open){
+    box(shoe,0,.24,.122,.10,.46,.013)
+    for(const s of sides)line([s*.05,.476,.101],[s*.062,.005,.133],.027,jacket)
+  } else {
+    line([0,.48,.109],[0,.02,.133],.008,trim)
+    box(trim,-.082,.367,.113,.041,.018,.01)
+  }
+  if(i===0||i===4||i===6)ball(trim,0,.482,-.067,.31,.151,.202)
+  if(i===3||i===7)ball(trim,0,.511,.019,.196,.124,.193)
+  add(rod,skin,0,.538,.018,.104,.141,.114)
+  add(loft([[.558,.039,.044,.055],[.605,.078,.084,.031],[.685,.092,.105,.012],
+    [.755,.082,.082,.008],[.78,.037,.04]],10),skin)
+  add(loft([[.68,.093,.09,-.011],[.724,.103,.116,.015],[.78,.09,.101,.003],
+    [.807,.057,.065,.004],[.813,.021,.032]],10),hair)
+  ball(hair,0,.66,-.054,.172,.179,.108)
+  if(i===1||i===6){
+    ball(hair,0,.715,-.112,.121,.123,.111)
+    ball(hair,0,.605,-.145,.096,.222,.081,.24)
+  }else if(i===2||i===5){
+    for(const s of sides)ball(hair,s*.083,.621,-.035,.064,.276,.152,.19)
+  }else if(i===4||i===7){
+    ball(pack,0,.768,.012,.217,.137,.244)
+    ball(pack,0,.737,.116,.175,.02,.164)
+  }
+  for(const s of sides){
+    ball(skin,s*.088,.652,.006,.031,.06,.037)
+    box(dark,s*.037,.661,.112,.016,.009,.007)
+    box(hair,s*.038,.683,.112,.033,.006,.008)
+    if(i%3===0)box(glass,s*.037,.66,.116,.059,.032,.007)
+  }
+  ball(skin,0,.646,.115,.026,.044,.035)
+  box(0x9c6457,0,.607,.113,.034,.005,.004)
+  if(backpack&&i!==5&&i!==3) {
+    add(loft([[.03,.128,.057],[.09,.154,.088],[.328,.145,.079],[.401,.105,.049]],8,.63),pack,0,0,-.174)
+    box(pack,0,.153,-.249,.204,.132,.061)
+    box(trim,0,.193,-.281,.157,.011,.008)
+    for(const s of sides){
+      line([s*.132,.21,.082],[s*.121,.49,.088],.032,pack)
+      line([s*.121,.49,.088],[s*.128,.513,-.059],.032,pack)
+      line([s*.128,.513,-.059],[s*.109,.302,-.169],.031,pack)
+    }
+  }
+  return finish()
+}
+
+function bicycle() {
+  const {box,line,ball,finish}=model()
+  const paint=0xe4ac27, a=[0,.34,-.53],b=[0,.319,-.018],c=[0,.879,-.166],d=[0,.812,.389]
+  for(const [u,t] of [[a,b],[a,c],[c,b],[b,d],[c,d],[d,[0,.34,.53]]]) line(u,t,.038,paint)
+  line(d,[0,1.078,.362],.037,steel)
+  line([-.25,1.078,.362],[.25,1.078,.362],.042,black)
+  line(c,[0,.958,-.173],.041,black)
+  ball(dark,0,.944,-.16,.188,.093,.276)
+  box(black,0,.836,.595,.364,.175,.234)
+  for(let i=0;i<3;i++)box(0x606d78,0,.831+.032*i,.596,.372,.012,.237)
+  return finish()
+}
+function bikeWheel(){
+  const {add,line,finish}=model()
+  add(new T.TorusGeometry(.313,.025,6,24),black,0,0,0,1,1,1,0,pi/2)
+  add(new T.TorusGeometry(.292,.012,4,24),steel,0,0,0,1,1,1,0,pi/2)
+  for(let i=0;i<6;i++){
+    const y=.288*sin(i*pi/6),z=.288*cos(i*pi/6)
+    line([0,y,z],[0,-y,-z],.007,steel)
+  }
+  add(disk,black,0,0,0,.097,.137,.097,0,0,pi/2)
+  return finish()
+}
+
+function tires(m,wheelbase,track,r) {
+  for(const s of sides)for(const end of sides){
+    const z=wheelbase*.5*end
+    m.add(disk,0x1d2024,track*s,r,z,r*2,.196,r*2,0,0,pi/2)
+    m.add(disk,steel,(track+.094)*s,r,z,r*1.41,.024,r*1.41,0,0,pi/2)
+    m.add(disk,0x4b5259,(track+.111)*s,r,z,r*1.17,.023,r*1.17,0,0,pi/2)
+    for(let i=0;i<4;i++)m.box(0xc3c7cc,(track+.125)*s,r,z,.014,r*1.27,.049,pi*i/4)
+  }
+}
+function car(col) {
+  const m=model()
+  const {add,box,ball}=m
+  add(loft([[.195,.81,1.99],[.323,.9,2.15],[.793,.918,2.17],[.959,.854,2.01]],20,.37),col)
+  add(loft([[.946,.863,1.604,-.183],[1.39,.72,1.04,-.188],[1.424,.704,.964,-.19]],16,.46),glass)
+  add(loft([[1.396,.74,1.058,-.188],[1.467,.68,.92,-.188]],16,.5),col)
+  for(const s of sides){
+    box(0x303540,.797*s,1.148,-.151,.055,.51,.116,0,0,s*.28)
+    box(col,.951*s,1.077,1.002,.222,.111,.133)
+    ball(0xfbe7bf,.618*s,.727,2.041,.459,.156,.216)
+    ball(0xc92322,.631*s,.731,-2.029,.475,.188,.217)
+    box(steel,s*.906,.818,.11,.034,.045,.242)
+    box(steel,s*.906,.818,-.939,.034,.045,.242)
+  }
+  box(black,0,.521,2.147,.856,.259,.064)
+  for(const s of sides)box(0x356296,0,.452,s*2.196,.49,.159,.026)
+  tires(m,2.783,.814,.329)
+  return m.finish()
+}
+
+// Xipu's white, open-sided electric shuttle. See docs/modeling.md.
+function shuttle() {
+  const m=model(),{add,box,line,ball}=m
+  const shell=0xf4f3eb
+  box(shell,0,.362,0,1.6,.19,4.83)
+  box(black,0,.235,0,1.273,.183,4.51)
+  box(shell,0,.636,-2.047,1.61,.399,.792)
+  add(loft([[.304,.792,.313],[.743,.809,.408],[.994,.758,.342]],16,.47),shell,0,0,2.09)
+  box(0x405969,0,1.456,2.174,1.421,1.148,.047,-.365)
+  add(loft([[1.977,.85,2.19],[2.042,.866,2.248],[2.108,.795,2.115]],16,.4),shell,0,0,-.193)
+  for(const s of sides){
+    line([.744*s,.89,2.396],[.744*s,1.988,1.959],.12,shell)
+    for(const z of [-2.324,-.708,.912])line([.774*s,.373,z],[.774*s,2,z],.049,steel)
+    for(const y of [1.049,1.234])line([s*.757,y,-2.32],[s*.757,y,-1.63],.048,steel)
+    line([s*.695,1.17,2.078],[s*.996,1.353,2.078],.048,shell)
+    ball(shell,s*.984,1.366,2.086,.172,.145,.155)
+    for(const x of [.445,.632]) {
+      add(disk,black,s*x,.755,2.465,.123,.049,.123,pi/2)
+      add(disk,x>.5?amber:0xffedbf,s*x,.755,2.494,.104,.016,.104,pi/2)
+    }
+    box(0xb63831,s*.564,.632,-2.45,.213,.126,.03)
+  }
+  for(let row=0;row<5;row++){
+    const z=1.525-row*.783
+    box(0xe1e0d8,0,.58,z,1.386,.27,.509)
+    box(0x586271,0,.744,z,1.379,.109,.458)
+    for(let i=-1;i<=1;i++){
+      const x=i*.461
+      box(0x424c5a,x,1.015,z-.216,.418,.56,.086,-.064)
+      if(row===0 ? i!==0 : (i+row*3)%4>0)continue
+      const jacket=looks[(row+2+i)%looks.length][0]
+      ball(jacket,x,1.054,z,.374,.604,.264)
+      ball(skin,x,1.455,z+.026,.18,.236,.21)
+      ball(dark,x,1.513,z,.20,.17,.242)
+      for(const s of sides) {
+        line([x+s*.142,1.195,z],[x+s*.146,.956,z+.19],.11,jacket)
+        line([x+s*.096,.819,z],[x+s*.097,.823,z+.3],.136,black)
+        line([x+s*.097,.823,z+.3],[x+s*.097,.464,z+.371],.107,black)
+      }
+    }
+  }
+  tires(m,3.449,.724,.317)
+  return m.finish()
+}
+
+// Smooth the corners of a closed itinerary and re-sample at near-constant
+// distances. Agents can then vary their speed without changing paths.
+function route(points,radius) {
+  const corners=points.map(([x,z])=>v(x,0,z))
+  const vertices=[]
+  corners.forEach((b,i)=>{
+    const a=corners[(i+corners.length-1)%corners.length],c=corners[(i+1)%corners.length]
+    const l=min(radius,.49*b.distanceTo(a),.49*b.distanceTo(c))
+    const start=b.clone().lerp(a,l/b.distanceTo(a))
+    const end=b.clone().lerp(c,l/b.distanceTo(c))
+    vertices.push(...new T.QuadraticBezierCurve3(start,b,end).getPoints(12))
+  })
+  vertices.push(vertices[0])
+  const lengths=[0]
+  for(let i=1;i<vertices.length;i++)lengths.push(lengths[i-1]+vertices[i-1].distanceTo(vertices[i]))
+  const length=lengths.at(-1),n=Math.ceil(length/.22)
+  const samples=[]
+  for(let i=0,j=0;i<n;i++){
+    const s=i*length/n
+    while(s>lengths[j+1])j++
+    samples.push(vertices[j].clone().lerp(vertices[j+1],(s-lengths[j])/(lengths[j+1]-lengths[j])))
+  }
+  const coords=samples.map((p,i)=>{
+    const dir=samples[(i+2)%n].clone().sub(samples[(i+n-2)%n]).normalize()
+    const next=samples[(i+4)%n].clone().sub(p).normalize()
+    return {x:p.x,z:p.z,u:dir.x,v:dir.z,bend:abs(dir.x*next.z-dir.z*next.x)}
+  })
+  coords.push(coords[0])
+  return {length,coords,rate:n/length}
+}
+
+function population(world) {
+  const rng0=rng(381),members=[]
+  const unresolved=[]
+  function flow(label,type,count,speed,path,radius,grouped=false){
+    const course=route(path,radius)
+    const margin=type==='walk'?(grouped?.34:.04):type==='bike'?.105:.45
+    // Test the whole swept lane before adding a moving object. The same
+    // collision index includes the tree trunks, railings and street furniture.
+    const fits=({x,z,u,v},d)=>{
+      const a=x+v*d,b=z-u*d
+      return !world.blocked(a,b)&&(!wet(a,b)||world.height(a,b)>0)
+    }
+    const check=p=>fits(p,0)&&fits(p,margin)&&fits(p,-margin)
+    const bad=course.coords.find(p=>!check(p))
+    if(bad) {
+      unresolved.push(label+' '+bad.x.toFixed(2)+','+bad.z.toFixed(2))
+      return
+    }
+    for(let i=0;i<count;i++){
+      const d=(i+.22+.5*rng0())*course.length/count
+      const pair=grouped&&rng0()<.43
+      for(let j=0;j<=(pair?1:0);j++) {
+        const index=Math.floor(rng0()*looks.length)
+        const height=.905+rng0()*.163
+        members.push({
+          type,course,speed,d:d+j*.19,lane:pair?(j?.245:-.245):(rng0()-.5)*.06,
+          index,phase:rng0(),height:type==='bike'?.98:height,
+          pants:pants[Math.floor(rng0()*pants.length)],
+        })
+      }
+    }
+  }
+  const walk=(name,n,points,r=1.2,group=true)=>flow(name,'walk',n,1.23+rng0()*.27,points,r,group)
+  const across=(a,b,z,r)=>[[a,z-r],[b,z-r],[b,z+r],[a,z+r]]
+  const along=(x,a,b,r)=>[[x+r,a],[x+r,b],[x-r,b],[x-r,a]]
+  const avenue=(a,b,r)=>[[a,-62-a*.1-r],[b,-62-b*.1-r],[b,-62-b*.1+r],[a,-62-a*.1+r]]
+  // North-south pedestrian mall, the library plaza and entrances to teaching.
+  walk('银杏道',63,avenue(-34,364,3.9),4)
+  walk('银杏道西段',14,avenue(-217,-124,1.5),2)
+  flow('林荫道单车','bike',24,3.97,avenue(-28,361,2.12),3.3)
+  flow('教学区小白龙','cart',6,4.45,avenue(-21,358,.87),2.6)
+  walk('图书馆台阶',10,along(0,-47,-23.6,4.8),3.4)
+  walk('图书馆广场',9,across(-19,19,-53,2),2)
+  walk('二教门廊',8,along(210,-78,-55.77,1.73))
+  walk('机车博物园',8,across(419,480,-126.9,1.22))
+  walk('南门北侧',8,across(500,531,-113-8.36*unit,.267),.6,false)
+  walk('南门南侧',7,across(501,530,-113+8.36*unit,.267),.6,false)
+  walk('竢实扬华碑',10,[[374,-89],[374,-111],[377,-114],[388,-114],
+    [390,-108],[390,-92],[387,-85.7],[375,-85.7]],2)
+  walk('钟亭',4,[[-238,-33],[-248,-33],[-248,-43],[-238,-43]],3,false)
+  for(const [x,z] of [[125,-57],[293,-71],[352,-66],[97,-95],[195,-102],[278,-101],[-145,-19]]) {
+    const from=-62-x*.1
+    walk(x+'教学楼口',3,along(x,from+Math.sign(z-from)*5,z,1.56))
+  }
+  // The rainbow bridge has three separate decks. Keep the centre lane open.
+  walk('虹桥步行',18,along(259,10,91,1.49),1.8)
+  walk('虹桥东侧',11,along(268,16,72,1.51))
+  flow('虹桥骑行','bike',9,3.53,along(250,-1,91,1.47),2)
+  walk('二号湖桥',7,along(184,26,76,1.18))
+  walk('北湖桥',6,along(-206,51,87,1.11))
+  walk('图书馆对岸',24,[[-110,89.8],[-37,90.8],[5,83.8],[39,72.8],[86,64.8],[142,69.8],
+    [142,71],[86,66],[39,74],[5,85],[-37,92],[-110,91]],3)
+  walk('湖边',14,[[146,70],[201,69],[267,67],[310,72.6],[310,74],[267,68.1],[201,70],[146,71]],2)
+  // Residential courtyards and cafeteria frontage.
+  walk('三食堂',17,across(155,231,265,1.65))
+  walk('天佑斋六栋',16,across(174,269,153.8,2.15))
+  walk('北区宿舍',12,across(-350,-202,154,.9))
+  walk('四食堂',12,across(-328,-175,265,1.61))
+  walk('南区宿舍',17,across(159,380,219,1.21))
+  walk('东门',13,[[79,-441],[72,-396],[68,-364],[69,-360],
+    [74,-396],[81,-441]],2)
+  for(const side of [-1,1]){
+    const path=(z,d)=>[walkX(side,z)+side*d,z]
+    walk(side<0?'旗台西侧步道':'旗台东侧步道',10,[path(-199,3.85),path(-83,3.85),path(-83,5.5),path(-199,5.5)],1)
+    walk(side<0?'草坪左花径':'草坪右花径',6,[path(-197,-.49),path(-85,-.49),path(-85,.49),path(-197,.49)],.5,false)
+  }
+  flow('生活区单车','bike',13,4.18,along(259,116,264,1.48),2.1)
+  flow('食堂单车','bike',8,3.79,across(160,379,265,3.1),3.1)
+  flow('南区单车','bike',10,4.27,along(137,130,311,1.67),2)
+  // Motor traffic stays on the asphalt network, away from the mall.
+  flow('南门车道','car',4,5.93,[[544,-111.97],[511,-111.97],[405,-100.5],
+    [405,-104.4],[515,-114.03],[544,-114.03]],3)
+  flow('东门车道','car',6,7.33,[[53,-487.2],[380,-428.3],[380,-423.1],[53,-482.4]],5.3)
+  flow('扬华大道','car',10,6.8,[[-151,110.5],[-141,110],[140,108],[352,104],
+    [352,100],[140,104],[-141,106],[-151,106.5]],4.8)
+  flow('生活区摆渡车','cart',4,4.23,across(155,380,154,.85),2.4)
+  const stops=[[-94,-222],...zhixing.slice(1,-2)]
+  flow('东区校车','cart',6,5.27,[...stops.map(([x,z])=>[x,z-1.7]),...stops.slice().reverse().map(([x,z])=>[x,z+1.7])],4)
+  walk('南端湖桥',6,along(334,39,92,1.24))
+  walk('东门广场',10,across(74,104,-447.8,1.6))
+  walk('综合楼门廊',7,across(-62,-27,-127.1,1.33),2)
+  walk('西门',9,along(111,300,343,2),2)
+  walk('北门',10,[[-347,-29.45],[-293,-37.82],[-293,-36.13],[-347,-27.88]],2)
+  // Same local oval and rotation as the track texture in sports.js. Use
+  // different lanes and pace for the two groups doing laps.
+  for(const [r,count,speed,label,ox,oz,angle] of [
+    [25.1,12,2.73,'南区体育场',-30,218,.28],
+    [27.65,9,3.21,'南区体育场',-30,218,.28],
+    [26,11,2.84,'南区运动场',484,247,.54],
+  ]) {
+    const oval=[]
+    const scale=localUnits(label)
+    for(const s of [1,-1])for(let i=0;i<=24;i++){
+      const a=(i/24-.5)*pi
+      const x=scale*s*(32+r*cos(a)),z=scale*s*r*sin(a)
+      oval.push([ox+x*cos(angle)-z*sin(angle),oz+x*sin(angle)+z*cos(angle)])
+    }
+    flow(label,'run',count,speed,oval,2.4)
+  }
+  return {members,unresolved}
+}
+
+function distantPerson() {
+  const m=model()
+  m.add(loft([[.843,.159,.137],[1.336,.212,.127],[1.486,.09,.09]],6),white)
+  m.add(loft([[1.459,.075,.086],[1.636,.113,.11],[1.73,.071,.101]],6),0x9f7355)
+  for(const s of sides){
+    m.box(0x4f5164,.09*s,.437,.077*s,.139,.859,.157,.18*s)
+    m.box(0xeeeeee,.201*s,1.118,.017,.096,.509,.123,-.26*s)
+  }
+  return m.finish()
+}
+
+// Past about 100 metres the wheels are only a few pixels across, and the
+// bike, rider and pedals can share a single rigid silhouette.
+function distantRider() {
+  const m=model()
+  const wheel=new T.TorusGeometry(.311,.031,3,12)
+  for(const s of sides) {
+    m.add(wheel,black,0,.34,.53*s,1,1,1,0,pi/2)
+    m.box(0x313540,.11*s,.686,-.08+s*.13,.151,.69,.17,.23*s)
+    m.box(0x53667a,.197*s,1.26,.226,.104,.524,.12,-.82)
+  }
+  m.box(0xeab739,0,.531,-.021,.065,.071,.93)
+  m.box(steel,0,.709,.46,.051,.745,.054,-.237)
+  m.box(black,0,.827,-.126,.058,.489,.068,-.085)
+  m.add(loft([[1.016,.147,.129,-.154],[1.45,.229,.13,.018],[1.566,.093,.088,.041]],6),0x637999)
+  m.add(loft([[1.539,.09,.078,.026],[1.675,.123,.112,.079],[1.81,.075,.106,.08]],6),0x926949)
+  m.box(0x242427,0,1.76,.07,.189,.115,.199)
+  m.box(0x3c3d41,0,.818,.589,.339,.162,.204)
+  return m.finish()
+}
+
+function distantShuttle(){
+  const m=model()
+  m.box(white,0,.417,0,1.62,.366,4.802)
+  m.box(white,0,.74,2.082,1.618,.432,.706)
+  m.box(glass,0,1.469,2.173,1.54,1.176,.066,-.365)
+  m.box(white,0,2.04,-.193,1.714,.132,4.456)
+  const tire=new T.CylinderGeometry(.32,.32,.198,8)
+  for(const s of sides) {
+    for(const z of [-2.33,-.708,.91])m.box(steel,.774*s,1.203,z,.071,1.589,.07)
+    for(const z of [-1.724,1.724])m.add(tire,black,.724*s,.319,z,1,1,1,0,0,pi/2)
+    m.box(black,s*.55,.741,2.439,.291,.104,.022)
+  }
+  for(let i=0;i<5;i++) {
+    m.box(0x586271,0,.875,1.329-.783*i,1.384,.713,.12)
+    if(i!==2) m.box(0x48474c,(i%3-1)*.39,1.2,1.533-.783*i,.312,.82,.22)
+  }
+  return m.finish()
+}
+
+function sneaker() {
+  const m=model()
+  m.add(loft([[-.063,.057,.129,.053],[-.011,.059,.137,.047],[.046,.05,.083,.011]],8),shoe)
+  m.add(loft([[-.077,.06,.139,.054],[-.057,.061,.139,.054]],8),0x757a80)
+  m.box(0x535665,0,.016,.091,.069,.012,.046,.28)
+  return m.finish()
+}
+
+// One instance stream per rigid shape. Only the visible prefix of each
+// attribute is sent to the GPU each frame.
+function library(group,n) {
+  const opaque=new T.MeshStandardMaterial({vertexColors:true,roughness:.81})
+  const smooth=new T.MeshStandardMaterial({roughness:.78})
+  const shadow=new T.MeshBasicMaterial({
+    map:canvasMap(64,64,c=>{
+      const g=c.createRadialGradient(32,32,0,32,32,31)
+      g.addColorStop(0,'#120d09eb')
+      g.addColorStop(.58,'#180e0999')
+      g.addColorStop(1,'#130e0700')
+      c.fillStyle=g
+      c.fillRect(0,0,64,64)
+    }),
+    transparent:true,depthWrite:false,opacity:.66,toneMapped:false,
+  })
+  const sign=new T.MeshBasicMaterial({map:canvasMap(512,64,c=>{
+    c.fillStyle='#282b2e'
+    c.fillRect(0,0,512,64)
+    c.font='bold 52px "Microsoft YaHei", sans-serif'
+    c.textBaseline='middle'
+    c.textAlign='center'
+    c.fillStyle='#ff614d'
+    c.fillText('校园交通 招手即停',256,34,502)
+  })})
+  const bins=[]
+  function batch(name,geometry,capacity=n,material=opaque) {
+    const m=new T.InstancedMesh(geometry,material,capacity)
+    m.instanceMatrix.setUsage(T.DynamicDrawUsage)
+    m.count=0
+    m.name=name
+    m.frustumCulled=false // The streaming pass already tests individual agents.
+    m.receiveShadow=!material.isMeshBasicMaterial
+    group.add(m)
+    bins.push(m)
+    return m
+  }
+  const limb=loft([[-.578,.123,.11],[-.481,.464,.44],[-.05,.506,.489],[.414,.454,.449],[.528,.281,.291]],8)
+  const parts={
+    torsos:looks.map((_,i)=>batch('学生 '+(i+1),torso(i))),
+    runner:runners.map(i=>batch('跑步 '+(i+1),torso(i,false),32)),
+    far:batch('远景行人',distantPerson()),
+    farRider:batch('远景单车',distantRider(),100),
+    shoe:batch('运动鞋',sneaker(),n*2),
+    limb:batch('衣袖与裤腿',limb,n*8,smooth),
+    hand:batch('手',sphere,n*2,smooth),
+    bike:batch('单车',bicycle(),100),
+    wheel:batch('车轮',bikeWheel(),200),
+    crank:batch('脚踏曲柄',cube,200,smooth),
+    cars:[0xe5e6e7,0x43627a,0x767a7f,0x9c3f36].map((c,i)=>batch('汽车 '+(i+1),car(c),30)),
+    cart:batch('小白龙',shuttle(),32),
+    farCart:batch('远景小白龙',distantShuttle(),32),
+    display:batch('小白龙车头',new T.PlaneGeometry(1.32,.153),32,sign),
+    shade:batch('接地投影',new T.PlaneGeometry(1,1).rotateX(-pi/2),n*2,shadow),
+  }
+  function begin(){
+    for(const m of bins)m.count=0
+  }
+  function end(){
+    for(const m of bins) {
+      m.visible=m.count>0
+      if(!m.visible)continue
+      for(const a of [m.instanceMatrix,m.instanceColor]) if(a){
+        a.clearUpdateRanges()
+        a.addUpdateRange(0,m.count*a.itemSize)
+        a.needsUpdate=true
+      }
+    }
+  }
+  return {parts,begin,end}
+}
+
+export {torso,looks,pants,skin,sneaker,loft,model}
+
+export function addLife(scene,world) {
+  const group=new T.Group()
+  group.name='校园生活'
+  const {members,unresolved}=population(world)
+  group.userData.population=members.reduce((a,b)=>(a[b.type]=(a[b.type]||0)+1,a),{})
+  group.userData.closedRoutes=unresolved
+  const {parts,begin,end}=library(group,members.length)
+  const root=new T.Matrix4(),local=new T.Matrix4(),clip=new T.Matrix4()
+  const scale=v(),position=v(),rotation=new T.Quaternion(),angles=new T.Euler()
+  const dir=v(),up=v(0,1,0),center=v(),frustum=new T.Frustum()
+  const colors=new Map(),facing=new T.Quaternion()
+  const bounds=new T.Sphere(center,1.95)
+  scene.add(group)
+  function put(mesh,color) {
+    const i=mesh.count++
+    local.premultiply(root)
+    mesh.setMatrixAt(i,local)
+    if(color!==undefined){
+      if(!colors.has(color))colors.set(color,new T.Color(color))
+      mesh.setColorAt(i,colors.get(color))
+    }
+  }
+  function part(mesh,x,y,z,sx=1,sy=1,sz=1,rx=0,ry=0,rz=0,color) {
+    rotation.setFromEuler(angles.set(rx,ry,rz,'YXZ'))
+    local.compose(position.set(x,y,z),rotation,scale.set(sx,sy,sz))
+    put(mesh,color)
+  }
+  function link(x,y,z,X,Y,Z,r,col,m=parts.limb) {
+    dir.set(X-x,Y-y,Z-z)
+    const len=dir.length()
+    rotation.setFromUnitVectors(up,dir.normalize())
+    position.set((x+X)/2,(y+Y)/2,(z+Z)/2)
+    local.compose(position,rotation,scale.set(r,len,r))
+    put(m,col)
+  }
+  function human(a,ride) {
+    const phase=(a.phase%1+1)%1
+    const run=a.type==='run'
+    const hipY=ride?1.042:run?.915+.058*cos((phase+.075)*2*tau):.905-.019*cos(phase*2*tau)
+    const hipZ=ride?-.156:0
+    const lean=ride?.345:run?.182:.045
+    const turn=ride?0:.085*sin(phase*tau)
+    const index=run?runners[a.index%4]:a.index
+    const coat=looks[index][0]
+    part(run?parts.runner[a.index%4]:parts.torsos[index],0,hipY,hipZ,1,1,1,lean,turn)
+    for(const s of sides) {
+      const f=(phase+(s>0?.5:0))%1
+      // Keep the planted foot moving backwards exactly one stride during
+      // stance. During swing, lift the toe and solve the knee position.
+      const stance=run?.355:.57
+      const t=max(0,(f-stance)/(1-stance)),lift=sin(t*pi)
+      let ay=.077+.128*lift,az=f<.57?.377-1.324*f:-.377+.754*t*t*(3-2*t)
+      if(run){
+        ay=.077+(.33+.118*cos(pi*t))*lift
+        az=f<stance?.369-2.08*f:-.369+.738*t*t*(3-2*t)-.221*sin(t*tau)
+      }else if(ride) {
+        const py=.319+.166*cos(f*tau),pz=-.018+.166*sin(f*tau)
+        link(.101*s,.319,-.018,.101*s,py,pz,.031,steel,parts.crank)
+        ay=py+.079
+        az=pz-.06
+      }
+      const dy=ay-hipY,dz=az-hipZ,d=hypot(dy,dz)
+      const knee=sqrt(max(0,.452**2-.25*d*d))/d
+      const ky=hipY+dy*.5+knee*dz,kz=hipZ+dz*.5-knee*dy
+      const x=s*(ride?.139:.095)
+      link(x,hipY,hipZ,x,ky,kz,.166,a.pants)
+      link(x,ky,kz,x,ay,az,.125,a.pants)
+      part(parts.shoe,x,ay,az,1,1,1,.255*lift)
+      // Opposing arm swing, with bent elbows and hands on the handlebars.
+      const reach=ride?0:run?-.52-.661*cos((f+.095)*tau):-.423*cos((f+.018)*tau)
+      const sy=hipY+.436*cos(lean),sz=hipZ+.436*sin(lean)-s*.194*turn
+      const ey=sy-(ride?.236:.3*cos(reach)),ez=sz+(ride?.155:.30*sin(reach))
+      const forearm=reach+(run?1.86:.27)
+      const wy=ride?1.078:ey-.25*cos(forearm),wz=ride?.361:ez+.25*sin(forearm)
+      link(.175*s,sy,sz,.213*s,ey,ez,.135,coat)
+      link(.213*s,ey,ez,.212*s,wy,wz,.102,coat)
+      part(parts.hand,.212*s,wy-(ride?0:.044),wz,.076,.124,.087,0,0,0,skin)
+    }
+    if(ride) {
+      part(parts.bike,0,0,0)
+      for(const s of sides)part(parts.wheel,0,.34,.53*s,1,1,1,a.travel/.336)
+    }
+  }
+  // Dynamic contact shadows plus a soft projection along the actual sun
+  // direction. No moving objects are baked into the cached static shadow map.
+  function groundShadow(yaw,kind) {
+    const foot=kind==='walk'||kind==='run',cycle=kind==='bike',motor=!foot&&!cycle
+    const u=sin(yaw),w=cos(yaw)
+    const sx=-(sunDir.x*w-sunDir.z*u),sz=-(sunDir.x*u+sunDir.z*w)
+    const len=hypot(sx,sz)/max(.38,sunDir.y)*(motor?1.12:1.43)
+    const a=Math.atan2(sx,sz)
+    const width=motor?2.34:.82,depth=motor?5.52:cycle?2.28:1.05
+    part(parts.shade,0,.027,0,width,1,depth)
+    part(parts.shade,sin(a)*len*.38,.023,cos(a)*len*.38,
+      motor?2.5:1.07,1,motor?depth:len+.92,0,motor?0:a)
+  }
+  function update(dt,camera) {
+    if(!group.visible)return
+    dt=Number.isFinite(dt)?min(.2,max(0,dt)):0
+    clip.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse)
+    frustum.setFromProjectionMatrix(clip)
+    begin()
+    for(const a of members) {
+      const {course,type}=a
+      const car=type==='car',cart=type==='cart',bike=type==='bike',motor=car||cart
+      const {bend}=course.coords[Math.floor(a.d*course.rate)]
+      const step=dt*a.speed*max(motor?.32:.68,1-bend*(motor?3.6:1.35))
+      a.d=(a.d+step*unit)%course.length
+      a.travel=(a.travel??0)+step
+      a.phase+=step/(bike?3.53:(type==='run'?2.08:1.324)*a.height)
+      const progress=a.d*course.rate,i=Math.floor(progress),f=progress-i
+      const p=course.coords[i],q=course.coords[i+1]
+      const u=p.u+f*(q.u-p.u),w=p.v+f*(q.v-p.v)
+      const x=p.x+f*(q.x-p.x)+w*a.lane,z=p.z+f*(q.z-p.z)-u*a.lane
+      center.set(x,.52,z)
+      const d=center.distanceToSquared(camera.position)
+      if(d>(motor?340:240)**2)continue
+      center.y=(world.height(x,z)+(type==='run'?.035:0))*unit
+      bounds.radius=motor?2.4:1.25
+      if(!frustum.intersectsSphere(bounds))continue
+      const yaw=Math.atan2(u,w)
+      facing.setFromAxisAngle(up,yaw)
+      const size=(motor?1:a.height)*unit
+      root.compose(center,facing,scale.setScalar(size))
+      if(cart&&d>91**2)part(parts.farCart,0,0,0)
+      else if(cart){
+        part(parts.cart,0,0,0)
+        part(parts.display,0,1.839,2.06,1,1,1,-.365)
+      }else if(car)part(parts.cars[a.index%4],0,0,0)
+      else if(bike&&d>57**2)part(parts.farRider,0,0,0)
+      else if(d>57**2 && type!=='run'){
+        part(parts.far,0,.018*sin(a.phase*tau*2),0,1,1,1,0,0,0,looks[a.index][0])
+      }else if(d>95**2 && type==='run'){
+        part(parts.far,0,.052*sin(a.phase*tau*2),0,1,1,1,.09,0,0,looks[runners[a.index%4]][0])
+      }else human(a,bike)
+      groundShadow(yaw,type)
+    }
+    end()
+  }
+  return {group,update}
+}

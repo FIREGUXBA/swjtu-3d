@@ -1,0 +1,28 @@
+{
+  "name": "swjtu",
+  "version": "4.1.0",
+  "description": "西南交通大学犀浦校区 · 三维校园漫游",
+  "scripts": {
+    "export:buildings": "node tools/export-buildings.mjs",
+    "test": "node tools/test-world.mjs && node tools/test-navigation.mjs",
+    "dev": "vite --host 127.0.0.1",
+    "build": "vite build && node tools/package.mjs",
+    "preview": "vite preview --host 127.0.0.1"
+  },
+  "repository": {"type":"git", "url":"git+https://github.com/mukiiiina/swjtu-3d.git"},
+  "author": "芝士奶盖猪 (mukiiiina)",
+  "license": "SEE LICENSE IN LICENSE",
+  "type": "module",
+  "dependencies": {
+    "lucide": "^0.553.0",
+    "three": "^0.180.0"
+  },
+  "devDependencies": {
+    "@napi-rs/canvas": "^1.2.1",
+    "gltf-validator": "^2.0.0-dev.3.10",
+    "sharp": "^0.35.6",
+    "vite": "^7.3.8",
+    "vite-plugin-singlefile": "^2.3.0"
+  },
+  "private": true
+}

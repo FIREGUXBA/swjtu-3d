@@ -1,0 +1,27 @@
+# Generated output and private source material
+/node_modules/
+/dist/
+/release/
+/previews/
+/texture-sources/
+/research/
+/film/
+/versions/
+/xhs*/
+/.claude/
+/.codex/
+/.skill/
+*.log
+*.zip
+*.mp4
+*.glb
+.env
+.env.*
+*.pem
+*.key
+*.local
+.npmrc
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/

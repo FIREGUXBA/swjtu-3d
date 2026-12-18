@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#193c4b">
+  <title>漫游犀浦 · 西南交通大学犀浦校区（个人作品）</title>
+  <link rel="icon" href="data:,">
+</head>
+<body>
+  <canvas id="scene" aria-label="西南交通大学犀浦校区三维场景"></canvas>
+  <div class="shade"></div>
+  <div id="pins"></div>
+  <div id="toast" role="status" class="glass" hidden></div>
+  <header>
+    <button id="brand" aria-label="返回图书馆全景" title="返回图书馆全景">
+      <span class="identity">漫游犀浦<small>个人作品 · 非官方</small></span>
+      <span id="campus">西南交通大学 · 犀浦校区</span>
+    </button>
+    <nav aria-label="视角与工具">
+      <div id="modes" class="glass">
+        <button id="aerial" class="active" title="俯瞰模式 F"><i data-icon="Bird"></i>俯瞰</button>
+        <button id="walk" title="步行模式 F"><i data-icon="Footprints"></i>步行</button>
+      </div>
+      <div class="glass" id="tools">
+        <button id="sun" title="切换日落光照" aria-label="切换光照"><i data-icon="Sun"></i></button>
+        <button id="snap" title="拍一张校园照片 · K" aria-label="拍照"><i data-icon="Camera"></i></button>
+        <button id="activity" title="暂停校园动态 P" aria-label="校园动态" aria-pressed="true"><i data-icon="Pause"></i></button>
+        <button id="draft" title="查看建筑线框" aria-label="建筑线框" aria-pressed="false"><i data-icon="Box"></i></button>
+        <button id="labels" title="隐藏地标" aria-label="显示或隐藏地标"><i data-icon="MapPin"></i></button>
+        <button id="help" title="操作说明" aria-label="操作说明"><i data-icon="CircleHelp"></i></button>
+        <button id="full" title="全屏" aria-label="全屏"><i data-icon="Maximize"></i></button>
+      </div>
+    </nav>
+  </header>
+  <div id="visits" class="glass" aria-label="常去地点">
+    <button id="overview" title="查看全校"><i data-icon="Scan"></i>全景</button>
+    <button id="flowers" hidden title="切换春夏 · C"><i data-icon="Flower2"></i>樱花长廊</button>
+    <button id="home" title="天佑斋 6 栋 108 · J"><i data-icon="KeyRound"></i>我的宿舍</button>
+  </div>
+  <div id="targets" hidden></div>
+  <section id="objects" class="glass" aria-label="宿舍物品" hidden></section>
+  <aside id="zoom" class="glass">
+    <button id="plus" aria-label="拉近" title="拉近"><i data-icon="Plus"></i></button>
+    <button id="minus" aria-label="拉远" title="拉远"><i data-icon="Minus"></i></button>
+    <button id="reset" aria-label="回到当前地标" title="重置视角 R"><i data-icon="Scan"></i></button>
+  </aside>
+  <section id="place" aria-label="地标切换">
+    <div id="sequence"><span id="num">01</span><span class="slash"></span><span id="total">100</span>
+      <div class="bar"><div></div></div><span id="district">校园漫游</span></div>
+    <div id="name"><h1>犀湖 · 图书馆</h1>
+      <button id="prev" title="上一个地标" aria-label="上一个地标"><i data-icon="ChevronLeft"></i></button>
+      <button id="next" title="下一个地标" aria-label="下一个地标"><i data-icon="ChevronRight"></i></button>
+    </div>
+    <div id="actions">
+      <button id="enter" class="pill"><i data-icon="DoorOpen"></i><span>进入阅览厅</span></button>
+      <button id="info" class="pill glass"><i data-icon="Images"></i><span>实景对照</span></button>
+    </div>
+  </section>
+  <div id="hint"></div>
+  <button id="mini" title="校园地图 M" aria-label="打开校园地图">
+    <canvas width="480" height="290"></canvas>
+    <span><i data-icon="Map"></i>校园地图<i data-icon="Expand"></i></span>
+  </button>
+  <button id="mobile-map" class="glass" aria-label="打开地图"><i data-icon="Map"></i></button>
+  <div id="joystick"><b></b></div>
+  <dialog id="modal">
+    <div id="modalhead"><h2></h2><button id="close" aria-label="关闭"><i data-icon="X"></i></button></div>
+    <div id="content"></div>
+  </dialog>
+  <div id="loading"><strong>漫游犀浦</strong><span>个人学习作品 · 场景和距离仅供体验</span><div></div></div>
+  <script id="dev-file-entry">if(location.protocol==="file:"){document.querySelector("#loading span").textContent="这是源码入口。请运行 npm run dev，或从 GitHub Releases 下载离线版。";const a=document.createElement("a");a.href="https://github.com/mukiiiina/swjtu-3d/releases/latest";a.textContent="下载离线版";a.style.cssText="pointer-events:auto;color:white";document.getElementById("loading").append(a)}</script>
+  <script type="module" src="./src/main.js"></script>
+</body>
+</html>
