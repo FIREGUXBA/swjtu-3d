@@ -1,0 +1,28 @@
+import {makeWorld} from '../kit.js'
+import {hallHalfWidth} from './layout.js'
+
+// Only the central terrace has overlapping walkable decks. Use the same
+// collision grids and capsule padding as the campus, one grid per level.
+const terraces=new WeakMap()
+
+export function registerDecks(kit,mid,height){
+  const lower=makeWorld(),upper=makeWorld()
+  kit.floor(height)
+  terraces.set(kit.group,{mid,height,lower,upper})
+  return {below:lower.obstruct,above:upper.obstruct}
+}
+
+export function libraryNavigation(scene,world){
+  const decks=terraces.get(scene.getObjectByName('图书馆'))
+  if(!decks)return world
+  const {height,mid,lower,upper}=decks
+  return {
+    height(x,z,from){return height(x,z,from)??world.height(x,z)},
+    blocked(x,z,feet){
+      if(world.blocked(x,z))return true
+      if(Math.abs(x)>hallHalfWidth+.5||z<-.5||z>11)return false
+      const grid=(feet??world.height(x,z))<mid?lower:upper
+      return grid.blocked(x,z)
+    }
+  }
+}

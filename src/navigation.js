@@ -19,6 +19,7 @@ export function navigation(camera,canvas,world,onChange,scene){
   const ray=new T.Raycaster(), screen=new T.Vector2(), ground=new T.Plane(v(0,1,0),0)
   const desired={yaw:0,pitch:0,zoom:0,x:0,z:0}
   let walking=false,id=0,radius=1,yaw=0,pitch=0,goal=null,tween=null,bookmark=null
+  let preview=null
   let crouch=0,rising=false
   let vx=0,vz=0,previousTime=null,opacity=1,toastTimer,tapTime=-Infinity
   camera.rotation.order='YXZ'
@@ -40,17 +41,17 @@ export function navigation(camera,canvas,world,onChange,scene){
     if(canvas.style)canvas.style.opacity=value===1?'':String(value)
   }
   function blocked(x,z,h){
-    return x< -692 || x>581 || z< -500 || z>358 || world.blocked(x,z) || (h<=0&&wet(x,z))
+    return x< -692 || x>581 || z< -500 || z>358 || world.blocked(x,z,h) || (h<=0&&wet(x,z))
   }
-  function can(x,z,from){
-    const h=world.height(x,z)
-    return abs(h-from)<.47 && !blocked(x,z,h)
+  function stepHeight(x,z,from){
+    const h=world.height(x,z,from)
+    return abs(h-from)<.47 && !blocked(x,z,h)?h:null
   }
   // Seek a clear apron near each map-only marker once, after all the
   // building footprints and trees have registered their collision shapes.
   for(const s of spots.filter(s=>s.exterior)){
     const [x,z,tx,ty,tz]=s.walk
-    const clear=(u,v)=>[[0,0],[.6,0],[-.6,0],[0,.6],[0,-.6]].every(([i,j])=>can(u+i,v+j,0))
+    const clear=(u,v)=>[[0,0],[.6,0],[-.6,0],[0,.6],[0,-.6]].every(([i,j])=>stepHeight(u+i,v+j,0)!==null)
     if(clear(x,z))continue
     search:for(let r=.6;r<55;r+=.6)for(let a=0;a<32;a++){
       const u=x+r*cos(a*Math.PI/16),v=z+r*sin(a*Math.PI/16)
@@ -68,7 +69,7 @@ export function navigation(camera,canvas,world,onChange,scene){
     }
     return best
   }
-  function preset(index,walk,point){
+  function preset(index,walk,point,floor){
     // Frame the window-side desk inside a portrait view, leaving room for the HUD.
     const location=spots[index]
     if(camera.aspect<1.08&&location.portrait&&point===location.inside)point=location.portrait
@@ -76,7 +77,7 @@ export function navigation(camera,canvas,world,onChange,scene){
     const [a,b,c,u,h,w]=spots[index].view
     const center=walk?v(tx,ty/METRES,tz):v(u,h/METRES,w)
     const offset=walk?clamp(height,.68,2.1)-1.68:0
-    const dst=walk?v(x,eye(world.height(x,z)+offset),z):v(a,b,c)
+    const dst=walk?v(x,eye((floor??world.height(x,z))+offset),z):v(a,b,c)
     const d=dst.sub(center)
     if(!walk)d.multiplyScalar(location.short==='全景'?clamp(1.46/camera.aspect,1,4.1):clamp(1.36/camera.aspect,1,1.82))
     const r=d.length()||1
@@ -118,13 +119,13 @@ export function navigation(camera,canvas,world,onChange,scene){
   // unbridged water or a step too high to climb. Never loft through a roof.
   function walkableLine(a,b){
     const count=Math.max(1,Math.ceil(a.distanceTo(b)/.065))
-    let h=world.height(a.x,a.z)
+    let h=world.height(a.x,a.z,a.y*METRES-1.68)
     for(let i=0;i<=count;i++){
       const x=lerp(a.x,b.x,i/count),z=lerp(a.z,b.z,i/count)
-      if(!can(x,z,h))return false
-      h=world.height(x,z)
+      h=stepHeight(x,z,h)
+      if(h===null)return false
     }
-    return true
+    return abs(h-world.height(b.x,b.z,b.y*METRES-1.68))<.47
   }
   function airPoint(out,a,b,t,peak){
     const f=ease(t)
@@ -143,6 +144,10 @@ export function navigation(camera,canvas,world,onChange,scene){
     return true
   }
   function travel(end,instant){
+    if(import.meta.env?.DEV){
+      preview?.()
+      preview=end.onLeavePreview??null
+    }
     const start=snapshot(),a=start.pos,b=end.pos,d=a.distanceTo(b)
     const turn=deltaAngle(start.yaw,end.yaw)
     const angle=hypot(turn,end.pitch-start.pitch)
@@ -186,12 +191,13 @@ export function navigation(camera,canvas,world,onChange,scene){
     bookmark=!instant&&!walk&&current.walk&&index===current.id?current:null
     travel(next,instant)
   }
-  function pose(point,instant=false){
+  function pose(point,instant=false,from){
     if(!point||![5,6].includes(point.length)||!point.every(Number.isFinite))return false
     const [x,z]=point
-    if(blocked(x,z,world.height(x,z)))return false
+    const h=world.height(x,z,from)
+    if(blocked(x,z,h))return false
     bookmark=null
-    travel(preset(id,true,point),instant)
+    travel(preset(id,true,point,h),instant)
     return true
   }
   const nextStep=v()
@@ -203,7 +209,7 @@ export function navigation(camera,canvas,world,onChange,scene){
       // A sliding door may have started closing since this path was chosen.
       nextStep.lerpVectors(a.pos,b.pos,f)
       if(!walkableLine(p,nextStep)){
-        if(blocked(b.pos.x,b.pos.z,world.height(b.pos.x,b.pos.z)))stop()
+        if(blocked(b.pos.x,b.pos.z,world.height(b.pos.x,b.pos.z,b.pos.y*METRES-1.68)))stop()
         else travel(b,false)
         return
       }
@@ -224,7 +230,7 @@ export function navigation(camera,canvas,world,onChange,scene){
       if(t.kind==='ground'){
         p.copy(nextStep)
         crouch=lerp(a.offset,b.offset,f)
-        p.y=eye(world.height(p.x,p.z)+crouch)
+        p.y=eye(world.height(p.x,p.z,last*METRES-1.68)+crouch)
         offset=clamp((last-p.y)*exp(-dt*24),-.095,.095)
       }else{
         airPoint(p,a.pos,b.pos,f,t.peak)
@@ -238,21 +244,23 @@ export function navigation(camera,canvas,world,onChange,scene){
     updateView(offset)
   }
 
-  function move(dx,dz){
+  function move(dx,dz,h){
     const x0=p.x,z0=p.z
-    let h=world.height(p.x,p.z)
     const n=Math.ceil(hypot(dx,dz)/.075)||1
     dx/=n;dz/=n
     for(let i=0;i<n;i++){
-      if(dx&&can(p.x+dx,p.z,h)){p.x+=dx;h=world.height(p.x,p.z)}
-      if(dz&&can(p.x,p.z+dz,h)){p.z+=dz;h=world.height(p.x,p.z)}
+      const hx=dx?stepHeight(p.x+dx,p.z,h):null
+      if(hx!==null){p.x+=dx;h=hx}
+      const hz=dz?stepHeight(p.x,p.z+dz,h):null
+      if(hz!==null){p.z+=dz;h=hz}
     }
-    if(hypot(p.x-x0,p.z-z0)<1e-8){goal=null;return}
+    if(hypot(p.x-x0,p.z-z0)<1e-8){goal=null;return h}
     if(crouch)rising=true
     const near=nearest(p.x,p.z,29)
     if(near!==-1&&near!==id){
       id=near;bookmark=null;onChange()
     }
+    return h
   }
   function zoom(mult){
     if(walking||!Number.isFinite(mult)||mult<=0)return
@@ -264,7 +272,7 @@ export function navigation(camera,canvas,world,onChange,scene){
     desired.z=clamp(desired.z+dz,-500,355)
   }
   function tilt(delta){
-    desired.pitch=clamp(desired.pitch+delta,-1.54,walking?1.54:-.015)
+    desired.pitch=clamp(desired.pitch+delta,-1.54,walking||preview?1.54:-.015)
   }
   const has=key=>Number(keys.has(key))
   function moving(){
@@ -312,12 +320,13 @@ export function navigation(camera,canvas,world,onChange,scene){
     if(abs(vz)<.00015)vz=0
     if(walking){
       const last=p.y+(rig?.position.y??0)
-      if(dx||dz)move(dx,dz)
+      const h=world.height(p.x,p.z,p.y*METRES-1.68-crouch)
+      const floor=dx||dz?move(dx,dz,h):h
       if(rising){
         crouch*=exp(-dt*12)
         if(abs(crouch)<.0001||still){crouch=0;rising=false}
       }
-      p.y=eye(world.height(p.x,p.z)+crouch)
+      p.y=eye(floor+crouch)
       const offset=still?0:clamp((last-p.y)*exp(-dt*22),-.13,.13)
       updateView(offset)
     }else{
@@ -353,10 +362,10 @@ export function navigation(camera,canvas,world,onChange,scene){
     const buildings=scene.children.filter(o=>o.isGroup&&o.name!=='远景'&&!o.userData.dynamic)
     const hit=ray.intersectObjects(buildings,true)[0],floor=r.intersectPlane(ground,v())
     const q=hit&&(!floor||hit.distance<p.distanceTo(floor)+.5)?hit.point:floor
-    if(!q||!can(q.x,q.z,q.y*METRES))return notice('请选择空旷的路面、草地或桥面')
+    const h=q?stepHeight(q.x,q.z,q.y*METRES):null
+    if(h===null)return notice('请选择空旷的路面、草地或桥面')
     const index=nearest(q.x,q.z)
-    const h=world.height(q.x,q.z)+1.68
-    const dst=preset(index,true,[q.x,q.z,q.x-8*sin(yaw),h-.32*METRES,q.z-8*cos(yaw)])
+    const dst=preset(index,true,[q.x,q.z,q.x-8*sin(yaw),h+1.68-.32*METRES,q.z-8*cos(yaw)],h)
     bookmark=null
     travel(dst,false)
   })
@@ -437,5 +446,10 @@ export function navigation(camera,canvas,world,onChange,scene){
     get walking(){return walking},get id(){return id},
     get flying(){return !!tween},get moving(){return moving()},
     get center(){return walking?p:target},get radius(){return radius}}
+  if(import.meta.env?.DEV)nav.orbit=(index,pos,center,onLeavePreview)=>{
+    const delta=pos.clone().sub(center),r=delta.length()
+    travel({id:index,walk:false,offset:0,pos,center,r,onLeavePreview,
+      yaw:Math.atan2(delta.x,delta.z),pitch:-Math.asin(delta.y/r)},true)
+  }
   return nav
 }
