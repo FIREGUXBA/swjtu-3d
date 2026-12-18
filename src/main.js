@@ -12,6 +12,7 @@ import {addLife} from './life.js'
 import {makeWorld} from './kit.js'
 import {assets,landscape,atmosphere,sunDir} from './nature.js'
 import {campus} from './campus.js'
+import {libraryNavigation} from './library.js'
 import {navigation} from './navigation.js'
 import {drawing} from './drawing.js'
 import {controls} from './interface.js'
@@ -78,7 +79,7 @@ async function start(){
   }
   lighting(false)
   let ui
-  const nav=navigation(camera,canvas,world,()=>ui?.present(),scene)
+  const nav=navigation(camera,canvas,libraryNavigation(scene,world),()=>ui?.present(),scene)
   const draft=drawing(scene)
   const query=new URLSearchParams(location.search)
   const home=residence({room,nav,camera,draft,canvas,query})
@@ -96,6 +97,10 @@ async function start(){
   const dest=query.has('overview')?spots.length-1:query.has('home')?9:Number.isInteger(first)&&first>0&&first<=spots.length?first-1:query.has('spring')?bloom:0
   const indoors=query.has('room')||query.has('home')
   nav.go(dest,query.has('walk')||indoors||(!first&&query.has('spring')),indoors,true)
+  if(import.meta.env.DEV && query.has('library') && !query.has('proof') && !query.has('reel')){
+    const {previewLibrary}=await import('./library/preview.js')
+    previewLibrary(nav,camera,query)
+  }
   function shadows(){
     const span=nav.walking?46:Math.max(75,Math.round(nav.radius/50)*42+38)
     if(nav.flying&&shadowSpan!==0)return

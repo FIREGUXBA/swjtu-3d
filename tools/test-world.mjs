@@ -39,6 +39,7 @@ T.TextureLoader.prototype.loadAsync = async url => new T.Texture({src:url})
 const {makeWorld} = await import('../src/kit.js')
 const {assets,landscape,wet} = await import('../src/nature.js')
 const {campus} = await import('../src/campus.js')
+const {libraryNavigation}=await import('../src/library.js')
 const {spots} = await import('../src/spots.js')
 const {navigation} = await import('../src/navigation.js')
 const {addLife}=await import('../src/life.js')
@@ -79,7 +80,8 @@ assert(plants>0 && triangles>0)
 console.log('PASS geometry:',meshes,'meshes,',triangles,'triangles,',plants,'plants')
 
 const camera = new T.PerspectiveCamera(51,16/9,.15,1850)
-const nav = navigation(camera,new EventTarget(),world,noop)
+const walkingWorld=libraryNavigation(scene,world)
+const nav = navigation(camera,new EventTarget(),walkingWorld,noop)
 const {housingLabels}=await import('../src/housing.js')
 const {eastLabels}=await import('../src/east.js')
 const names=new Set(spots.map(s=>s.name.replaceAll(/\s|·/g,'')))
@@ -98,8 +100,8 @@ let now = performance.now()
 let steps = 0
 const at = () => '('+p.x.toFixed(2)+', '+p.z.toFixed(2)+')'
 function validFeet() {
-  const h = world.height(p.x,p.z)
-  assert(!world.blocked(p.x,p.z),'Inside obstacle at '+at())
+  const h = walkingWorld.height(p.x,p.z,p.y*METRES-1.68)
+  assert(!walkingWorld.blocked(p.x,p.z,h),'Inside obstacle at '+at())
   assert(h>0 || !wet(p.x,p.z),'Standing in water at '+at())
   assert(Math.abs(p.y*METRES-h-1.68)<1e-5,'Invalid eye height at '+at())
 }
@@ -157,7 +159,7 @@ function bump(dx,dz,reason) {
   const x=p.x+dx*.16, z=p.z+dz*.16
   if(reason==='water') {
     assert(wet(x,z) && !world.blocked(x,z) && world.height(x,z)===0,'Wrong shore obstacle at '+at())
-  } else assert(world.blocked(x,z),reason+' missing at '+at())
+  } else assert(walkingWorld.blocked(x,z,p.y*METRES-1.68),reason+' missing at '+at())
 }
 nav.tick(now+=25)
 const library=visit('图书馆')
@@ -168,10 +170,60 @@ assert(library.indoor(p.x,p.z) && Math.abs(p.y*METRES-5.88)<.01)
 walk(0,8)
 assert(wet(p.x,p.z) && !library.indoor(p.x,p.z),'Terrace over lake')
 bump(0,1,'terrace railing')
+// Follow both flights around the landing, then walk under the same viewpoint.
+const terraceRoute=[[-6,6.5],[-9.2,6.5],[-11.2,6.5],[-11.2,7.9],[-9.2,7.9],[-7.35,7.9],[-7.35,4.55],[0,4.55]]
+walk(0,6.5)
+for(const [i,point] of terraceRoute.entries()){
+  walk(...point)
+  const expected=[4.2,3.255,2.31,2.31,1.365,.42,.42,.42][i]
+  assert(Math.abs(p.y*METRES-1.68-expected)<.12,'Wrong terrace level at '+at())
+}
+assert(walkingWorld.height(0,4.55)===4.2&&walkingWorld.height(0,4.55,.42)===.42)
+assert(walkingWorld.blocked(0,2.97,.42)&&!walkingWorld.blocked(0,2.97,4.2),'Lower support obstructs upper terrace')
+assert(walkingWorld.blocked(0,6.15,.42)&&!walkingWorld.blocked(0,6.15,4.2),'Lower rail obstructs upper terrace')
+const walkToTower=[[0,4.55],[13.5,4.6],[18,4.82],[22.51,5.49],[27.04,6.62],[31.61,8.2],
+  [36.21,10.25],[40.85,12.78],[45.53,15.79],[50.24,19.29],[52.25,20.9],[53.45,22.5],
+  [54.05,23.2],[55.5,23.3],[62.45,23.3],[63.04,22.99],[63.04,14.42]]
+for(const s of [-1,1]){
+  for(const [x,z] of [...walkToTower,...walkToTower.slice().reverse()]){
+    walk(s*x,z)
+    assert(Math.abs(p.y*METRES-2.1)<.01,'Left the ground-floor promenade at '+at())
+  }
+}
+for(const point of terraceRoute.reverse())walk(...point)
+walk(0,6.5)
+assert(Math.abs(p.y*METRES-5.88)<.01,'Did not return to the upper terrace')
+console.log('PASS library: both flights, lower promenade beneath upper deck, return upstairs')
 walk(0,-18)
 walk(0,-55)
 assert(Math.abs(p.y*METRES-1.68)<.01,'Did not descend to the plaza')
 console.log('PASS library: plaza > stairs > reading room > terrace > plaza')
+
+// Probe the actual merged facade, not the generator's opening table. From the
+// lake the glass must sit behind the stone, with the two windows off axis.
+{
+  const building=scene.getObjectByName('图书馆')
+  const ray=new T.Raycaster(new T.Vector3(),new T.Vector3(0,0,-1))
+  function surfaceZ(x,y){
+    ray.ray.origin.set(x,y,30)
+    const hit=ray.intersectObject(building)[0]
+    assert(hit,'Missing library surface at '+[x,y])
+    return hit.point.z
+  }
+  for(const [top,slit] of [[-61.18,-58.6],[58.72,60.76]]){
+    // Sample mid-panel, away from the horizontal joint at y ≈ 15.66.
+    const wall=surfaceZ(slit,15.85)
+    assert(wall-surfaceZ(top,15.85)>.25,'Recessed upper window')
+    assert(surfaceZ(top,13.85)-surfaceZ(slit,13.85)>.25,'Offset vertical opening')
+    assert(world.blocked(top,16.3),'Tower footprint')
+  }
+  for(const s of [-1,1]){
+    const x=49*s
+    assert(surfaceZ(x,2.2)-surfaceZ(x,1.6)>2,'Overhanging balcony edge')
+    assert(surfaceZ(x,2.7)>16,'Missing glass balustrade')
+  }
+  console.log('PASS library: recessed tower windows, projecting balconies and glass rails')
+}
 
 for(const name of ['七号食堂','南区网球场']){
   const s=visit(name)
