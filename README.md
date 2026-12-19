@@ -11,24 +11,8 @@
 > 个人学习作品，非校方出品。源码公开，**仅限非商业使用**。可免费运行、修改、Fork 和提交 PR。下载后无需登录，也不需要 GPT 账号或 API Key。
 
 ## 项目介绍与完整演示
-
-<table>
-<tr>
-<td width="31%" align="center"><a href="https://github.com/mukiiiina/swjtu-3d/releases/download/v4.1.0/Xipu-Tour.mp4"><img src="docs/tour/construction.gif" width="243" alt="视频节选，路网、南门和图书馆依次组装成校园"></a></td>
-<td valign="middle">
-<p><strong>《漫游犀浦 · 分层建模与手机漫游》</strong><br>最终版 · 1 分 58 秒 · 1080 × 1920 · 含配乐</p>
-<p><a href="https://github.com/mukiiiina/swjtu-3d/releases/download/v4.1.0/Xipu-Tour.mp4"><strong>▶ 下载完整视频（MP4，约 280 MB）</strong></a></p>
-<p><code>00:03</code>　从路网开始，拆开南门与图书馆<br>
-<code>00:16</code>　转动校园，打开手机地图找楼<br>
-<code>00:22</code>　航拍校园里的地标与生活区<br>
-<code>01:07</code>　沿着草坪走进春天<br>
-<code>01:18</code>　过虹桥，进教室、食堂和阅览厅<br>
-<code>01:41</code>　推开 108 室的门，点亮台灯<br>
-<code>01:52</code>　从电脑屏幕回到黄昏的犀湖</p>
-</td>
-</tr>
-</table>
-
+见抖音：
+7.17 复制打开抖音，看看【芝士奶盖猪的作品】用GPT6.3Astra把我的母校做成了可以玩的3... https://v.douyin.com/wHAzvdRU5WU/ :0pm x@f.od 12/17 iPk:/ 
 
 ## 下载和运行
 
