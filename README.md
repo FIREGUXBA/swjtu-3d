@@ -29,7 +29,6 @@
 </tr>
 </table>
 
-左侧动图节选自成片。视频片头的对话与模型菜单为概念演示，镜头和触控经过编排。原片保留了录制时的校徽和界面，当前公开版使用项目自绘图案。下方校园截图均来自公开版实机渲染。
 
 ## 下载和运行
 
@@ -154,9 +153,7 @@ npm run dev
 
 ### 你是在哪里获取的 GPT？
 
-我做《漫游犀浦》用的 GPT 账号是在 **[Gravity Pass](https://gravity.cheesecat.app/c/CH-DKGTES)** 采购的。
-
-> 这是第三方网站的推荐链接，我可能从中获得收益。下载、运行或修改这个项目都不需要购买账号。
+我做《漫游犀浦》用的 GPT 账号是在 **[Gravity Pass](https://gravity.cheesecat.app/c/CH-DKGTES)** 采购的。安利！
 
 <img src="docs/images/gravity-pass.png" width="720" alt="本次创作账号的采购页面 · Gravity Pass 网站截图">
 
