@@ -113,8 +113,10 @@ export function buildLakeWalk(kit,{s,front,offset,ribbon,slab,stainless,balustra
   // Use the actual slab outline, including its mirrored central edge. No
   // collision crosses this edge between the central platform and either wing.
   const outline=plan(outer)
+  const farEdge=Math.max(...outline.map(([x])=>s*x))
+  const farBank=Math.max(...outline.map(([,z])=>z))
   kit.floor((x,z)=>{
-    if(s*x<hallHalfWidth||s*x>67||z<0||z>33)return null
+    if(s*x<hallHalfWidth||s*x>farEdge||z<0||z>farBank)return null
     let inside=false
     for(let i=0,j=outline.length-1;i<outline.length;j=i++){
       const [a,b]=outline[j],[u,v]=outline[i]

@@ -1,9 +1,11 @@
 import {buildMuseum} from './museum.js'
+import {registration} from './survey.js'
+import {classroomPlan,museumPlan} from './teaching-sites.js'
 import {fitParts,METRES} from './scale.js'
 import * as THREE from 'three'
 
-// Ground-plan dimensions are taken from the campus plan. The end walls,
-// roof lights and different window systems follow photos in docs/modeling.md.
+// Teaching 1–9 plans follow registered satellite roof outlines. End walls,
+// roof lights and facade systems also use photos in docs/modeling.md.
 const pi = Math.PI
 const storey = 3.9
 const stone = '#e0d7c3', ivory = '#eee9db', alum = '#bdc1bf'
@@ -246,18 +248,20 @@ export function buildTeaching(kit, number) {
     }
   }
 
-  function glassEnd(x,z,w,d,n,shade=true) {
+  function glassEnd(x,z,w,d,n,shade=true,yaw=0) {
     const h=n*storey
-    skin(x,z,w,d,n,'glass')
-    block(x,z,w,d)
-    box(x,h+.08,z,w+.28,.29,d+.28,alum)
+    const c=Math.cos(yaw), s=Math.sin(yaw)
+    const panel=(a,y,b,ww,hh,dd,color)=>box(x+c*a+s*b,y,z-s*a+c*b,ww,hh,dd,color,yaw)
+    skin(x,z,w,d,n,'glass',0,yaw)
+    block(x,z,w,d,yaw)
+    panel(0,h+.08,0,w+.28,.29,d+.28,alum)
     for(let f=0;f<n;f++) {
-      box(x,f*storey+.08,z,w+.12,.24,d+.12,shade?alum:charcoal)
+      panel(0,f*storey+.08,0,w+.12,.24,d+.12,shade?alum:charcoal)
       if(!shade)continue
       for(let i=0;i<4;i++) {
         const y=f*storey+1.16+i*.7
-        box(x,y,z+d/2+.26,w+.16,.11,.68,alum)
-        for(const dx of [-1,1]) box(x+dx*(w/2+.12),y,z,.41,.095,d+.12,alum)
+        panel(0,y,d/2+.26,w+.16,.11,.68,alum)
+        for(const dx of [-1,1]) panel(dx*(w/2+.12),y,0,.41,.095,d+.12,alum)
       }
     }
   }
@@ -275,9 +279,7 @@ export function buildTeaching(kit, number) {
     for(let j=-1;j<=1;j++) box(j*width/3,h-.26,z+1.8,width*.19,.12,.24,ivory)
   }
 
-  // The second teaching building and its neighbor have projected metal
-  // eaves with a circular cutout and a single free-standing column.
-  function oculus(x,z,w) {
+  function oculus(x,z,w,yaw=0) {
     const h=storey*5+.67
     const outline = new THREE.Shape()
     outline.moveTo(-w/2,-5)
@@ -292,17 +294,19 @@ export function buildTeaching(kit, number) {
     geo.rotateX(-pi/2)
     const mesh = new THREE.Mesh(geo,mat(alum))
     mesh.position.set(x,h,z)
+    mesh.rotation.y=yaw
     mesh.castShadow = mesh.receiveShadow = true
     group.add(mesh)
-    const px=x-Math.sign(x)*3.2
-    cylinder(px,h/2,z+.96,.29,.32,h,alum,20)
-    for(let k=0;k<12;k++) cylinder(px,k*1.72+.44,z+.96,.33,.33,.045,'#838786')
-    cylinder(px,.26,z+.96,.53,.56,.52,'#a7a194')
-    block(px,z+.96,.86,.86)
+    const dx=-Math.sign(x)*3.2, dz=.96
+    const px=x+dx*Math.cos(yaw)+dz*Math.sin(yaw), pz=z-dx*Math.sin(yaw)+dz*Math.cos(yaw)
+    cylinder(px,h/2,pz,.29,.32,h,alum,20)
+    for(let k=0;k<12;k++) cylinder(px,k*1.72+.44,pz,.33,.33,.045,'#838786')
+    cylinder(px,.26,pz,.53,.56,.52,'#a7a194')
+    block(px,pz,.86,.86)
   }
 
-  function barrel(z,width) {
-    const radius=5.66
+  function barrel([x,z],[u,v],radius,y,rise) {
+    const len=Math.hypot(u-x,v-z), yaw=Math.atan2(z-v,u-x)
     const cladding=painted('barrel',768,512,(ctx)=>{
       ctx.fillStyle='#bcc2c4'
       ctx.fillRect(0,0,768,512)
@@ -318,22 +322,57 @@ export function buildTeaching(kit, number) {
         ctx.fillStyle='#577b75';ctx.fillRect(i*192+71,v*51.2+4,50,43)
       }
     })
-    // The barrel runs along X, with its curved edge projecting toward -Z.
-    const shell=new THREE.CylinderGeometry(radius,radius,width,32,1,true,pi/2,pi)
-    shell.rotateZ(pi/2)
-    const uv=shell.attributes.uv
-    for(let i=0; i<uv.count;i++)uv.setXY(i,1-uv.getY(i),1-uv.getX(i))
-    const mesh=new THREE.Mesh(shell,cladding)
-    mesh.position.set(0,radius,z)
-    mesh.receiveShadow=mesh.castShadow=true
-    group.add(mesh)
-    block(0,z-radius/2,width,radius)
-    for (const f of [-.5,-.25,0,.25,.5]){
-      const rib=cylinder(width*f,radius,z,radius+.043,radius+.043,.125,'#747d80',48)
-      rib.rotation.z=pi/2
+    function arch(width,rad,material,offset) {
+      const shell=new THREE.CylinderGeometry(rad,rad,width,24,1,true,0,pi)
+      shell.rotateZ(pi/2)
+      const uv=shell.attributes.uv
+      for(let i=0; i<uv.count;i++)uv.setXY(i,1-uv.getY(i),1-uv.getX(i))
+      const mesh=new THREE.Mesh(shell,material)
+      mesh.position.set((x+u)/2+(u-x)*offset,y,(z+v)/2+(v-z)*offset)
+      mesh.rotation.y=yaw
+      mesh.scale.y=rise/radius
+      group.add(mesh)
     }
-    box(0,radius,z+2,width,2*radius,4.1,alum)
-    block(0,z+2,width,4.1)
+    arch(len,radius,cladding,0)
+    for (const f of [-.5,-.25,0,.25,.5]) arch(.14,radius+.065,mat('#747d80'),f)
+  }
+
+  function between([x,z],[u,v],depth,floors,type,opts) {
+    wing((x+u)/2,(z+v)/2,Math.hypot(u-x,v-z),depth,floors,type,Math.atan2(z-v,u-x),opts)
+  }
+
+  function sideWing([x,z],[u,v],width,floors,type,opts) {
+    wing((x+u)/2,(z+v)/2,width,Math.hypot(u-x,v-z),floors,type,Math.atan2(u-x,v-z),opts)
+  }
+
+  function roofSlab(points,y,depth,color) {
+    const outline=new THREE.Shape(points.map(([x,z])=>new THREE.Vector2(x,-z)))
+    const geo=new THREE.ExtrudeGeometry(outline,{depth,bevelEnabled:false})
+    geo.rotateX(-pi/2)
+    const roof=new THREE.Mesh(geo,mat(color))
+    roof.position.y=y
+    group.add(roof)
+  }
+
+  function metalRoof(x,z,w,d,y,yaw=0) {
+    const c=Math.cos(yaw), s=Math.sin(yaw)
+    box(x,y,z,w,.38,d,alum,yaw)
+    for (let i=-3;i<=3;i++) {
+      const at=i*w/9
+      box(x+c*at,y+.27,z-s*at,.28,.24,d*.72,'#7d8280',yaw)
+    }
+  }
+
+  function sawtoothRoof(left,right,front,back,tip,y,ventX,ventZ) {
+    roofSlab([[left,back],[right,tip],[right,front],[left,front]],y,.52,ivory)
+    for(let i=0;i<15;i++) {
+      const fraction=.19+i*.042
+      const x=left+(right-left)*fraction
+      const rear=back+(tip-back)*fraction+2.2
+      const span=front-rear-2
+      if(span>.5) box(x,y+.61,front-2-span/2,.61,.18,span,charcoal)
+    }
+    if(ventX!==undefined) cylinder(ventX,y+.63,ventZ,1.09,1.09,.22,charcoal,24)
   }
 
   function gallery(side,edge,z,len,n) {
@@ -358,104 +397,189 @@ export function buildTeaching(kit, number) {
     sign(number+' 号 教 学 楼',0,y,at+.107,w,.85,'#fff2d8')
   }
 
-  if(number===1 || number===2) {
-    const two=number===2
-    const off=two?20.45:20.03
-    for (const side of [-1,1]) {
-      const a=side*(two?0:-.104)
-      const xx=side*off
-      wing(xx,-3,12,70,5,'ochre',a,{stairs:true})
-      const end=xx+Math.sin(a)*36.6
-      glassEnd(end,33.92,11.92,5.4,5)
-      oculus(end,38.1,13.55)
-      if(two) gallery(side,14.39,11,42,5)
-    }
-    wing(0,-32, two?29:40,11.7,5,'ochre')
-    barrel(-37.97,20.35)
-    if(two) {
-      wing(0,0,29,9,4,'ochre')
-      wing(0,36.66,29.7,9.65,3,'ochre',0,{base:storey*2})
-      portico(37.45,25.5,storey*2,stone)
-      nameplate(41.66,8.37)
-      classroom(kit,solid)
-    } else {
-      wing(0,15.65,26.6,11,5,'ochre')
-      wing(0,34.1,25.7,5.7,2,'cream',0,{base:storey*2})
-      portico(36.8,22.5,storey*2)
-      nameplate(40.96,8.33)
-    }
+  if(number===1) {
+    // Western wing flares toward the lake. The eastern wing reaches farther
+    // north, and the two roof ridges are staggered at the central link.
+    sideWing([22.4,-40.7],[8.55,27.3],14.8,5,'ochre',{stairs:true})
+    sideWing([-22.2,-44.7],[-16.8,-1.5],8.95,5,'ochre',{stairs:true})
+    sideWing([-16.8,-1.5],[-11.9,42],9.65,5,'ochre',{stairs:true})
+    glassEnd(10.7,30.2,10.1,7.1,5,true,-.19)
+    glassEnd(-11.8,43.5,10.5,4.8,5,true,.13)
+    between([-15,1.4],[9,-.8],4.35,4,'ochre', {base:storey})
+    wing(-2.3,-4.1,3.65,6.6,2,'cream',-.11,{base:storey*2})
+    between([-11.5,32],[8.5,29.1],9.1,2,'cream',{base:storey*2})
+    metalRoof(-1.5,30.55,20.5,9.35,storey*4+.65,.144)
+    portico(31.6,11,storey*2)
+    nameplate(35.75,8.33,7)
+    barrel([9.4,26],[13.9,3.5],2.5,storey*5+.49,1.05)
+    barrel([15.7,-2.1],[22.4,-35.5],2.7,storey*5+.49,1.05)
+    oculus(21.9,-44.5,10.5,pi-.2)
+    between([-.8,-30],[14,-32],3,1,'cream',{base:storey*2})
+    cylinder(-1.8,storey*2+.39,-35.1,6.7,6.7,.42,alum,40)
+    cylinder(-1.8,storey*2+.65,-35.1,6.18,6.18,.16,'#77786e',40)
+    for(const x of [-4.8,2.8]) solid(x,storey,-35.6,.44,2*storey,.44,alum)
+    return
+  }
+
+  if(number===2) {
+    sideWing([20.05,-39],[19,36],9.45,5,'ochre',{stairs:true})
+    sideWing([23.6,-38],[24.3,-17.4],3.5,4,'ochre')
+    sideWing([-19.45,-47.4],[-17.4,41],10.25,5,'ochre',{stairs:true})
+    sideWing([23.2,-17.4],[23.55,-1.2],11,4,'ochre')
+    wing(10.35,19,9.1,26,4,'ochre',.036,{base:storey})
+    glassEnd(18.5,35.4,10,5,5)
+    glassEnd(-16.3,41,10.8,5,5)
+    oculus(20.8,-43.5,9.5,pi+.03)
+    metalRoof(19.5,-1,8.5,75,storey*5+.5)
+    const top=storey*5
+    for(let i=0;i<9;i++) box(-18.8,top+.57,-40+i*9,5.8,.27,.58,alum)
+    gallery(-1,13.3,17,30,5)
+    gallery(1,14.39,18,27,5)
+    between([-14,-28.3],[15.7,-29.2],3.8,3,'ochre',{base:storey})
+    wing(-8.05,-37.6,11,12.4,3,'glass',.04,{base:storey})
+    // Recess the ground floor to keep both routes around the classroom open.
+    between([-15.2,2.8],[16.1,1.6],5,1,'ochre')
+    between([-15.2,3.7],[16.1,2.1],6.5,3,'ochre',{base:storey})
+    wing(7.85,-3.1,3.9,6.5,2,'cream',0,{base:storey*2})
+    between([-18,35],[22.5,33.5],8.75,3,'ochre',{base:storey*2})
+    metalRoof(2.25,34.25,40.7,9.2,top+.67,.037)
+    portico(35.1,25.5,storey*2,stone)
+    nameplate(39.31,8.37)
+    teachingCourt(kit,solid)
+    kit.atSite(classroomPlan,()=>classroom(kit,solid))
     return
   }
 
   if(number===3) {
-    wing(0,-20,50,34,5,'tower')
-    wing(0,-25.4,49.7,19.9,10,'tower',0,{base:5*storey,stairs:true})
-    for(const s of [-1,1]) {
-      wing(s*19.63,12.36,10.7,30.89,5,'tower')
-      box(s*24.77,10*storey,-25.45,.63,10*storey+.95,20.5,'#a76249')
-    }
-    wing(0,30.9,50,9.6,5,'tower',0,{trim:'#884c3d'})
-    glassEnd(0,36,14,.63,3,false)
-    box(0,5.04,36.6,17.87,.38,2.1,charcoal)
-    nameplate(36.56,6.05)
+    sideWing([18.95,-35.9],[18.95,-8.8],10.9,5,'tower')
+    sideWing([19.15,-8.8],[20.15,38.5],10.25,5,'tower')
+    sideWing([-15.75,6],[-14.9,38.6],13.15,5,'tower',{stairs:true})
+    between([-21.4,4.75],[-8.8,6.1],2.3,4,'tower')
+    sideWing([-14.2,-36.5],[-13.9,3.6],14.85,5,'tower')
+    sideWing([-14.2,-36.35],[-13.9,3.5],14.7,10,'tower',{base:5*storey,stairs:true})
+    box(-21.7,10*storey,-16,.62,10*storey+.95,34,'#a76249',.03)
+    between([-16.1,33.6],[20.1,33.4],9.95,5,'tower',{trim:'#884c3d'})
+    between([-9,-9],[16,-8.95],.93,2,'tower',{base:storey})
+    between([-9,-36],[17,-36.3],1.15,1,'tower',{base:storey})
+    glassEnd(1,38.6,14,.63,3,false)
+    box(1,storey*3+.05,38.5,14,.36,1.6,charcoal)
+    box(1,5.04,38.95,16.2,.38,1.6,charcoal)
+    nameplate(39.15,6.05)
     return
   }
 
-  // South teaching group, arranged as a trapezoidal court, two rectangular
-  // courts and a smaller square court. Glass blocks enclose the stairs.
-  if ([4,5,6,7].includes(number)) {
-    const [w,d,n]=({4:[59,94,6],5:[48,78,5],6:[46,52,5],7:[29.3,38,5]})[number]
-    const half=d/2, end=half-4
-    const side=number===7?6.5:10
-    const taper = number===4 ? 7 : 0
-    const skinType = number===4?'cream':'brick'
-    const span = d-24
-    const rot = Math.atan(taper/span)
-    for (const s of [-1,1]){
-      wing(s*(w-side-taper)/2,-1.9,side,span+.5,n,skinType,s*rot,{stairs:number!==7})
-      glassEnd(s*(w/2-side*.4),end-4.55,side*.8,11.5,n,false)
-      if(number===4) {
-        box(s*23.7,11,end,.81,22,1.1,'#975137')
-      }
-    }
-    wing(0,-half+5.7,w-2*taper,9.76,n,skinType)
-    if(number===4){
-      wing(0,end-5,w-1.55*side,10,n-2,skinType,0,{base:2*storey})
-      buildMuseum(kit)
-    }else{
-      wing(0,end-5,w-1.55*side,10,n,skinType)
-      const exitWidth = (w-side*1.55)*.58
-      glassEnd(0,end+.15,exitWidth,.65,1,false)
-      box(0,4.19,end+.94,exitWidth+1.4,.35,2,stone)
-    }
-    const top=n*storey
-    box(0,top+2.45,end-5,w-1.2*side,.46,13,alum)
-    for(let s=-3; s<=3; s++)cylinder(s*(w-1.4*side)/6,top+1.23,end-.88,.21,.21,2.38,alum)
-    box(0,top+1.28,end-6,w-2*side,2.39,7.8,charcoal)
-    box(w*.23,top*.59,end-3.9,.54,top*1.18,9.78,brick)
-    nameplate(end+.23,top-.15,number===7?6.4:8.2)
-    if(number===4) {
-      wing(0,10,35,8,3,'cream')
-    }
+  if (number===4) {
+    sideWing([-9.5,-39],[-16.7,-17],6.85,5,'cream')
+    sideWing([-15.5,-17],[-34.3,37],8.25,5,'cream',{stairs:true})
+    sideWing([28.85,-60.8],[26.25,44.2],8.45,6,'cream',{stairs:true})
+    wing(23.3,-54.6,6.1,11.6,6,'cream')
+    wing(20.1,32.9,6.6,18,3,'cream',.067,{base:storey*2})
+    sideWing([.7,-63],[-7.45,-39],22.45,5,'cream',{stairs:true})
+    roofSlab([[-10.4,-66.6],[-4.9,-64.3],[-5,-66.4],[3.7,-64.1],[10.8,-59.3],
+      [3.3,-35.9],[-10.5,-39.9],[-18.4,-42.9]],storey*5+.45,.22,'#bcbdb4')
+    glassEnd(-34.75,39.2,9.1,9.3,6,false,-.31)
+    glassEnd(24.75,42.5,11.1,9.1,6,false,.01)
+    box(23.7,11,43,.81,22,1.1,'#975137')
+    between([-8,-37.7],[13.8,-29.8],3,2,'cream',{base:storey*2})
+    between([20,-30.3],[28,-30.5],1.9,2,'cream',{base:storey*2})
+    between([-25,12.8],[26,14.4],20.1,4,'cream',{base:storey*2})
+    roofSlab([[-26,2],[23,3.6],[23,25.7],[-32,23.4]],storey*6+.48,.35,'#bcbbb0')
+    for(const x of [-13,13]) box(x,storey*6+1,11,1.15,.62,13.8,alum)
+    between([-32,42.25],[24.5,43.5],1.85,1,'cream',{base:storey*4})
+    // Keep the existing gallery intact under the transverse wing. Its old
+    // position at the end of the approach filled the open front courtyard.
+    kit.atSite(museumPlan,()=>buildMuseum(kit))
+    nameplate(44.2,storey*5+.8,8.2)
+    return
+  }
+
+  if (number===5) {
+    sideWing([-18.3,-36],[-18.6,-18],6.4,4,'brick')
+    sideWing([-21.35,-8.6],[-21,14],8.9,5,'brick')
+    sideWing([-20.2,14],[-19.95,42.35],10.1,5,'brick',{stairs:true})
+    sideWing([12.95,-31.7],[13.2,3],11,5,'brick',{stairs:true})
+    sideWing([14,4],[14,43.5],10.35,5,'brick')
+    glassEnd(15.45,1.2,12.6,7.7,5,false)
+    glassEnd(-19.5,-13.15,5.05,10.8,4,false,-.35)
+    between([-23,-41.45],[13,-30.65],8.1,2,'brick',{base:storey*3})
+    metalRoof(-5,-36.05,37.7,8.5,storey*5+.67,-.291)
+    between([-17.9,18.7],[13.8,18.55],11,2,'brick',{base:storey*3})
+    metalRoof(-2.05,18.625,32.1,11.5,storey*5+.67,.005)
+    between([-21,41.5],[16.5,42.6],2.65,1,'brick',{base:storey*2})
+    nameplate(43.7,storey*2+.8,7.2)
+    return
+  }
+
+  if (number===6) {
+    sideWing([-14.95,-22],[-14.15,24.3],13.35,5,'brick',{stairs:true})
+    sideWing([18.15,-20.45],[17.8,19.5],14.05,5,'brick',{stairs:true})
+    between([-17,-19.55],[18.8,-20.2],6.65,5,'brick')
+    sawtoothRoof(-23.15,25.85,-16.4,-35.65,-20.4,storey*5+.56)
+    between([-13.55,22.9],[16,22.1],9.45,4,'brick',{base:storey})
+    metalRoof(1.225,22.5,29.95,9.95,storey*5+.67,.027)
+    cylinder(-6.3,storey*5+.77,22.5,1.65,1.65,.19,charcoal,24)
+    glassEnd(18.2,21.1,8.6,6.6,5,false)
+    nameplate(27,storey*4+.65,8.2)
+    return
+  }
+
+  if (number===7) {
+    sideWing([-11.9,-9.15],[-11.8,13.45],8.95,5,'brick')
+    sideWing([7.85,-9],[8.3,15.9],6.75,5,'brick')
+    between([-11.5,-8],[10.2,-8.35],8.25,5,'brick')
+    sawtoothRoof(-15.25,13,-9.5,-20.7,-12.3,storey*5+.56,3.3,-12.7)
+    between([-12.85,14.95],[10.9,14.15],6.95,5,'brick')
+    wing(-1.1,10,3.95,6.05,4,'brick')
+    glassEnd(8.5,15.8,6.05,5.1,5,false)
+    nameplate(19,storey*4+.65,6.4)
     return
   }
 
   if(number===9) {
-    for(const s of [-1,1]) wing(s*20.4,-.8,11.1,67,5,'north',0,{stairs:true})
-    wing(0,-28,29.85,12.58,5,'north')
-    wing(0,1.75,30.1,8,4,'north')
-    wing(0,25.4,30,10.4,2,'cream',0,{base:2*storey})
-    portico(30.56,30.8,2*storey)
-    box(0,storey,32.2,30,.89,4.2,stone)
-    nameplate(34.45,storey,8)
+    sideWing([-15.35,-33],[-15.6,-5],6.25,5,'north')
+    wing(-10.25,-16.9,5.6,14.4,5,'north')
+    sideWing([-15.85,3.8],[-15,42.5],5.95,5,'north',{stairs:true})
+    glassEnd(-14.5,.1,3.05,7.6,3,false)
+    sideWing([21.75,-35],[21.55,2],7.15,5,'north',{stairs:true})
+    sideWing([19,-1.9],[19.25,27.8],10.35,5,'north',{stairs:true})
+    between([-18.5,-31.95],[25.25,-31.55],7.25,5,'north')
+    between([-18.7,-7.6],[1.55,-7.1],7.1,5,'north')
+    between([.55,-6.4],[5.6,3.7],1.55,1,'cream',{base:storey*3})
+    between([4.95,5.8],[20.6,6.3],7.65,4,'north')
+    // The entrance follows the diagonal edge of the second court.
+    between([7.85,30.95],[22.8,25.65],7.7,5,'north')
+    wing(-13.8,39.5,7.5,4.7,5,'north',.35)
+    between([-16.7,38.7],[9.2,30.9],6.35,2,'cream',{base:storey*2})
+    kit.atSite(registration(0,0,-1.9,33.6,.35),()=>{
+      portico(0,19.5,2*storey-.6)
+      nameplate(4.15,2*storey-.6,8)
+    })
   } else if(number===8) {
-    wing(-25.5,3.5,10,47,5,'cream',.092,{stairs:true})
-    wing(25,-4,11.6,46,5,'cream',-.08,{stairs:true})
-    wing(0,-20,43,10.4,5,'cream',.128)
-    wing(0,18.34,43.5,10,5,'cream',.092)
-    wing(0,-3.7,41,7.65,3,'north')
-    glassEnd(0,22.98,13,3.7,5)
-    nameplate(25,4.25)
+    // Two courts turn in opposite directions around the long central wing.
+    sideWing([36.65,-25.85],[35.5,13.1],8.95,5,'cream',{stairs:true})
+    sideWing([11.35,-29.7],[-6.2,24.1],16.65,5,'cream',{stairs:true})
+    sideWing([-32.9,-14.35],[-31.8,2.8],4.9,5,'cream')
+    sideWing([-30.4,2.5],[-31.45,21.7],8.65,5,'cream',{stairs:true})
+    between([-32.55,22.4],[-5.5,22.1],7.95,5,'cream')
+    between([9.6,-27.8],[37.15,-28],5.35,5,'cream')
+    between([19,10.35],[36.3,10.7],7.55,5,'cream')
+    glassEnd(26,6,10.8,4.85,4,false,-.14)
+    glassEnd(20.2,10.6,4.2,6.55,4,false,.42)
+    between([-19.8,-4.8],[11.2,1.7],4.65,3,'north',{base:storey})
+    const roof=storey*5+.5
+    for(const [x,z] of [[-3.3,15],[6.25,-19]]) {
+      box(x,roof,z,8.9,.28,14.8,'#b3a18e',-.274)
+      for(let i=-2;i<=2;i++) {
+        box(x-i*.75,roof+.19,z+i*2.66,9,.13,.24,ivory,-.274)
+      }
+      box(x,roof+.19,z,.2,.14,14.9,ivory,-.274)
+    }
+    wing(-12.65,-9.7,11.4,11.4,2,'cream',-.32)
+    wing(-6,-9,7.65,13.1,2,'cream',-.25,{base:storey})
+    wing(-20,24.4,11.45,4.25,2,'cream',0,{base:storey})
+    glassEnd(-20,26.3,11.5,.82,2,false)
+    box(-20,4.65,26.1,13.9,.35,2.2,alum)
+    sign('8 号 教 学 楼',-20,5.55,26.85,8,.84,ivory)
   } else {
     for(const s of [-1,1]) wing(s*17.88,-.56,10,35.3,4,'cream',0,{stairs:true})
     wing(0,-13.77,25.8,8.75,4,'cream')
@@ -468,10 +592,8 @@ export function buildTeaching(kit, number) {
 
 // The lobby, inner courtyard and classroom are an illustrative, navigable
 // interior. The real building's room arrangements are not surveyed.
-function classroom({group,box,cylinder,block,floor,sign},solid) {
-  const wall='#eee7d9', baseboard='#858981', steel='#717c82'
-  const timber='#bb7342', honey='#d7a469', oak='#9c5738'
-  const lit=new THREE.MeshBasicMaterial({color:'#fff8da'})
+function teachingCourt({box,cylinder,floor},solid) {
+  const baseboard='#858981'
   const tile=painted('tile',256,256,(c,r)=>{
     c.fillStyle='#dcd6ca'
     c.fillRect(0,0,256,256)
@@ -503,6 +625,19 @@ function classroom({group,box,cylinder,block,floor,sign},solid) {
     box(x,.084,37.7,.23,.01,10.45,baseboard)
     box(x,.084,37.7,.05,.016,10.45,ivory)
   }
+  // The gallery lights stay on the portico when the room is repositioned.
+  const lit=new THREE.MeshBasicMaterial({color:'#fff8da'})
+  for(const x of [-5.5,-2,2,5.5]){
+    box(x,7.42,37.5,.32,.12,1.78,alum)
+    box(x,7.35,37.5,.25,.04,1.71,lit)
+    box(x,7.57,37.5,.055,.22,1.31,'#717c82')
+  }
+}
+
+function classroom({group,box,cylinder,block,sign},solid){
+  const wall='#eee7d9', baseboard='#858981', steel='#717c82'
+  const timber='#bb7342', honey='#d7a469', oak='#9c5738'
+  const lit=new THREE.MeshBasicMaterial({color:'#fff8da'})
   // Classroom doors face the colonnade. The central pair is open.
   solid(0,2.03,21.91,15.72,4.06,.29,wall)
   box(0,4.16,27.93,16.14,.35,12.71,wall)
@@ -529,8 +664,8 @@ function classroom({group,box,cylinder,block,floor,sign},solid) {
   cylinder(5.72,2.96,22.19,.279,.279,.03,ivory,28).rotation.x=pi/2
   box(5.72,3.063,22.218,.016,.206,.018,charcoal)
   box(5.64,2.96,22.218,.177,.018,.018,charcoal)
-  for(const x of [-5.5,-2,2,5.5]) for(const z of [24.25,27.8,31.45,37.5]) {
-    const y=z>34?7.42:3.8
+  for(const x of [-5.5,-2,2,5.5]) for(const z of [24.25,27.8,31.45]) {
+    const y=3.8
     box(x,y,z,.32,.12,1.78,alum)
     box(x,y-.07,z,.25,.04,1.71,lit)
     box(x,y+.15,z,.055,.22,1.31,steel)
@@ -559,7 +694,7 @@ function classroom({group,box,cylinder,block,floor,sign},solid) {
       for(let i=0;i<5;i++) box(px,2.24-i*.075,34.356,i?.35:.26,.018,.016,i?'#91a3aa':'#b7543e')
     }
     // Benches and planters under the open gallery.
-    for(const z of [14,38.8]) {
+    for(const z of [14,35.94]) {
       const u=10.25*s
       solid(u,.538,z,.62,.12,3.3,timber)
       for(const az of [-1,1]) box(u,.26,z+az*1.15,.55,.52,.18,charcoal)

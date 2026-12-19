@@ -1,4 +1,5 @@
-import {lanes,onLane} from './promenade.js'
+import {lanes,onLane,flagX,flagZ,walkYaw} from './promenade.js'
+import {METRES} from './scale.js'
 import * as T from 'three'
 import {canvasMap, rng} from './kit.js'
 
@@ -527,7 +528,7 @@ function flagCloth(time){
     `)
   }
   const cloth=new T.Mesh(new T.PlaneGeometry(2.36,1.574,30,10).translate(1.19,0,0),material)
-  cloth.position.set(40.64,10.25,-199.11)
-  cloth.rotation.y=-.17
+  cloth.position.set(flagX,18.3/METRES,flagZ)
+  cloth.rotation.y=walkYaw
   return cloth
 }

@@ -1,31 +1,42 @@
 import * as T from 'three'
-import {canvasMap,rng} from './kit.js'
+import {canvasMap} from './kit.js'
 import {METRES} from './scale.js'
 import {torso,looks,pants,skin,model} from './life.js'
 import {facade} from './teaching.js'
+import {ribbon,roundPaving} from './ground.js'
 
-const m=1/METRES,pi=Math.PI,yaw=-.569
+const m=1/METRES,pi=Math.PI,courtYaw=-.586
 const chalk='#edeadf',ivory='#f7f2e7',steel='#9ca9ad',iron='#364d54'
 const glass='#426875',oak='#bd7749',brick='#a45c43',honey='#dcb07a',slate='#68736e'
 const stone='#c9c3b4',green='#537f4b',ink='#203c48',teal='#256763'
 const sides=[-1,1],lit=new T.MeshBasicMaterial({color:0xfff6d9})
-const cos=Math.cos(yaw),sin=Math.sin(yaw)
-const shelter=(x,z)=>[439+(cos*x+sin*z)*m,-7+(cos*z-sin*x)*m]
+const cos=Math.cos(courtYaw),sin=Math.sin(courtYaw)
+// The court grid is registered to the north roof in the satellite mosaic.
+const courtPoint=(u,v)=>[432+cos*u+sin*v,-9-sin*u+cos*v]
+const northRoof=[-.15,-.4,26.7,25.5]
+const southRoof=[24.1,28.15,24.3,25.8]
+const [northRoofX,northRoofZ]=courtPoint(northRoof[0],northRoof[1])
+export const hongzheSite=[478,-44]
+export const hongzheApproach=[469.4,-49.7]
+const entry=-3.05
 const courtPose=(x,z,tx,y,tz)=>{
-  const [a,b]=shelter(tx,tz)
-  return [...shelter(x,z),a,y,b]
+  const [a,b]=courtPoint(tx,tz)
+  return [...courtPoint(x,z),a,y,b]
 }
 export const southSpots=[
   {name:'七号食堂 · 设计预览',short:'七号食堂',pin:[350,17,0],
     view:[362,18.6,42,350,5.8,1],walk:[350,26,350,4.7,5],
     inside:[350,5.8,347.5,1.84,-3.7],room:'中庭餐区',
     indoor:(x,z)=>Math.abs(x-350)<17.7&&z> -14.7&&z<14.7,
-    note:'从湖边走进两翼之间的弧形中庭，天幕下有两条通往就餐区的通道。建筑参考校方设计效果图，室内为示意，尚未核实正式营业。'},
-  {name:'南区网球场',short:'南区网球场',pin:[439,14,-7],
-    view:[460,21,13,429,3.1,-11],walk:courtPose(-5.4,22,-5.4,2.9,0),
-    inside:courtPose(-5.4,.12,0,1.3,-7.85),room:'风雨棚',
-    indoor:(x,z)=>Math.abs(cos*(x-439)-sin*(z+7))<9.8&&Math.abs(sin*(x-439)+cos*(z+7))<10.25,
-    note:'从知行路转入斜向支路，能走到蓝绿色的网球场。穿过风雨棚入口，在两片场地之间能看到球网和练球的同学。棚架和陈设为示意。'}
+    note:'从湖边走进两翼之间的弧形中庭，天幕下有两条通往就餐区的通道。这里是可进入的设计方案，卫星图上未见食堂主体。'},
+  {name:'南区网球场',short:'南区网球场',pin:[northRoofX,12,northRoofZ],
+    view:[463,30,26,428,3,10],walk:courtPose(northRoof[0]+entry,14.5,northRoof[0]+entry,2.9,2),
+    inside:courtPose(northRoof[0]+entry,10,1,1.3,-3),room:'风雨棚',
+    indoor:(x,z)=>{
+      const u=cos*(x-432)-sin*(z+9),v=sin*(x-432)+cos*(z+9)
+      return [northRoof,southRoof].some(([a,b,w,d])=>Math.abs(u-a)<w/2&&Math.abs(v-b)<d/2)
+    },
+    note:'从知行路沿斜向支路进入南区网球场。可步行进入北侧风雨棚，沿中间通道还可前往南侧风雨棚和露天场地。棚架和陈设为示意。'}
 ]
 
 // Local coordinates in metres. World coordinates and route pins use plan units.
@@ -301,17 +312,22 @@ function screen(k,x,y,z,w,h,r=0){
   k.shape(g,wire,x,y,z,r)
 }
 
-function courts(world,x,z,title,covered=false,players=false){
-  const k=metric(world,x,z,yaw,'南区网球场·'+title)
+function courts(world,[u,v,width,depth],title,covered=false,training=false){
+  const k=metric(world,...courtPoint(u,v),courtYaw,'南区网球场·'+title)
   const {box,block,pipe,solid,floor,label}=k
-  box(0,-.031,0,34.28,.166,36.16,'#496d93')
-  floor(34.28,36.16,.057)
+  const w=width*METRES,d=depth*METRES
+  const side=w/2-(covered?1.35:.17),end=d/2-(covered?1.5:.17)
+  const door=entry*METRES
+  box(0,-.031,0,w,.166,d,training?'#496d93':'#547772')
+  floor(w,d,.057)
+  const lineWidth=training?19.2:23.77,half=lineWidth/2
   for(const s of sides){
-    const c=s*8.94
-    box(0,.056,c,23.77,.01,10.97,'#438c79')
+    const c=s*d/4
+    box(0,.056,c,lineWidth,.01,10.97,training?'#557b80':'#476b82')
     for(const a of sides){
-      for(const offset of [4.115,5.485])box(0,.065,c+a*offset,23.84,.01,.061,ivory)
-      for(const d of [6.4,11.885])box(a*d,.065,c,.06,.01,d>10?10.98:8.23,ivory)
+      for(const offset of [4.115,5.485])box(0,.065,c+a*offset,lineWidth,.01,.061,ivory)
+      box(a*half,.065,c,.06,.01,10.98,ivory)
+      box(a*half*.538,.065,c,.06,.01,8.23,ivory)
       pipe(0,.584,c+a*6.378,.055,.061,1.067,teal)
     }
     box(0,.064,c,12.812,.008,.057,ivory)
@@ -319,70 +335,75 @@ function courts(world,x,z,title,covered=false,players=false){
     box(0,1.025,c,.043,.055,12.79,ivory)
     block(0,c,.089,12.826)
     // Backstop mesh, side entry, and a low bench outside the doubles lines.
-    screen(k,16.97*s,1.921,0,36,3.801,pi/2)
-    block(16.97*s,0,.099,36)
-    box(s*16.97,3.826,0,.069,.062,36,teal)
-    box(s*16.97,.605,0,.103,1.012,35.9,'#296258')
-    for(let j=-6;j<=6;j++)pipe(s*16.97,1.91,j*3,.049,.054,3.82,teal,7)
-    for(const [a,b] of [[-17,-6.91],[-3.86,17]]){
-      screen(k,(a+b)/2,1.612,17.98*s,b-a,3.124)
-      box((a+b)/2,3.19,17.98*s,b-a,.076,.065,teal)
-      block((a+b)/2,17.98*s,b-a,.067)
+    screen(k,side*s,1.921,0,end*2,3.801,pi/2)
+    block(side*s,0,.099,end*2)
+    box(side*s,3.826,0,.069,.062,end*2,teal)
+    box(side*s,.605,0,.103,1.012,end*2,'#296258')
+    for(let j=-6;j<=6;j++)pipe(side*s,1.91,j*end/6,.049,.054,3.82,teal,7)
+    for(const [a,b] of [[-side,door-1.65],[door+1.65,side]]){
+      screen(k,(a+b)/2,1.612,end*s,b-a,3.124)
+      box((a+b)/2,3.19,end*s,b-a,.076,.065,teal)
+      block((a+b)/2,end*s,b-a,.067)
       const n=Math.ceil((b-a)/3.3)
-      for(let j=0;j<n;j++)pipe(a+j*(b-a)/n,1.62,17.98*s,.047,.063,3.21,teal,7)
+      for(let j=0;j<n;j++)pipe(a+j*(b-a)/n,1.62,end*s,.047,.063,3.21,teal,7)
     }
     solid(8.37*s,.521,.21,2.913,.099,.544,oak)
     for(const a of sides)box(8.37*s+1.106*a,.254,.21,.103,.508,.5,iron)
     box(8.37*s,.792,.461,2.916,.414,.071,oak)
-    if(covered){
-      for(let j=-3;j<=3;j++){
-        solid(s*16.763,4.68,j*5.96,.238,9.36,.238,steel)
-        const truss=box(s*15.146,8.597,j*5.96,3.771,.148,.172,ivory)
-        truss.rotation.z=-.868*s
-        box(s*16.763,9.54,j*5.96,.358,.452,.358,steel)
-      }
-    } else for(const a of sides){
-      pipe(s*16.87,4.25,a*9,.071,.123,8.5,slate)
-      box(s*16.77,8.604,a*9,.628,.47,1.124,iron)
-      box(s*16.416,8.577,a*9,.061,.364,1.017,lit)
+    if(!covered)for(const a of sides){
+      pipe(s*(side-.1),4.25,a*d/4,.071,.123,8.5,slate)
+      box(s*(side-.2),8.604,a*d/4,.628,.47,1.124,iron)
+      box(s*(side-.55),8.577,a*d/4,.061,.364,1.017,lit)
     }
   }
   if(covered){
+    const fall=2.4,slope=Math.atan2(fall,w/2),panel=Math.hypot(fall,w/2)
     for(let j=-3;j<=3;j++){
-      const z=j*5.96
-      box(0,9.613,z,33.8,.216,.213,iron)
+      const z=j*end/3
+      box(0,9.265,z,side*2,.216,.213,iron)
       for(const s of sides){
-        box(s*8.43,10.704,z,17.551,.314,.287,ivory).rotation.z=-s*.277
-        box(s*8.43,10.917,z,17.727,.179,5.952,'#d2d7d4').rotation.z=-s*.277
-        for(let i=0;i<5;i++){
-          const x=(i+.5)*2.992
-          box(x*s,10.842-.08*x,z,.124,Math.max(.079,2.474-.16*x),.124,steel)
+        solid(s*side,4.68,z,.255,9.36,.255,steel)
+        box(s*w/4,10.41,z,panel,.213,.267,ivory).rotation.z=-s*slope
+        for(let i=1;i<=4;i++){
+          const x=side*i/5,h=fall*(1-2*x/w)
+          box(x*s,9.265+h/2,z,.124,h,.124,steel)
         }
         box(s*8,9.465,z,4.06,.139,.477,lit)
       }
     }
-    for(const a of sides)box(a*16.914,9.426,0,.372,.612,41.74,teal)
-    box(-5.431,3.626,17.953,4.848,.85,.177,teal)
-    label('网 球 场',-5.431,3.622,18.054,3.758,.651)
-  }
-  if(players){
-    for(const s of sides)student(k,s*10.53,s<0?-9.404:-7.796,-s*pi/2,s<0?4:7,true)
-    const ball=k.shape(new T.SphereGeometry(.047,8,5),'#dcdf46',-9.45,1.225,-9.14)
+    for(const s of sides){
+      box(s*w/4,10.57,0,panel,.18,d,title==='北侧风雨棚'?'#e0ded2':'#bfcbd6').rotation.z=-s*slope
+      box(s*(w/2-.09),9.435,0,.19,.306,d,steel)
+      for(let x=1.8;x<w/2;x+=1.8)box(s*x,11.88-fall*2*x/w,0,.095,.093,d,ivory)
+    }
+    box(door,3.626,end,4.848,.85,.177,teal)
+    label('网 球 场',door,3.622,end+.105,3.758,.651)
+    for(const s of sides)student(k,s*10.53,-d/4+.65*s,-s*pi/2,s<0?4:7,true)
+    const ball=k.shape(new T.SphereGeometry(.047,8,5),'#dcdf46',-9.45,1.225,-d/4)
     ball.name='网球'
   }
   k.finish()
 }
 
-// Only Hongzhezai 1 and the switching building are labelled on the plan.
-// The other footprints use architectural descriptions instead of assigning
-// institutions to them. Their massing follows the plan, detailing is inferred.
-function wing(k,x,z,w,d,n,type='cream',height=3.71){
-  const {q,box,block}=k
+function wing(k,x,z,w,d,n,type='cream',height=3.71,roof){
+  const {q,box,block,shape}=k
   const h=n*height
   facade(q,x*m,h/2,z*m,w*m,h,d*m,n,type)
   block(x,z,w,d)
   box(x,.273,z,w+.23,.546,d+.222,slate)
   box(x,h+.201,z,w+.354,.421,d+.401,ivory)
+  if(roof){
+    const a=w/2+.24,b=d/2+.23,ridge=Math.max(.12,a-b*.64),rise=Math.min(3.3,b*.32)
+    const geometry=new T.BufferGeometry()
+    geometry.setAttribute('position',new T.Float32BufferAttribute([
+      -a,0,-b,a,0,-b,a,0,b,-a,0,b,-ridge,rise,0,ridge,rise,0
+    ],3))
+    geometry.setIndex([0,4,5,0,5,1,1,5,2,2,5,4,2,4,3,3,4,0])
+    const surface=geometry.toNonIndexed()
+    surface.computeVertexNormals()
+    shape(surface,roof,x,h+.39,z)
+    return
+  }
   box(x,h+.411,z,w-.43,.147,d-.41,'#929898')
   for(const s of sides){
     box(x+s*(w-.14)/2,h+.684,z,.222,.42,d,ivory)
@@ -390,7 +411,7 @@ function wing(k,x,z,w,d,n,type='cream',height=3.71){
   }
 }
 function residences(world){
-  const k=metric(world,408,26,yaw,'鸿哲斋1号楼')
+  const k=metric(world,...hongzheSite,courtYaw,'鸿哲斋1号楼')
   const {box,solid,label}=k
   const h=3.46
   wing(k,0,0,14.85,59.98,12,'cream',h)
@@ -423,8 +444,25 @@ function residences(world){
   k.finish()
 }
 
+// The ends describe roof axes in map coordinates. Store unnamed roofs by
+// position and appearance until their use can be verified on site.
+function surveyedWings(world,name,parts){
+  for(const [[x,z],[nx,nz],depth,floors,type,roof,height,returns=[]] of parts){
+    const angle=Math.atan2(z-nz,nx-x)
+    const k=metric(world,(x+nx)/2,(z+nz)/2,angle,name)
+    wing(k,0,0,Math.hypot(nx-x,nz-z)*METRES,depth*METRES,floors,type,height,roof)
+    // Short returns share the parent's local axes and building group.
+    for(const [u,v,w,d] of returns)wing(k,u*METRES,v*METRES,w*METRES,d*METRES,floors,type,height,roof)
+    k.finish()
+  }
+}
+
 function otherBuildings(world){
-  const hall=metric(world,434,-57,.066,'承唐路南侧建筑')
+  const station=metric(world,423.94,-129.46,.04,'机车博物园旁红顶建筑')
+  wing(station,0,0,36.3,17.74,2,'cream',3.84,'#bd7656')
+  wing(station,-36.65,3.48,22.8,6.2,1,'brick',4.25,'#ad7059')
+  station.finish()
+  const hall=metric(world,432,-63,.066,'承唐路南侧建筑')
   wing(hall,1.4,-1.1,50.41,75.4,3,'cream',4.519)
   wing(hall,-25.34,0,5.3,68.4,3,'brick',4.422)
   for(let j=-3;j<=3;j++){
@@ -439,172 +477,211 @@ function otherBuildings(world){
     for(const a of sides)hall.solid(1.4+a*9.748,2.12,-1.1+s*40.225,.344,4.24,.372,ivory)
   }
   hall.finish()
-  const quad=metric(world,440,30,yaw,'网球场东侧楼')
-  for(const s of sides){
-    wing(quad,12.352*s,0,8.37,38.148,3,'brick')
-    wing(quad,0,s*15.718,16.2,6.732,3,'cream')
+  surveyedWings(world,'网球场东侧楼',[
+    [[510.8,3.03],[514.38,22.39],5.55,3,'cream'],
+    [[516.38,19.35],[528.58,17.18],5.49,3,'cream'],
+    [[525.36,-2.48],[529.28,-2.99],4.66,1,'cream']
+  ])
+  surveyedWings(world,'南区场馆东侧附属楼',[
+    [[468.3,27.77],[486.36,20.31],10.8,2,'brick'],
+    [[488.55,13.57],[498.27,9.56],3.02,2,'brick','#b18a69',3.71,[[-3.7,5,2.8,7.1]]],
+    [[498.05,9.47],[504.66,24.6],2.81,2,'brick','#c89e75',3.71,[[6.96,2.3,2.25,1.98]]],
+    [[494.22,26.79],[500.5,24.23],6.95,2,'brick','#c89e75'],
+    [[515.84,23.72],[518.59,41.43],9.67,2,'cream'],
+    [[521.99,25.18],[532.28,23.16],6.17,2,'cream',null,3.71,[[-3.16,5.3,7.12,4.58]]],
+    [[523.76,38.14],[539.97,35.15],5.48,2,'cream'],
+    [[542.04,86.72],[543.86,103.56],10.59,2,'cream'],
+    [[543.44,103.78],[544.5,112.26],9.47,1,'cream','#b7c5d4']
+  ])
+  // The tree-covered breaks are uncertain. Recess the southern wall to
+  // keep the existing service lane clear beneath the projecting roof.
+  const courtside=metric(world,455.91,32.73,-1.456,'南区场馆东侧附属楼')
+  wing(courtside,0,0,13.65,6.62,1)
+  wing(courtside,16.53,0,7,6.44,1)
+  wing(courtside,34.6,0,5.72,6.78,1)
+  courtside.box(29.14,3.91,0,5.36,.4,7.18,ivory)
+  courtside.box(29.14,4.12,0,5.36,.14,6.37,'#929898')
+  courtside.finish()
+  surveyedWings(world,'网球场东南侧联排建筑',[
+    [[464.52,51.78],[472.82,58.09],11.8,3,'cream'],
+    [[485.96,46.4],[479.07,55.41],11.32,3,'cream'],
+    [[477.08,58.66],[489.64,64.81],6.49,2,'cream',null,3.71,[[-1.23,3.68,6.81,1.14]]],
+    [[482.47,66.21],[477.19,73.2],5.26,2,'cream'],
+    [[490.37,69.4],[483.17,78.64],10.54,3,'cream'],
+    [[480.02,77.2],[473.04,85.55],10.24,3,'cream']
+  ])
+  surveyedWings(world,'知行路南段建筑',[
+    [[402.26,105.23],[419.44,90.72],12.93,3,'cream','#b9765c',4.37],
+    [[419.87,83.16],[427.86,92.37],9.58,3,'cream','#bb8062',4.37],
+    [[389.55,108.28],[406.23,127.5],10.33,3,'cream','#b9765c',4.37]
+  ])
+  // The shared roof above the corner has a clipped return between the two ridges.
+  const corner=metric(world,398.65,107.87,0,'知行路南段建筑')
+  const rim=[[-5.52,4.27],[2.61,4.87],[7.82,2.16],[-.84,-7.24],[-5.09,-3.02]]
+  const cap=rim.map(([u,v])=>[u*METRES,v*METRES])
+  corner.slab(cap,0,12.94,ivory)
+  corner.slab(cap,12.94,.53,'#b9765c')
+  for(const [i,[u,v]] of rim.entries()){
+    const [a,b]=rim[(i+1)%rim.length]
+    corner.block((a+u)*METRES/2,(b+v)*METRES/2,Math.hypot(a-u,b-v)*METRES,.72,Math.atan2(v-b,a-u))
   }
-  quad.box(0,4.161,-18.58,14.261,.256,4.063,steel)
-  quad.finish()
-  const end=metric(world,394,69,yaw,'知行路南段建筑')
-  wing(end,0,0,70.948,42.77,3,'cream',4.37)
-  for(const s of sides){
-    end.box(0,6.56,21.47*s,21.61,12.99,.211,glass)
-    for(let i=-4;i<=4;i++)end.box(i*2.57,6.61,21.61*s,.251,13.21,.32,ivory)
-    end.box(0,4.229,22.437*s,20.99,.412,3.681,ivory)
-    for(let i=0;i<5;i++)end.box(s*(20.3+i*2.1),13.75,0,1.3,.346,32.82,steel)
-  }
-  end.finish()
-  const station=metric(world,388,90,yaw,'1、4号开关站')
-  wing(station,0,-4.7,28.7,9.91,1,'brick',4.912)
-  wing(station,6.63,4.611,15.42,8.71,1,'brick',4.912)
-  station.finish()
+  corner.finish()
+  surveyedWings(world,'1、4号开关站',[
+    [[374.3,75.2],[390.7,85.1],5.5,1,'brick',null,4.912],
+    [[372.2,79.9],[383.3,86.8],6.3,1,'brick',null,4.912]
+  ])
+  surveyedWings(world,'场馆南侧附属建筑',[
+    [[381.4,102.86],[378.12,107.82],7.08,1,'cream','#aebbc2']
+  ])
+  // The blue roof follows the bend before widening at its southwest end.
+  const bend=metric(world,410,132,0,'场馆南侧附属建筑')
+  const outline=[[-5.6,-.3],[-2.6,-3],[-.1,-1.9],[3.1,-2.8],[9.8,-7.7],[12.2,-5.1],[6.8,-.6],[4.8,2],[5.8,4.7],[5.4,8.5],[3.3,11.6],[-5.2,3.2],[-3.9,1.8]].map(([x,z])=>[x*METRES,z*METRES])
+  bend.slab(outline,0,3.71,ivory)
+  bend.slab(outline,3.71,.42,'#7493a4')
+  bend.block(11.7,-6.2,18.4,6.8,.65)
+  bend.block(-1,.2,13.4,6.9,-.1)
+  bend.block(2.3,9.6,19.4,11.6,-.77)
+  bend.finish()
+  surveyedWings(world,'场馆南侧附属建筑',[
+    [[455.26,80.66],[450.49,111.2],14.8,3,'cream']
+  ])
+  const roofDetail=metric(world,451.8,105.5,0,'场馆南侧附属建筑屋顶')
+  roofDetail.pipe(0,11.63,0,5.1,5.1,.29,ivory,32)
+  roofDetail.pipe(0,11.79,0,4.06,4.06,.14,'#697775',32)
+  roofDetail.finish()
+  const pavilion=metric(world,449.5,115.3,-.15,'场馆南侧扇形屋面')
+  const pavilionOutline=[[-4.8,-7.3],[5.7,-7.3],[13.3,8.6],[8.6,11],[1.8,12],[-5.7,10.8],[-12.5,8.9]]
+  pavilion.slab(pavilionOutline,0,4.2,ivory)
+  pavilion.slab(pavilionOutline,4.2,.39,'#c9996d')
+  pavilion.block(0,3.2,19,13.9)
+  pavilion.finish()
 }
 
-function paths(world,trees){
+function paths(world){
   const q=world.kit(0,0,0,'南门片区地面')
-  const {box,block,cylinder}=q,rand=rng(715)
-  const dark='#777e7e',edge='#c0b9ad'
+  const {box}=q
+  const dark='#777e7e',edge='#c0b9ad',bare='#a98a62'
   function ground(x,z,w,d,c,y=.008,r=0){box(x,y-.047,z,w,.094,d,c,r)}
-  function line(x,z,X,Z,width,c=stone,y=.009){
-    const r=Math.atan2(z-Z,X-x),len=Math.hypot(X-x,Z-z)
-    ground((x+X)/2,(z+Z)/2,len+.24,width,c,y,r)
+  function link(points,width,c=stone,y=.018){
+    const outline=ribbon(points,width)
+    area(width<1?outline:roundPaving(outline,width*1.3),c,y)
   }
-  function link(points,w,c=stone,y=.018){
-    for(let i=1;i<points.length;i++)line(...points[i-1],...points[i],w,c,y+(i%2)*.003)
+  function area(points,c,y=.004){
+    const profile=new T.Shape(points.map(([x,z])=>new T.Vector2(x,-z)))
+    const g=new T.ShapeGeometry(profile)
+    g.rotateX(-pi/2)
+    const mesh=new T.Mesh(g,q.mat(c))
+    mesh.position.y=y
+    q.group.add(mesh)
   }
-  function tree(x,z,h=8,type=0){trees.plant(x,z,h,type)}
-  function lamp(x,z){
-    cylinder(x,2.31,z,.043,.078,4.62,iron,7)
-    cylinder(x,4.789,z,.228,.11,.421,lit,9)
-    cylinder(x,5.044,z,.09,.254,.124,iron,9)
-    block(x,z,.135,.135)
-  }
-  // Lake approach. The middle of the esplanade lines up with the new bridge.
-  ground(350,.2,41.27,36.86,stone,.004)
-  ground(353,23.11,32.16,11.57,stone,.012)
-  link([[371,1],[388,1]],5.41)
-  link([[350,26],[326,26],[314,17]],3.1)
-  link([[366,24],[380,24]],4.03)
-  link([[330,-17.51],[355,-17.51],[394,-17.51]],3.16)
-  for(const x of [332,369]){
-    for(let i=0;i<5;i++)lamp(x,-14+i*7.5)
-    for(let i=0;i<7;i++)tree(x+(x<350?-2:2),-13+i*5.2,8+i%4,i%2?0:2)
-  }
-  for(const [x,z,r] of [[340,21,2.18],[363,24,2.72],[376,12,2.83]]){
-    cylinder(x,.221,z,r,r+.13,.431,edge,22)
-    cylinder(x,.439,z,r-.113,r-.113,.042,green,22)
-    for(let i=0;i<7;i++)trees.plant(x+Math.cos(i*.897)*r*.674,z+Math.sin(i*.897)*r*.674,1.45,0,true)
-    block(x,z,r*1.678,r*1.678)
-    cylinder(x,.581,z,r*.34,r*.42,.331,'#6e8b46',10)
-  }
-  // Under the long roof by Chengtang Road. Keep an access strip around it.
-  ground(434,-57,39.7,52.423,edge,.003,.066)
-  link([[434,-79],[433,-96]],4.15)
-  link([[417,-55],[392,-55]],4.54)
-  link([[450,-30],[459,-40],[456,-79],[451,-95]],4.2)
-  for(let i=0;i<6;i++){
-    tree(411,-77+i*8,9+i%4,i%3?0:3)
-    tree(462,-79+i*7.18,8+rand()*4,i%3?0:2)
-  }
-  // The sports and residential blocks sit on a second, oblique grid.
-  const at=(u,v)=>[421+cos*u+sin*v,6-sin*u+cos*v]
-  const strip=(u,v,w,d,c,y)=>ground(...at(u,v),w,d,c,y,yaw)
-  const lane=(x,z,w,d)=>{
-    strip(x,z,w+1.51,d+1.51,edge,.01)
-    strip(x,z,w,d,dark,.021)
-  }
-  lane(2,-5.74,69.7,4.976)
-  lane(12.814,21.61,4.316,54.62)
-  lane(-15.175,21.351,4.35,54.1)
-  lane(5.21,48.33,59.43,4.62)
-  for(let i=0;i<14;i++)strip(-29+i*4.8,-5.74,2.04,.067,chalk,.026)
-  strip(-2.36,-21.54,42.748,21.7,edge,.006)
-  strip(-.12,23.845,18.98,38.085,stone,.005)
-  strip(28.852,20.43,21.54,44.06,stone,.004)
-  strip(11.22,67.458,42.81,26.867,stone,.004)
-  strip(17.49,88.31,18.157,12.14,stone,.005)
-  strip(3,2.227,32.56,2.28,stone,.013)
-  strip(8.6,24.29,2.531,43.55,stone,.011)
-  strip(-6.441,23.4,16.022,4.36,stone,.017)
-  strip(-14.039,65.61,3.935,35.661,stone,.007)
-  strip(10.792,53.405,5.8,7.272,stone,.008)
-  strip(18.49,31.56,6.953,2.87,stone,.009)
-  link([[387,-21],[407,-26],[421,-36]],2.724)
-  link([at(-15.175,23.61),[383,21.05]],3.281)
-  link([at(-14.039,66.451),[368.25,56.45]],3.17)
-  for(const u of [-19.1,16.389])for(let j=0;j<6;j++){
-    const v=3.749+j*7.348
-    tree(...at(u,v),8.2+j%4,j%2?2:0)
-    if(j%2)lamp(...at(u+.77,v+2.166))
-  }
-  for(let j=0;j<6;j++){
-    lamp(...at(-28.24+j*12.11,-2.495))
-    tree(...at(-24.579+j*11.146,-1.4),10+j%2,3)
-    if(j!==1)tree(...at(-7.432+j*7.11,51.968),7+j%4,0)
-  }
-  // Marked parking bays and a short cycle rack beside the residence.
-  strip(-11.424,12.344,3.53,15.776,dark,.026)
-  for(let j=0;j<=10;j++)strip(-11.424,4.566+j*1.558,3.51,.043,chalk,.033)
-  for(let j=0;j<10;j++){
-    if(j===2||j===5||j===8)continue
-    const z=5.345+j*1.558,x=-11.442
-    const paint=[glass,chalk,'#bc5538','#3e4a4c'][j%4]
-    const car=(u,v,y,w,h,d,c)=>{
-      const [x,z]=at(u,v)
-      box(x,y,z,w,h,d,c,yaw)
+
+  // Canteen approach connects the retained proposal to the on-site paths.
+  area(roundPaving([[331,14.9],[372,14.9],[368,24.9],[331,24.9]],2),stone,-.018)
+  link([[368,3],[377,1]],2.6,stone,-.018)
+  link([[319,-34],[340,-36],[358,-37],[378,-39],[385,-38]],2.4,edge,-.018)
+
+  // Worn garden paths between the entrance road and the perimeter of the courts.
+  area(roundPaving([[399,-85],[423,-88],[446,-89],[464,-91],[477,-91],[479,-86],[480,-79],[483,-71],
+    [476,-70],[468,-71],[463,-72],[460,-79],[445,-82],[430,-82],[417,-80],[406,-81]],2.2),bare)
+  area(roundPaving([[431,-66],[437,-64],[443,-61],[441,-56],[438,-54],[434,-54],[433,-60]],1.8),bare)
+  area([[435,-47],[444,-47],[449,-44],[454,-43],[457,-38],[455,-31],[451,-29],[447,-31],[443,-35],[438,-36],[432,-40]],bare)
+  link([[387,-43],[401,-45],[411,-43],courtPoint(-26,-18.3),courtPoint(15,-18.3),
+    courtPoint(26,-17),courtPoint(30.8,-11)],2.25,edge,-.018)
+  link([[478,-88],[480,-80],[481,-74],[485,-70],[493,-70]],1.7,bare)
+  link([[450,-39],[453,-45],[457,-53],[460,-59],[464,-67],[469,-78]],1.28,bare)
+  link([[442,-42],[436,-47],[428,-53],[417,-56],[402,-59],[388,-61]],1.24,bare,-.018)
+  link([[455.5,-50],[463.4,-51],hongzheApproach],2.12,edge)
+  link([courtPoint(30.8,-12.2),courtPoint(30.8,13.8)],3.4,edge,.012)
+
+  // The central aisle, the crossings between roofs, and the paved turning area.
+  // Taper the turning apron onto the axis of the court entrance.
+  const entrance=ribbon([courtPoint(-35,15.6),courtPoint(-13,15.4),courtPoint(12.5,14.05)],3.15)
+  area([[385.8,-21],[388.1,-18.8],[389.2,-18.2],[391,-17.95],[393.4,-17.72],...entrance.slice(1,-1).reverse(),
+    [396,-12.31],[395.1,-12.74],[394.3,-12.86],[392.2,-12.95],[390.3,-12.75],
+    [388.6,-12.22],[386.8,-11.1],[385.3,-9.8],[384.4,-9]],edge,-.014)
+  link([courtPoint(12,14.05),courtPoint(11.55,20),courtPoint(11.4,82),courtPoint(9,90)],2,edge,.006)
+  link([courtPoint(-12,15.3),courtPoint(-12,83.5),courtPoint(33,84),[423,76.8]],2.15,edge,.011)
+  link([courtPoint(11.4,14.05),courtPoint(29,13.85),courtPoint(36.9,13.6),[462,20],[469,33.8]],2,edge,.014)
+  link([courtPoint(36.9,13.6),courtPoint(36.9,75),[418,79]],2.45,edge,.009)
+  area(roundPaving([[359,68],[377,69],[389,67],[401,75],[414,78],[418,78],[422,76],
+    [421,79],[416,81],[405,84],[392,82],[375,76],[366,78],[359,83]],4),dark,.017)
+
+  // The service lane turns south at the red roofs. The two pale yards
+  // are separated by the buildings, with a narrow passage to the east.
+  link([[447,34],[449,45],[452,56],[452,65],[444,75],[436,83],[430.8,91.1],
+    [427.8,95.9],[415.2,106.9],[417.5,112],[418.6,120.1],[423,125.3],[432.3,126.4],[443,126.5],[454,126.1],[461.6,126.5]],2.8,edge)
+  // Keep the service road continuous through both yards, clear of the bays.
+  link([[390,77],[400,79],[414,79.7],[421,78],[427,73],[440,59],[447,53],[453,51],[460,46],
+    [469,40],[477,37.1],[479.6,36.9],[484,40.4],[491,43.4],
+    [508.9,46.3],[522.4,43.3],[534,41],[540,39.5]],3.24,dark,.019)
+  area(roundPaving([[467.3,34],[485,26.8],[490,33.7],[484,39.8],[479,36.9],[469.7,40.1]],1),edge,.009)
+  area(roundPaving([[493.4,29.8],[502.2,25.6],[506.9,22.4],[510.9,43.2],[510.5,46.3],[501,54.4],
+    [497,56],[491.1,51.5],[487.7,46.2],[491,42.6]],2),edge,.007)
+  link([[503.6,7.8],[506.4,17.3],[508.9,32.2],[510.5,46.3],[501,54.4],[494.4,59.6],[491.85,64.45],
+    [495,66.2],[502.3,68.5],[506.8,71.2],[509.2,74.4],[512.3,74]],2.62,edge,.008)
+  area(roundPaving([[513,7.3],[528.1,4.3],[536,3],[537,7.1],[530.2,8.3],[529.8,18.1],[525.7,18.4],
+    [524.7,9.1],[514,11.6]],1.4),stone,-.027)
+  link([[524.8,-1],[526.4,7.3],[528,17.4],[535.1,16],[538.2,15.2]],2.2,edge,-.028)
+  // Radial spaces on the outside of the bend, stopping short of the bridge.
+  area([[523.4,76.5],[524.3,69.9],[527.9,62.7],[532.3,58.6],[534.3,60.5],[534.7,73.3],
+    [541.2,73.6],[549.3,73],[551.5,81.9],[539.6,83.3],[528.5,84.8],[524.9,82.5]],dark,.009)
+  const bays=[[525,82.4],[524.6,80.6],[524.2,78.8],[524,77],[524.4,75.1],[524.7,73.3],
+    [525,71.6],[525.6,69.8],[526.3,68.1],[527,66.4],[527.9,64.8],[529,63.3],[530.2,61.9],[531.5,60.6]]
+  function spaces(row,depth){
+    const ends=[]
+    for(let i=0;i<row.length;i++){
+      const [x,z]=row[i],[a,b]=row[Math.max(0,i-1)],[u,v]=row[Math.min(row.length-1,i+1)]
+      const angle=Math.atan2(a-u,b-v),dx=depth*Math.cos(angle),dz=-depth*Math.sin(angle)
+      ground(x+dx/2,z+dz/2,depth,.075,'#ede7d7',.026,angle)
+      ends.push([x+dx,z+dz])
     }
-    car(x,z,.658,2.442,.674,1.039,paint)
-    car(x-.029,z,1.075,1.536,.467,.972,ink)
-    car(x-.036,z,1.344,1.267,.141,.948,paint)
-    for(const a of sides){
-      car(x-.042,z+.472*a,1.1,.082,.452,.063,paint)
-      car(x-1.225,z+.309*a,.714,.048,.181,.237,lit)
-      for(const b of sides)car(x+.747*a,z+.482*b,.333,.338,.467,.143,iron)
-    }
-    block(...at(x,z),2.417,1.068,yaw)
+    link(ends,.08,'#ede7d7',.026)
   }
-  for(let i=0;i<4;i++){
-    const p=at(-11.141,29.7+2.14*i)
-    cylinder(p[0],1.231,p[1],.046,.056,2.462,iron,7)
-  }
-  box(at(-11.141,32.9)[0],2.511,at(-11.141,32.9)[1],2.351,.139,7.633,teal,yaw)
-  block(...at(-11.141,32.9),2.223,7.162,yaw)
-  const ring=new T.TorusGeometry(.172,.014,4,14)
-  for(let j=0;j<14;j++){
-    const v=29.953+j*.459
-    const bike=(u,y,w,h,c)=>box(at(u,v)[0],y,at(u,v)[1],w,h,.043,c,yaw)
-    for(const s of sides){
-      const wheel=new T.Mesh(ring,q.mat(iron))
-      const p=at(-11.164+s*.307,v)
-      wheel.position.set(p[0],.352,p[1]);wheel.rotation.y=yaw;wheel.scale.y=METRES
-      q.group.add(wheel)
-    }
-    bike(-11.161,.481,.603,.083,j%2?oak:teal)
-    bike(-11.468,.752,.038,.754,iron)
-    bike(-11.468,1.127,.121,.079,slate)
-    bike(-11.031,.718,.043,.497,steel)
-    bike(-11.021,.979,.136,.053,iron)
-  }
-  // South-gate lawn. Do not put fictitious station entrances on the green.
-  link([[458,-38],[470,-27],[492,-20],[519,-25]],2.87)
-  link([[474,-26],[486,-49],[490,-83],[494,-98]],2.81)
-  for(let i=0;i<43;i++){
-    const x=466+rand()*47,z=-78+rand()*60
-    if(x>487&&x<498||z> -34&&z< -20||Math.abs(x-486-(z+49)*-.255)<4)continue
-    tree(x,z,7+rand()*8,i%3?0:3)
-  }
-  for(let i=0;i<17;i++)tree(520+i*.87,-84+5.479*i,7+rand()*6,i%3?0:2)
-  for(let i=0;i<18;i++)tree(464+i*3.97,19-.42*i+Math.sin(i*.471)*3,7+rand()*5,i%4?0:3)
+  spaces(bays,3.88)
+  spaces(Array.from({length:8},(_,i)=>[469.5+i*1.5,34.29-i*.61]),3.2)
+  // Red-roofed courtyard, planting islands and the path around the fan.
+  area(roundPaving([[396,108],[423.6,84.2],[433,89.8],[430.3,99.5],[421.6,108.3],[418,117.2],[424.1,126.7],
+    [418.8,128.4],[414.9,124.3],[406.4,123.8],[399.1,118.9]],3),edge,.002)
+  area(roundPaving([[427,99],[425.9,104.8],[426.6,107.5],[422.9,108.3],[419.2,109.1],[417.5,107.2]],1.6),'#71874c',.009)
+  // The marked bays share the concrete surface of the courtyard.
+  area([[402.6,112.6],[409.6,106.7],[415.1,113.3],[407.7,119.3]],edge,.009)
+  for(let j=0;j<=4;j++)ground(404.6+1.77*j,115.8-1.51*j,8.26,.09,'#ede7d7',.022,-.87)
+  for(let j=0;j<3;j++)ground(405.5+j*2.48,109.8+j*3.1,9.19,.09,'#ede7d7',.022,.7)
+  area(roundPaving([[447.2,80.4],[456.1,80.8],[465.3,83.6],[463.2,101.2],[459.1,126],[448.2,126],
+    [440.1,120.4],[443.4,109.3]],2),stone,.003)
+  link([[458,83],[464.9,86],[470.3,88.4],[476.7,89.1],[484.8,86.4],[491.6,81.3],[496.2,73.8],[498.2,67.2]],2.46,edge,.015)
+  link([[464.9,86],[463.5,97.1],[462.5,108.9],[460.3,120.8],[457.8,126]],3.42,dark,.013)
+  // Follow the coping of each pool. Keep the land between the pools open.
+  const redPath='#b26b53'
+  link([[461,126.5],[474,125.9],[486,126.7],[489.36,127.3],[490.8,120.2],[492.7,118.4],[495,117.2],
+    [499.3,115.72],[506.6,118.1],[514.6,121.1],[518.1,122.2]],1.55,redPath,.016)
+  area([[517.2,121.4],[518.2,120.8],[519.9,121.6],[520.35,122.9],[518.6,123.2],[517.1,122.6]],stone,.02)
+  // Split the loop at the two junctions so neither offset crosses itself.
+  link([[497.8,116.2],[497.65,112.3],[494.3,110],[494.1,107.9],[497.7,96.5],[499.2,94.2],
+    [501.1,93.8],[511.3,97.5],[512,99.7],[511.8,100.5]],1.04,stone,.012)
+  link([[512,99.7],[508.7,112.4],[507.1,114.4],[504,113.9],[497.65,112.3]],1.04,stone,.013)
+  link([[494.1,107.9],[488.1,103.7],[485.1,98.8],[481.3,93.1],[476.7,89.1]],1.26,bare,.01)
+  link([[462.5,108.9],[471.5,102],[475.8,105.6],[477,111.9],[482.1,115.5],[491.3,119.7]],1.18,bare,.01)
+  link([[511.9,100],[515.2,103.4],[512.1,115.6],[517.6,118],[518.6,122]],1.52,redPath,.011)
+  // Southeast stand access and the apron beyond the diagonal joint.
+  area([[521.5,303.5],[525,300],[530,302.5],[536.5,306.5],[538,310],
+    [534,312],[528,311.5],[522,309]],edge,.006)
+  area([[537,304],[545,301],[555,303],[557,307],[556,311],[552,312],
+    [549,315.5],[541,317],[538,313]],edge,.007)
   q.finish()
 }
 
-export function buildSouth(world,trees){
+export function buildSouth(world){
   seventh(world)
-  courts(world,422,-19,'北场',false,true)
-  courts(world,439,-7,'风雨棚',true,true)
-  courts(world,429,48,'南场')
+  courts(world,northRoof,'北侧风雨棚',true)
+  courts(world,southRoof,'南侧风雨棚',true)
+  courts(world,[-23.45,-.12,19.3,21.7],'北侧露天场')
+  courts(world,[.2,28.2,20.6,24.6],'西侧露天场')
+  courts(world,[.12,50.9,20.6,21.9],'西南露天场')
+  courts(world,[23.35,51.35,21.9,22.1],'东南露天场')
+  courts(world,[.15,72.9,20.7,22.1],'西训练场',false,true)
+  courts(world,[23.05,73.05,21.3,22.0],'东训练场',false,true)
   residences(world)
   otherBuildings(world)
-  paths(world,trees)
+  paths(world)
 }

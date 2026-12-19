@@ -1,12 +1,13 @@
 import * as T from 'three'
 import {batch,canvasMap,mat} from './kit.js'
 import {METRES} from './scale.js'
+import {dormSite} from './survey.js'
 
 // Room 108 shares the metre-based local frame of dorm.js. Only articulated
 // pieces and user-controlled finishes live here, outside the baked district.
 const X=x=>245+x/METRES, Z=z=>180+z/METRES
-const anchor=(x,y,z)=>[X(x),y+.09,Z(z)]
-const view=(x,z,tx,ty,tz,eye)=>[X(x),Z(z),...anchor(tx,ty,tz),...(eye?[eye]:[])]
+const anchor=(x,y,z)=>dormSite.xyz(X(x),y+.09,Z(z))
+const view=(x,z,tx,ty,tz,eye)=>dormSite.pose([X(x),Z(z),X(tx),ty+.09,Z(tz),...(eye?[eye]:[])])
 const PI=Math.PI
 const cube=new T.BoxGeometry(), plane=new T.PlaneGeometry()
 const invisible=new T.MeshBasicMaterial({visible:false,side:T.DoubleSide})
@@ -53,7 +54,8 @@ function controls(){
 
 const doorX=1.498,travel=1.438
 export function addRoom(scene,world){
-  const group=pivot(scene,245,.09/METRES,180)
+  const group=pivot(scene,...dormSite.xyz(X(0),.09/METRES,Z(0)))
+  group.rotation.y=dormSite.yaw
   group.scale.setScalar(1/METRES)
   group.name='天佑斋 6 栋 · 108'
   group.userData.dynamic=true
@@ -79,13 +81,19 @@ export function addRoom(scene,world){
   if(lamp)group.add(lamp)
   const rename=namePlate(live)
   let time=0, cameraPosition=null
-  const doorwayBusy=()=>cameraPosition && Math.abs((cameraPosition.x-245)*METRES-doorX)<.462 &&
-    Math.abs((cameraPosition.z-180)*METRES)<1.13 && cameraPosition.y<2.65/METRES
+  function doorwayBusy(){
+    if(!cameraPosition)return false
+    const [x,z]=dormSite.local(cameraPosition.x,cameraPosition.z)
+    return Math.abs(x-X(doorX))<.462/METRES && Math.abs(z-Z(0))<1.13/METRES && cameraPosition.y<2.65/METRES
+  }
   const blocked=world.blocked
   const smooth=t=>t*t*(3-2*t)
-  world.blocked=(x,z)=>blocked(x,z) || (
-    Math.abs((x-245)*METRES-doorX)<.371 &&
-    Math.abs((z-180)*METRES-travel*smooth(animations.door.phase))<1.026)
+  world.blocked=(x,z)=>{
+    if(blocked(x,z))return true
+    const [a,b]=dormSite.local(x,z)
+    return Math.abs(a-X(doorX))<.371/METRES &&
+      Math.abs(b-Z(travel*smooth(animations.door.phase)))<1.026/METRES
+  }
   function set(id,value,instant=false){
     const animation=animations[id]
     if(!animation?.item)return false
@@ -101,13 +109,15 @@ export function addRoom(scene,world){
   const seconds={door:.91,lamp:.34,laptop:.72,curtain:1.12,ac:.63}
   function update(dt,camera){
     cameraPosition=camera.position
-    const near=Math.abs(cameraPosition.x-247)<11&&Math.abs(cameraPosition.z-180)<11&&cameraPosition.y<7
+    const [x,z]=dormSite.local(cameraPosition.x,cameraPosition.z)
+    const near=Math.abs(x-247)<11&&Math.abs(z-Z(0))<11&&cameraPosition.y<7
     const entering=near&&!live.visible
     live.visible=near
     const door=animations.door
-    const inside=cameraPosition.x>X(doorX)
-    door.item.anchor[0]=X(inside?1.475:1.116)
-    door.item.anchor[2]=Z(inside?-.849:.849)
+    const inside=x>X(doorX)
+    const [anchorX,anchorZ]=dormSite.point(X(inside?1.475:1.116),Z(inside?-.849:.849))
+    door.item.anchor[0]=anchorX
+    door.item.anchor[2]=anchorZ
     if(!dt&&!entering)return
     time+=dt
     if(!door.item.state&&door.phase>0&&doorwayBusy())door.item.state=true

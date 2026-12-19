@@ -4,6 +4,7 @@ import {rng} from '../kit.js'
 import {METRES} from '../scale.js'
 import {sitePaths,parkingEntry,parking,thirdForecourt,sideCourt,rearSteps,shorePath,plazaOutline,lakeRoad} from './site.js'
 import {libraryPoint,sitePoint} from './placement.js'
+import {ribbon,soften} from '../ground.js'
 
 // The irregular boundary leaves a tree belt between the low wing and the
 // bays. Share the asphalt, granite and paving batches with the campus roads.
@@ -11,28 +12,28 @@ export function libraryGrounds(k,{road,stone,pave,plant,light,bench}){
   const {box,block,cylinder}=k,random=rng(751)
   function surface(points,material,y){
     const shape=new T.Shape(points.map(([x,z])=>new T.Vector2(x,-z)))
-    const geo=new T.ShapeGeometry(shape),uv=geo.attributes.uv
-    for(let i=0;i<uv.count;i++)uv.setXY(i,uv.getX(i)/6,uv.getY(i)/6)
+    const geo=new T.ShapeGeometry(shape)
     const mesh=new T.Mesh(geo.rotateX(-Math.PI/2),material)
     mesh.position.y=y;k.group.add(mesh)
   }
-  surface(parking,road,-.014)
+  surface(soften(parking,2.7,true),road,-.014)
   const plaza=stone.clone()
   plaza.name='馆前广场铺装'
   surface(plazaOutline,plaza,-.011)
   surface(thirdForecourt,pave,-.023)
   surface(sideCourt,stone,-.017)
+  surface([[35.6,-34.2],[39.7,-33.6],[38.92,-30.7],[35,-31.15]],stone,-.022)
   surface(rearSteps,stone,-.018)
+  // The lower apron fans out below the steps. Its narrow outer walk
+  // skirts the planting strip before rejoining the bridge approach.
+  surface([[85,22.8],[98,24],[122,26],[131,27.8],[129,30.7],[115,32.6],
+    [106,31.4],[98,29.8],[91,27.6],[85,25.1]],stone,-.015)
+  surface(ribbon([[124,30.4],[137,31],[149,31.2],[151,29.6],[155,29.8],
+    [158,31.8],[165,32.1],[171,32.2],[175.4,34.4]],1.65),stone,-.013)
   // Offset the whole polyline, with mitred corners, so the paving is a
   // continuous strip even around the two tight turns at the stair foot.
   for(const [path,width] of sitePaths){
-    const normals=path.slice(1).map(([x,z],i)=>new T.Vector2(path[i][1]-z,x-path[i][0]).normalize())
-    const edge=side=>path.map(([x,z],i)=>{
-      const n=normals[i]??normals[i-1],m=n.clone().add(normals[i-1]??n)
-      m.multiplyScalar(side*width*.5/m.dot(n))
-      return [x+m.x,z+m.y]
-    })
-    surface([...edge(1),...edge(-1).reverse()],path===parkingEntry?road:pave,-.006)
+    surface(ribbon(soften(path,width*.8),width),path===parkingEntry?road:path===shorePath?stone:pave,-.006)
   }
   const stripe='#ebe9d7',kerb='#aaa99e'
   const paint=[0xecede8,0x405367,0xb5bdc1,0x713938,0x263240].map(car)
@@ -80,7 +81,7 @@ export function libraryGrounds(k,{road,stone,pave,plant,light,bench}){
       const [a,b]=sitePoint(u,end)
       cylinder(a,.051,b,1.84,1.86,.14,kerb,18)
       cylinder(a,.123,b,1.65,1.66,.055,'#647c43',18)
-      for(const d of [-1,0,1])plant(a+d,b,1.44,0,true)
+      for(const d of [-1,0,1])plant(a+d,b,1.44,0,true,true)
     }
   }
   // The small oval bed sits off the axis of the stair-to-lot connection.
@@ -114,7 +115,7 @@ export function libraryGrounds(k,{road,stone,pave,plant,light,bench}){
   // Densest crowns are along the water. Leave the deck, crossings and the
   // view towards the reading room open between groups.
   for(const [x,z,dx,dz,n] of [[-55,-40,4.1,-2.6,6],[-70,-39,3.5,1.1,5],[-92,-8,4.1,-1.9,7],
-    [-102,32,2,-3,6],[-108,64,4.1,-.91,12],[-35,55,3.6,-.35,5],[15,49,3.8,-.65,7],
+    [-102,32,2,-3,6],[-108,64,4.1,-.91,12],[-35,78,3.6,-.35,5],[15,63,3.8,-.65,7],
     [44,45,4.3,.22,9],[85,50,3.7,.83,9],[161,-55,0,4.8,17],[176,-52,-.1,4.4,17]]){
     for(let i=0;i<n;i++){
       const a=x+dx*i,b=z+dz*i
@@ -122,7 +123,7 @@ export function libraryGrounds(k,{road,stone,pave,plant,light,bench}){
       plant(a+1.6,b+.48,2.7,0,true)
     }
   }
-  for(let i=3;i<lakeRoad.length-3;i++){
+  for(let i=10;i<lakeRoad.length-3;i++){
     const [x,z]=lakeRoad[i],[a,b]=lakeRoad[i+1]
     for(let j=0;j<a-x;j+=4.2){
       const u=x+j,v=z+(b-z)*j/(a-x)
@@ -131,4 +132,5 @@ export function libraryGrounds(k,{road,stone,pave,plant,light,bench}){
       plant(u+1.7,v-10,2.6,0,true)
     }
   }
+  for(const [x,z] of [[-49,79],[-40,79],[-36,78.5],[-29,78],[-20,77],[-13,76.5],[-5,75],[1,72.8],[7,68.8]])plant(x,z,11,1)
 }

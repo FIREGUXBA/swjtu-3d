@@ -158,7 +158,7 @@ async function start(){
       room.update(running?delta:0,camera)
       const {x,y,z}=camera.position
       const inside=y<6.4&&interiors.some(s=>s.indoor?.(x,z))
-      const dorm=x>235&&x<251&&z>158&&z<215
+      const dorm=spots[9].indoor(x,z)
       cull(x,y,z)
       crowns.visible=y>125&&camera.rotation.x<-.74
       for(const block of surroundings)block.visible=y<270&&!dorm

@@ -1,18 +1,15 @@
 import {Matrix4} from 'three'
-import {podiumCorner} from './layout.js'
+import {teachingSites} from '../teaching-sites.js'
 
-// Registration against the fixed west wall of Teaching 3. In the overhead
-// imagery the line between the end screens turns ~15.5° from the parking
-// grid and spans ~107 campus units (125.5 in the detailed local model).
-export const libraryScale=.85,libraryYaw=-.27
-export const thirdCentre=[125,-13],thirdApproach=[125,-57]
-const cornerX=thirdCentre[0]-25-41.5,cornerZ=thirdCentre[1]+14.5
+// The tower-to-tower line and the parking aisles are on two different grids.
+export const libraryScale=.85,libraryYaw=-.16
+export const thirdCentre=teachingSites[3].slice(0,2),thirdApproach=[110,-61]
 const q=libraryScale,c=Math.cos(libraryYaw),s=Math.sin(libraryYaw)
-const [u,v]=podiumCorner
-const ox=cornerX-q*(u*c+v*s),oz=cornerZ-q*(v*c-u*s)
+const ox=-6.1,oz=-9.25
 export const libraryPoint=(x,z)=>[ox+q*(x*c+z*s),oz+q*(z*c-x*s)]
 export const libraryLocal=(x,z)=>[((x-ox)*c-(z-oz)*s)/q,((z-oz)*c+(x-ox)*s)/q]
-export const sitePoint=(x,z)=>[cornerX+x,cornerZ+z]
+const parkingYaw=teachingSites[3][2]-Math.PI,pc=Math.cos(parkingYaw),ps=Math.sin(parkingYaw)
+export const sitePoint=(x,z)=>[52.5+x*pc+z*ps,4+z*pc-x*ps]
 export function libraryXYZ(x,y,z){
   const [a,b]=libraryPoint(x,z)
   return [a,y*q,b]

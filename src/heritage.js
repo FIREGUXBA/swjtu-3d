@@ -128,8 +128,11 @@ export function buildGate(k) {
   box(0,11.57,0,13.5,.15,2.34,shade)
   box(0,11.76,0,14,.25,2.64,mid)
   box(0,11.95,0,14.34,.14,2.93,light)
-  box(0,12.12,0,14.62,.18,3.17,dark)
-  box(0,12.26,0,14.75,.12,3.25,mid)
+  box(0,12.12,0,14.62,.18,3.69,dark)
+  // The beam and capitals share a continuous coping line. The narrow
+  // shadows beside the piers belong to the lower portal, not another cap.
+  const copingDepth=4.16
+  box(0,12.26,0,14.75,.12,copingDepth,mid)
   for (const [w,y,h] of [[11.7,12.63,.65],[5.32,13.18,.48],[4.19,13.62,.42]]) {
     box(0,y,0,w,h,1.76,stone)
     box(0,y+h*.5,0,w+.13,.08,1.88,shade)
@@ -175,8 +178,8 @@ export function buildGate(k) {
     }
     for (const [y,w,h,d,mat] of [
       [9.57,2.48,.15,3.88,shade],[9.71,2.69,.14,4,light],[10.65,2.59,1.77,3.71,mid],
-      [11.6,2.85,.17,3.96,shade],[11.77,3.11,.17,4.23,mid],[11.95,3.56,.19,4.51,dark],
-      [12.1,3.69,.15,4.66,light],[12.26,3.82,.16,4.83,mid],[12.87,1.43,1.1,2.4,stone],
+      [11.6,2.85,.17,3.92,shade],[11.77,3.11,.17,3.98,mid],[11.95,3.56,.19,4.04,dark],
+      [12.1,3.69,.15,4.10,light],[12.26,3.82,.16,copingDepth,mid],[12.87,1.43,1.1,2.4,stone],
       [12.75,1.50,.19,2.45,shade],
     ]) box(x,y,0,w,h,d,mat)
     profile(k,[[-.72,0],[.72,0],[0,.25]],2.42,stone,x,13.4,0)
@@ -195,8 +198,8 @@ export function buildGate(k) {
       span(k,[s*8.36+Math.cos(a)*1.33,3.78+Math.sin(a)*1.27,0],
         [s*8.36+Math.cos(a)*d,3.78+Math.sin(a)*d,0],.026,1.731,shade)
     }
-    box(8.67*s,6.82,0,4.7,.19,2.13,shade)
-    box(8.67*s,6.95,0,4.81,.09,2.23,mid)
+    box(9.39*s,6.82,0,6.14,.19,2.88,shade)
+    box(9.49*s,6.95,0,6.33,.09,3.14,mid)
     const wing = Array.from({length:15},(_,i) => [s*(6.43+3.55*i/14), 7.78+1.93*(1-i/14)**2.85])
     profile(k,[[6.43*s,6.98], ...wing, [9.98*s,6.98]],1.85,mid,0,0,0)
     profile(k,[...wing, ...wing.map(([u,v])=>[u,v+.105]).reverse()],2.04,shade,0,0,0)
@@ -559,21 +562,22 @@ export function buildTrains(k) {
   const {box} = k
   const gravel=grain(0x928e85,222,4.5)
   for (const z of [-6.4,0,6.4]) {
-    for (let i=0;i<10;i++) box(-36+i*8,.048,z,8,.096,3.61,gravel)
-    for(let i=0;i<113;i++) box(-39.2+i*.70,.123,z,.237,.096,2.541,[0x715c48,0x62534b,0x5d4e44][i%3])
+    // The rails continue to both ends of the paved platform.
+    for (let i=0;i<18;i++) box(-68+i*8,.048,z,8,.096,3.61,gravel)
+    for(let i=0;i<205;i++) box(-71.4+i*.70,.123,z,.237,.096,2.541,[0x715c48,0x62534b,0x5d4e44][i%3])
     for (const s of sides) {
-      box(0,.198,z+s*.7175,79.51,.102,.091,0x7d5d46)
-      box(0,.249,z+s*.7175,79.53,.031,.102,0x999088)
+      box(0,.198,z+s*.7175,143.51,.102,.091,0x7d5d46)
+      box(0,.249,z+s*.7175,143.53,.031,.102,0x999088)
       for(const f of sides){
-        span(k,[s*39.55,.24,z+.72*f],[s*38.8,1.09,z+.72*f],.128,.128,iron)
-        box(s*38.81,.658,z+.72*f,.12,.865,.124,iron)
+        span(k,[s*71.55,.24,z+.72*f],[s*70.8,1.09,z+.72*f],.128,.128,iron)
+        box(s*70.81,.658,z+.72*f,.12,.865,.124,iron)
       }
-      box(s*38.80,1.106,z,.161,.193,2.006,0x9f3721)
-      k.block(s*39.13,z,.94,1.93)
+      box(s*70.80,1.106,z,.161,.193,2.006,0x9f3721)
+      k.block(s*71.13,z,.94,1.93)
     }
   }
   steamEngine(k,6.4)
   mainline(k,16,0,false)
   mainline(k,-12,-6.4,true)
-  k.floor((x,z)=>Math.abs(x)<40 && Math.abs(z)<8.2 && Math.abs(z-Math.round(z/6.4)*6.4)<1.79 ? .175 : null)
+  k.floor((x,z)=>Math.abs(x)<72 && Math.abs(z)<8.2 && Math.abs(z-Math.round(z/6.4)*6.4)<1.79 ? .175 : null)
 }

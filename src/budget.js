@@ -1,3 +1,5 @@
+import {dormSite} from './survey.js'
+
 // Adjust render cost only after a sustained run of slow frames. The idle
 // throttle is separate so it doesn't masquerade as an overloaded GPU.
 export function renderBudget(renderer,camera,sun){
@@ -54,7 +56,8 @@ export function indoorVisibility(scene){
   const keep=new Set(['天佑斋南区','道路与绿化','步行设施','室内细节','湖岸栈道与西门'])
   let indoor=false
   return (x,y,z)=>{
-    const inside=y<1.85&&x>244.44&&x<249.06&&z>171&&z<211
+    const [a,b]=dormSite.local(x,z)
+    const inside=y<1.85&&a>244.44&&a<249.06&&b>171&&b<211
     if(inside===indoor)return
     indoor=inside
     for(const [obj,visible] of cached){

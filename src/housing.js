@@ -1,64 +1,72 @@
 import * as T from 'three'
 import {buildDorm,balconies} from './dorm.js'
-import {buildDining} from './dining.js'
+import {buildDining,diningLocations} from './dining.js'
 import {facade} from './teaching.js'
 import {canvasMap,rng} from './kit.js'
 import {METRES} from './scale.js'
+import {diningSite,dormSite} from './survey.js'
+import {housingGrounds} from './housing-grounds.js'
 
-// Digitised from the university's 5140 by 3601 site plan. Keep the established
-// dormitory 6 doorway and the five canteens as control points. See docs/modeling.md.
+// Roof outlines from the registered satellite image, with numbering from the
+// university plan. The detailed interiors keep their original local coordinates.
 const pi=Math.PI, half=pi/2
 const cream='#ebe4d3',stone='#d1c3ac',brick='#a75c46',steel='#3d5159',bronze='#99543c'
 const blue='#275478',paving='#cbc5b9',slab='#a4aba7',roof='#58636b'
 const dorm=n=>'天佑斋'+n+'栋',graduate=n=>'鸿哲斋'+n+'号楼'
-const tn=[
-  [352,188],[388,242],[317,188],[289,242],[221,168.5],[245,189],[245,240],
-  [216,241],[207.5,194],[166,168.5],[182.5,194],[174,241],[146.8,241],[146.8,197],
-  [-158,188],[-161,242],[-206.5,188],[-209,242],[-267,188],[-270,242],[-323,188],[-323,242],
+// Numbered wing of each hall, in x, z, length, width, gallery side, door end, yaw order.
+const halls=[
+  [350.12,184.85,34.1,8.38,-1,-1], [389.68,242.89,39.96,4.53,1,1],
+  [321.44,184.3,35.18,8.24,1,-1], [281.57,246.17,31.2,4.19,-1,1],
+  [223,170.55,44.32,9,-1,-1,half], [245.08,184,0,0,0,-1],
+  [240.75,239.9,34.88,8.9,1,-1], [208.6,236.38,41.18,8.45,-1,-1],
+  [204.65,194.54,28.29,8.32,-1,1],[154.99,169.88,44.42,9.18,1,1,half],
+  [173.3,193.9,28.7,9.2,1,1],   [168.8,236,41.5,8.9,1,-1],
+  [136.5,240,33.8,8.25,-1,-1], [136.86,198.58,38.42,8.72,-1,1],
+  [-161.9,179.6,60.8,8.5,1,1], [-162,233,28.7,8.3,1,-1],
+  [-219.6,179.1,60.8,8.4,1,1], [-219.6,232.2,28.5,8.6,1,-1],
+  [-277.3,178.45,61,8.62,1,1], [-277.39,232.08,27.94,8.92,1,-1],
+  [-334.99,178.12,60.6,8.72,-1,1],[-335.17,231.27,28.05,8.8,-1,-1],
 ]
-const hn=[[293,124],[307.2,141],[238,133],[210.6,133],[183.2,133],[155.8,133],
-  [-233,130],[-266,133],[-298,133],[-330,130]]
+const hn=[[293,124],[307.2,141],[234.4,125.8],[202.9,124.9],[169,122.7],[135.5,122.4],
+  [-242.1,115.78],[-275.24,123.92],[-308.12,123.63],[-340.94,119.86]]
 export const housingLabels=[
-  ...tn.map(([x,z],i)=>[dorm(i+1),x,z]),...hn.map(([x,z],i)=>[graduate(i+2),x,z]),
+  ...halls.map(([x,z],i)=>[dorm(i+1),...(i===5?dormSite.point(x,z):[x,z])]),
+  ...hn.map(([x,z],i)=>[graduate(i+2),x,z]),
 ]
-// Face the numbered end wall from a clear area of the entry forecourt.
-// Towers 4–7 have the sign set obliquely to the main drive.
 export const housingViews={
-  [dorm(1)]:[356,151.3,352,7.2,162.7],
-  [dorm(2)]:[391.5,269.2,388,7.2,258.8],
-  [dorm(3)]:[313.5,152,317,7.2,162.7],
-  [dorm(4)]:[285.5,269.6,289,7.2,258.8],
-  [dorm(5)]:[193.4,172.4,203.7,7.2,168.5],
-  [dorm(6)]:[245,154,245,2.5,168],
-  [dorm(7)]:[248.2,215.6,245,7.2,223.7],
-  [dorm(8)]:[212.35,214.2,216,7.2,223.7],
-  [dorm(9)]:[205.2,220.1,207.5,7.2,209.6],
-  [dorm(10)]:[200.2,171.25,189.8,7.2,168.5],
-  [dorm(11)]:[185.5,220.1,182.5,7.2,209.6],
-  [dorm(12)]:[170.5,214.1,174,7.2,223.7],
-  [dorm(13)]:[150.4,216,146.8,7.2,223.7],
-  [dorm(14)]:[142.65,222,146.8,7.2,214.4],
+  [dorm(6)]:dormSite.pose([245,162.8,245,3.5,166.5]),
   [graduate(2)]:[286.1,135.8,293,11,129.7],
   [graduate(3)]:[302.5,160.4,307.2,12.7,146.7],
 }
-for(let i=15;i<=22;i++){
-  const x=tn[i-1][0]
-  housingViews[dorm(i)]=i%2?[x-3.55,223.7,x,7.2,214.33]:[x+3.55,216.6,x,7.2,226.16]
+for(const [i,[x,z,d,,side,front,a=0]] of halls.entries()){
+  if(i===5)continue
+  const c=Math.cos(a),s=Math.sin(a),end=(d*.5+.34)*front
+  const u=x+s*end,v=z+c*end
+  const approach=i>=14||i===8||i===10||i===13?5.3:7
+  housingViews[dorm(i+1)]=[u+side*3*c+front*approach*s,v-side*3*s+front*approach*c,u,7.2,v]
 }
+// These two entrances share a narrow gap with the long halls in front of them.
+housingViews[dorm(5)]=[195.7,172.8,200.3,7.2,170.6]
+housingViews[dorm(7)]=[246.3,218.7,240.4,7.2,222]
+housingViews[dorm(8)]=[214.4,212.7,208.8,7.2,214.9]
+housingViews[dorm(10)]=[183.3,171.7,177.5,7.2,169.7]
+housingViews[dorm(12)]=[165.8,211.7,168.8,7.2,214.9]
+housingViews[dorm(13)]=[145.1,219.3,136.7,7.2,221.2]
+housingViews[dorm(14)]=[143,215.2,136.7,7.2,218.4]
 for(let i=4;i<=11;i++){
   const [x,z]=hn[i-2]
-  housingViews[graduate(i)]=i<8?[x+19.9,z+18.7,x+8.4,12.39,z+8.4]:[x-3.9,155.45,x,12.48,z+7.3]
+  housingViews[graduate(i)]=i<8?[x+14.5,z+14.2,x+8.6,12.39,z+8.5]:[x-3.9,z+15,x,12.48,z+8.1]
 }
 const plan=['校方总平面图','https://www.swjtu.edu.cn/xxgk/xydt.htm']
 export const housingSpots=[
-  {name:'北区 · 天佑斋',short:'天佑斋北区',pin:[-267,24,188],view:[-247,47,259,-275,10,207],
-    walk:[-259,221,-268,5,209],note:'沿横向步道走，长楼与小庭院之间是天佑斋 19 栋、20 栋。向北可到 21 栋和 22 栋，向南经过 17、18 栋。',source:plan},
-  {name:'鸿哲斋 · 南区',short:'鸿哲斋',pin:[238,50,133],view:[265,37,167,224,23,132],
-    walk:[255,149,238,16,133],note:'虹桥旁的 4 至 7 号楼呈十字形，四栋斜向布置。沿路到另一侧，可见错位排列的 2、3 号楼。',source:plan},
-  {name:'北区游泳场',short:'游泳场',pin:[-199.6,5,133],view:[-221,30,160,-190,2,135],
-    walk:[-216,148,-200,1,135],note:'北区两座露天泳池沿长边并排，旁边是方形场馆。场馆立面和池畔设施依总图轮廓作示意。',source:plan},
-  {name:'北区 · 生活服务街',short:'北区生活街',pin:[-272,14,283],view:[-253,15,256,-272,4,280],
-    walk:[-272,265,-272,3,279],note:'四食堂和五食堂之间是 6 号生活用房，底层沿街开店，内部留出小院。店铺招牌和业态为示意。',source:plan},
+  {name:'北区 · 天佑斋',short:'天佑斋北区',pin:[-277.6,24,178.1],view:[-252,47,250,-278,10,200],
+    walk:[-262,214,-278,5,204],note:'沿横向步道走，长楼与小庭院之间是天佑斋 19 栋、20 栋。沿步道可到 21、22 栋和 17、18 栋。',source:plan},
+  {name:'鸿哲斋 · 南区',short:'鸿哲斋',pin:[234.4,50,125.8],view:[260,37,157,222,23,124],
+    walk:[248.5,142.7,234.4,16,125.8],note:'虹桥旁的 4 至 7 号楼呈十字形，沿湖边斜向排列。2、3 号楼按校方总平面图展示。',source:plan},
+  {name:'北区游泳场',short:'游泳场',pin:[-209.7,5,111.5],view:[-231,28,136,-205,2,112],
+    walk:[-225,131,-210,1,113],note:'北区两座露天泳池沿长边并排，旁边是带内院的附馆。场馆立面和池畔设施为示意。',source:plan},
+  {name:'北区 · 生活服务街',short:'北区生活街',pin:[-263,14,280],view:[-241,15,254,-263,4,275],
+    walk:[-267,255,-265,3,271],note:'四食堂和五食堂之间是 6 号生活用房，底层沿街开店，内部留出小院。店铺招牌和业态为示意。',source:plan},
 ]
 
 // The atlas shares a single material for all exterior signs in each district.
@@ -98,9 +106,10 @@ function sign(q,text,x,y,z,w,h,a=0){
   m.position.set(x,y,z);m.rotation.y=a
   q.group.add(m)
 }
-function tagged(q,name,build){
+function tagged(q,name,build,site){
   const start=q.group.children.length
-  build()
+  if(site)q.atSite(site,build)
+  else build()
   for(let i=start;i<q.group.children.length;i++)q.group.children[i].userData.housing=name
 }
 function local(q,x,z,a=0,sx=1){
@@ -128,7 +137,7 @@ function entrance(k,label,front=1,level=10.45){
 
 // Reuse the matching six-storey loggias and cap details from building 6,
 // rotated with each wing. The shaded gallery faces the planted courtyard.
-function bar(q,x,z,d,side,number=0,front=1,a=0,w=8.86){
+function bar(q,x,z,d,w,side,number=0,front=1,a=0){
   q.wing(x,z,w,d,6,'ochre',brick,a)
   const k=local(q,x,z,a,w/10.45)
   balconies(k,0,0,d,side)
@@ -142,6 +151,10 @@ function bar(q,x,z,d,side,number=0,front=1,a=0,w=8.86){
     const t=(d/2+.335)*front
     entrance(local(q,x+s*t,z+c*t,a),dorm(number),front,11.24)
   }
+}
+function numberedBar(q,n){
+  const [x,z,d,w,side,front,a]=halls[n-1]
+  bar(q,x,z,d,w,side,n,front,a)
 }
 function link(q,x,z,X,Z,w=5.16){
   const d=Math.hypot(X-x,Z-z)
@@ -175,104 +188,112 @@ function cycleRack(q,x,z,w){
 }
 
 function northHalls(q){
-  // The long and short groups alternate on the two sides of the cross path.
-  for(const [odd,cx] of [[19,-281],[17,-220.5],[15,-172]]){
-    const x=cx+14, left=cx-14
+  for(const [odd,left,z,d,w,tip,endZ] of [[19,-305.52,172.6,49,8.22,-287.2,194.7],
+    [17,-247.9,173.2,49.2,8.7,-229.7,195.1],[15,-190.2,173.9,48.8,8.8,-172.5,195.7]]){
+    const x=halls[odd-1][0],cx=(x+left)/2
     tagged(q,dorm(odd),()=>{
-      bar(q,x,188,52,1,odd)
-      bar(q,left,184.15,44.3,-1)
-      link(q,left+3,203.5,cx+(odd===17?-6.4:3),203.5,5.1)
-      // Elevated gate galleries leave the continuous north-south paths open.
-      q.box(cx,7.05,164.2,19.15,4.64,4.37,brick)
-      facade(q,cx,7.21,164.2,18.97,4.41,4.55,1,'gallery')
-      q.box(cx,9.47,164.2,19.94,.39,4.78,cream)
-      q.box(cx,4.64,164.2,19.33,.32,4.61,stone)
-      sign(q,dorm(odd),cx,6.97,161.89,4.94,2.13,pi)
+      numberedBar(q,odd)
+      bar(q,left,z,d,w,-1)
+      link(q,left+1,endZ,tip,endZ,5.6)
+      // Short raised galleries frame the entrances at the upper ends of the courtyards.
+      q.box(cx,7.05,151.3,16.2,4.64,4.37,brick)
+      facade(q,cx,7.21,151.3,16.15,4.41,4.55,1,'gallery')
+      q.box(cx,9.47,151.3,16.7,.39,4.78,cream)
+      q.box(cx,4.64,151.3,16.3,.32,4.61,stone)
+      sign(q,dorm(odd),cx,6.97,149,4.94,2.13,pi)
     })
     tagged(q,dorm(odd+1),()=>{
-      bar(q,x-3,241.7,30.4,1,odd+1,-1)
-      bar(q,left+3,241.7,30.4,-1)
-      q.box(cx,7.3,254.4,13.28,4.4,4.71,brick)
-      q.box(cx,9.68,254.4,13.6,.27,5.05,cream)
-      sign(q,dorm(odd+1),cx,7.14,256.79,5.07,2.15)
+      const [,v,len]=halls[odd]
+      numberedBar(q,odd+1)
+      bar(q,left+5.4,odd===19?231.65:v+.15,len,odd===19?8.92:8.7,-1)
     })
-    if(odd!==17){
-      court(q,cx,183,15.4,22.9)
-      court(q,cx,239,10.45,18.2)
-      cycleRack(q,cx+3,212.6,8)
-    }else{
-      for(const s of [-1,1]){
-        q.row(-220+s*7.55,171,0,7,5,0,8)
-        q.foot(-220+s*6.7,183,1.7,39,stone,.01)
-      }
-    }
+    court(q,cx,173.5,14.4,23)
+    court(q,cx+2.5,232,9.3,15.3)
+    cycleRack(q,cx+1,205.7,7.2)
   }
-  tagged(q,dorm(21),()=>bar(q,-323,188,52,-1,21))
-  tagged(q,dorm(22),()=>bar(q,-323,241.7,30.4,-1,22,-1))
-  q.row(-338,166,0,8,6,2,10)
-  q.row(-337,228,0,8,4,0,10)
-  for(const x of [-307,-250,-196])q.row(x,163,0,9.8,6,2,9)
+  for(const n of [21,22])tagged(q,dorm(n),()=>numberedBar(q,n))
+  q.row(-344,155,0,8,7,2,10)
+  q.row(-344,221,0,8,4,0,10)
+  for(const x of [-321,-265,-203])q.row(x,154,0,9.5,6,2,9)
 }
 function southHalls(q){
-  // 1 to 4 frame the diagonal plaza. Keep two gaps where the horizontal
-  // pedestrian route crosses the long outer stems on the plan.
-  for(const [n,outer,inner,dir] of [[1,388,352,1],[3,289,317,-1]]){
-    const cx=(outer+inner)/2
+  // The roofs of 1–4 follow two opposed courts with a diagonal pedestrian gap.
+  for(const [n,outer,dir] of [[1,387.86,1],[3,283.83,-1]]){
+    const inner=halls[n-1][0]
+    const cx=(outer+inner)/2,z=n===1?171.64:171.13
     tagged(q,dorm(n),()=>{
-      bar(q,outer,188.5,51,dir)
-      bar(q,inner,183.4,40.8,-dir,n,-1)
-      link(q,inner+3.95*dir,167.4,outer-3.95*dir,167.4,8.14)
-      link(q,inner,202.3,inner+18.2*dir,212.04,5.07)
+      // Both arms narrow immediately behind the transverse gallery.
+      // Keep the doorway on its original end wall and the courtyard open.
+      const [,centre,len,width,side,front]=halls[n-1],start=centre-len/2
+      const neck=n===1?182.1:181.78,end=centre+len/2
+      bar(q,inner,(neck+end)/2,end-neck,width,side)
+      q.wing(inner-dir*1.56,(start+neck)/2,4.94,neck-start,6,'ochre',brick)
+      entrance(local(q,inner-dir*1.56,start-.335),dorm(n),front,11.24)
+      const crossEnd=n===1?216.99:216.4
+      bar(q,outer,(neck+crossEnd)/2,crossEnd-neck,n===1?7.98:8.1,dir)
+      q.wing(outer+dir*1.89,(neck+z-4.4)/2,4.19,neck-z+4.4,6,'ochre',brick)
+      q.wing(outer+dir*1.89,217.25,4.19,3.25,6,'ochre',brick)
+      if(n===3){
+        q.box(282.43,14,224.45,3.08,14,11.05,brick)
+        q.box(282.43,21.2,224.45,3.21,.36,11.05,stone)
+        q.box(280.11,14,222.1,1.53,14,6.4,brick)
+        q.box(280.11,21.2,222.1,1.64,.36,6.45,stone)
+      }
+      link(q,inner+.77*dir,z,outer+.2*dir,z,n===1?8.96:8.84)
+      link(q,inner-.95*dir,n===1?200.11:199.86,inner+19.13*dir,n===1?211.68:210.97,n===1?5.84:5.31)
     })
-    const bend=inner+dir*8
+    const bend=n===1?359.95:311.03,v=n===1?258.73:257.79
+    const [stem,stemZ,stemD]=halls[n]
     tagged(q,dorm(n+1),()=>{
-      bar(q,outer,241.5,34,dir,n+1,1)
-      bar(q,bend,243.3,30.4,-dir)
-      link(q,bend+3.92*dir,254.1,outer-3.98*dir,254.1,8.04)
-      link(q,bend,229.4,inner-2.24*dir,223.81,4.12)
+      numberedBar(q,n+1)
+      bar(q,bend,n===1?235.23:234.96,n===1?28.12:27.57,n===1?8.27:7.86,-dir)
+      if(n===1)q.wing(358.86,256.35,6.02,12.84,6,'ochre',brick)
+      if(n===3){
+        link(q,bend,248,bend,257.9,4.6)
+        q.wing(312.8,257.74,4.19,8.52,5,'gallery',brick)
+      }
+      link(q,bend+dir,v,stem-1.7*dir,v,n===1?8.27:8.28)
+      if(n===1)link(q,bend,222.57,345.86,213.99,4.72)
+      else link(q,311.28,222.91,324.77,214.98,4.45)
+      // Narrow roof steps at the two outer ends. Keep the lane open below.
+      if(n===3)return
+      const start=219.32,end=stemZ-stemD/2
+      const mid=(start+end)/2,span=end-start
+      q.box(stem,14,mid,5,14,span,brick)
+      for(const side of [-1,1])facade(q,stem+side*2.5,14,mid,.16,13.8,span,4,'gallery')
+      q.box(stem,21.17,mid,5.28,.34,span+.15,stone)
+      q.box(stem,21.4,mid,5.1,.14,span,roof)
+      q.box(stem-.4,3.4,stemZ-stemD/2,5.4,6.8,3.7,cream)
     })
-    court(q,cx,187,Math.abs(inner-outer)-14.4,18.42)
-    if(n===1)court(q,cx+dir*3.9,239,11.6,15.7)
-    else q.tree(outer+9,240,2,8)
-    cycleRack(q,outer-9*dir,178,6.41)
-    q.row(outer+7.29*dir,169,0,9.4,5,0,8)
+    court(q,cx,187,Math.abs(inner-outer)-15.8,16.4)
+    court(q,(stem+bend)/2,238.8,13.2,16.6)
+    cycleRack(q,outer-8*dir,179,6.2)
   }
-  q.foot(339,191,4.1,52,'#d5c7ac',.01)
-  q.foot(339,241,4.1,38,'#d5c7ac',.01)
-  q.row(343,169,0,8.6,6,2,9)
-  q.row(343,226,0,8.6,4,2,9)
+  q.row(342.5,174,0,8,3,2,9)
+  q.row(342,228,0,8,3,2,9)
+  tagged(q,'南区自行车棚',()=>{
+    for(const [x,w] of [[399.1,1.5],[402.75,2.73],[406.95,2.82],[409.5,1.07]]){
+      q.box(x,2.6,192.9,w,.23,17.05,'#a7b6b7')
+      for(const z of [185,192.9,200.8]){
+        q.box(x,1.29,z,.13,2.58,.17,steel)
+        q.block(x,z,.24,.24)
+      }
+    }
+  })
 
-  // The old 6 block is fully navigable. Its coordinate anchor and internal
-  // geometry are identical to the original first-person room model.
-  tagged(q,dorm(6),()=>buildDorm(q))
-  tagged(q,dorm(5),()=>bar(q,221,168.5,34,-1,5,-1,half))
-  tagged(q,dorm(7),()=>bar(q,245,240,32,1,7,-1))
-  tagged(q,dorm(8),()=>{
-    bar(q,216,240.5,33,-1,8,-1)
-    link(q,220,254,234.5,254,6.2)
-  })
-  tagged(q,dorm(9),()=>{
-    bar(q,207.5,194,30.5,-1,9,1)
-    link(q,211.3,206,228.63,206,6)
-  })
-  tagged(q,dorm(10),()=>bar(q,166,168.5,47,1,10,1,half))
-  tagged(q,dorm(11),()=>{
-    bar(q,182.5,194,30.5,1,11)
-    link(q,178.5,206,164.4,206,6.03)
-  })
-  for(const [n,x,s] of [[12,174,1],[13,146.8,-1]]){
+  tagged(q,dorm(6),()=>buildDorm(q),dormSite)
+  for(const n of [5,7,10,14])tagged(q,dorm(n),()=>numberedBar(q,n))
+  for(const [n,x,z,X,w] of [[8,212.9,253.06,228.45,9.2],[9,208.55,204.2,225.45,9.2],
+    [11,168.62,203.69,151.96,9.17],[12,164.64,252.56,154.51,8.92],[13,140.35,252.32,148.5,8.7]]){
     tagged(q,dorm(n),()=>{
-      bar(q,x,241,34,s,n,-1)
-      link(q,x-3.8*s,254.8,x-10.27*s,254.8,5.83)
+      numberedBar(q,n)
+      link(q,x,z,X,z,w)
     })
   }
-  tagged(q,dorm(14),()=>bar(q,146.8,196.4,35.4,-1,14))
-  for(const [x,z,w,d] of [[165,189,15,19],[160,238,11.4,17],[223,190,18,19],[230.5,240,13.5,16]])court(q,x,z,w,d)
-  cycleRack(q,158,178,8)
-  cycleRack(q,229,178,8)
-  cycleRack(q,230,228,8)
-  q.foot(194.5,243,4.3,37.2,paving,.002)
-  q.row(190.3,231,0,8,4,3,8)
+  for(const [x,z,w,d] of [[153.7,185.7,15,15],[150.6,234.5,12.4,13],[223,190,14.5,16],[223.8,235.3,12.4,15]])court(q,x,z,w,d)
+  cycleRack(q,154.5,177.3,7.2)
+  cycleRack(q,226.7,177.8,8)
+  q.row(187.2,223,0,8,4,3,8)
 }
 
 let gradMap
@@ -327,35 +348,47 @@ function postgrads(q,north){
     if(north!==(n>=8))continue
     tagged(q,graduate(n),()=>{
       if(n>=8){
-        // Squarer notched towers follow the north shore.
-        const h=gradWing(q,x,z,12.38,13.98,0,14)
+        // The north towers have four corner bays around a recessed cross.
+        const h=gradWing(q,x,z,7.3,13.84,0,14)
+        gradWing(q,x,z,12.28,7.82,0,14)
         for(const side of [-1,1]){
-          for(const dz of [-4.6,4.6])q.wing(x+side*6.8,z+dz,3.9,5.78,14,'cream',stone,0,3.24)
-          q.box(x+7.5*side,h*.5,z,2.7,h,2.56,slab)
-          q.box(x+8.87*side,h*.5,z,.13,h,1.11,'#648596')
+          for(const s of [-1,1]){
+            q.wing(x+side*5.24,z+s*6.37,3.14,3.07,14,'cream',stone,0,3.24)
+            q.wing(x+side*7.28,z+s*2.05,1.96,1.28,14,'cream',stone,0,3.24)
+            q.box(x+side*4.7,h*.5,z+s*4.31,2.51,h,1.08,slab)
+            q.block(x+side*4.7,z+s*4.31,2.51,1.08)
+          }
+          q.box(x+6.17*side,h*.5,z,.25,h,2.56,slab)
+          q.box(x+6.3*side,h*.5,z,.13,h,1.11,'#648596')
         }
         q.box(x,h+1.52,z,7.1,2.3,5.27,stone)
         q.box(x,h+2.83,z,7.36,.33,5.71,cream)
-        entrance(local(q,x,z+7.287),graduate(n),1,h*.54)
-        cycleRack(q,x-6,146.7,7.44)
-        q.foot(x,144,22.22,9.11,paving,.015)
+        entrance(local(q,x,z+7.04),graduate(n),1,h*.54)
+        if(n!==8)cycleRack(q,x-6,z+14.1,7.44)
+        q.foot(x,z+13.4,13.6,7.5,paving,.015)
       }else if(n>=4){
         // Four rotated cross-shaped towers with the characteristic blue
         // number sign, a vertical blue window strip and recessed roof terrace.
-        const a=pi*.25,d=23.13
-        const h=gradWing(q,x,z,7.19,d,a,14)
-        gradWing(q,x,z,7.17,d,-a,14)
-        const k=local(q,x,z,a)
+        // The eastern pair has shorter arms, particularly along the dark roof.
+        const [dx,dz,w,d,a,u,v,b,span,turn]=[
+          [.62,-.23,7.12,22.84,.79,-.74,.29,7.01,23.94,-.79],
+          [.59,-.27,7.24,22.72,.81,-.65,.23,7.25,23.58,-.785],
+          [.09,-.08,7.29,25.5,.816,-.15,.05,7.21,25.15,-.804],
+          [.06,-.03,7.11,25.72,.82,.03,.13,7.7,24.86,-.787]
+        ][n-4]
+        const h=gradWing(q,x+dx,z+dz,w,d,a,14)
+        gradWing(q,x+u,z+v,b,span,turn,14)
+        const k=local(q,x+dx,z+dz,a)
         for(const f of [-1,1]){
           const end=d/2+.31
-          const X=x+Math.sin(a)*end*f,Z=z+Math.cos(a)*end*f
+          const X=x+dx+Math.sin(a)*end*f,Z=z+dz+Math.cos(a)*end*f
           if(f===1)entrance(local(q,X,Z,a),graduate(n),f,24.2)
           else k.sign(graduate(n),.77,24.2,-end,4,3.42,pi)
           k.box(f*2.47,h+1.72,0,1.02,3.29,7.7,stone)
           for(let j=-1;j<=1;j++)k.box(f*1.4,h+1.82,j*2.55,.31,3.35,.3,cream)
         }
         k.box(0,h+3.49,0,6.62,.3,8.31,cream)
-        q.foot(x,133,25.2,28.6,paving,.006)
+        q.foot(x,z,24.5,28.1,'#c1b9ab',.006)
       }else{
         // The two newer blocks are staggered slabs on the site plan.
         const h=13*3.24
@@ -378,16 +411,16 @@ function postgrads(q,north){
     })
   }
   if(!north){
-    for(const x of [169.5,197,224.4]){
-      q.foot(x,133,2.4,30.2,paving,.02)
-      for(const z of [122,144])q.tree(x+1.49,z,0,10)
+    for(const x of [151.4,185.5,218.4]){
+      q.foot(x,129.5,2.25,21.8,paving,.02)
+      for(const z of [125,136.5])q.tree(x+1.5,z,0,8)
     }
-    q.row(269,121,0,5.2,6,3,8)
+    q.row(265.2,108,0,5.2,10,3,7)
   }
 }
 
 function swimming(q){
-  const x=-199.65,len=50/METRES,w=11.68
+  const x=-209.5,center=110.7,len=50/METRES,w=11.6
   const map=canvasMap(1024,448,c=>{
     const rnd=rng(48)
     const g=c.createLinearGradient(0,0,1024,360)
@@ -408,9 +441,9 @@ function swimming(q){
   })
   const surface=new T.MeshStandardMaterial({map,roughness:.24,metalness:.08})
   tagged(q,'北区游泳场',()=>{
-    q.foot(x,133,35.56,31.86,'#d4d5ca',.146)
-    q.floor((u,v)=>Math.abs(u-x)<17.78&&Math.abs(v-133)<15.93?.146:null)
-    for(const z of [126.2,140]){
+    q.foot(x,center,34.6,31.4,'#d4d5ca',.146)
+    q.floor((u,v)=>Math.abs(u-x)<17.3&&Math.abs(v-center)<15.7?.146:null)
+    for(const z of [103.2,119.1]){
       q.box(x,.153,z,len+.68,.135,w+.68,cream)
       q.box(x,.233,z,len,.027,w,surface)
       q.block(x,z,len,w)
@@ -435,98 +468,100 @@ function swimming(q){
       }
     }
     for(const f of [-1,1]){
-      q.box(x+f*17.15,.89,133,.073,.07,30.65,steel)
-      for(let j=0;j<=12;j++)q.box(x+f*17.15,.55,117.72+2.55*j,.06,.85,.064,steel)
+      q.box(x+f*17.1,.89,center,.073,.07,30.65,steel)
+      for(let j=0;j<=12;j++)q.box(x+f*17.1,.55,center-15.3+2.55*j,.06,.85,.064,steel)
     }
-    sign(q,'北 区 游 泳 场',-194.1,1.47,148.62,6.25,1.24)
-    q.box(-194.1,.98,148.51,6.36,2.08,.2,steel)
-    q.block(-194.1,148.51,6.36,.2)
+    sign(q,'北 区 游 泳 场',-205.5,1.47,126.5,6.25,1.24)
+    q.box(-205.5,.98,126.4,6.36,2.08,.2,steel)
+    q.block(-205.5,126.4,6.36,.2)
   })
   tagged(q,'游泳场附馆',()=>{
-    const u=-166.8
-    q.wing(u,133.5,28.42,25.43,2,'cream',cream,0,4.35)
-    q.box(u,9.82,133.5,29.83,2.27,26.89,'#768b8a')
-    q.box(u,11.04,133.5,30.3,.34,27.56,cream)
-    q.box(u,11.31,133.5,28.82,.22,26.18,'#9daca6')
-    for(let j=-8;j<=8;j++){
-      q.box(u+j*1.71,11.48,133.5,.063,.21,26.1,cream)
-      q.box(u+j*1.71,9.93,147,.15,1.9,.21,slab)
+    const u=-163.7
+    for(const [x,z,w,d] of [[-169.65,115.95,3.72,21.9],[-164,108.15,5.96,3.32],[-161,125.08,12.06,3.73]]){
+      q.wing(x,z,w,d,2,'cream',cream,0,4.35)
+      q.box(x,8.98,z,w-.23,.27,d-.23,'#9daca6')
     }
-    for(let j=-2;j<=2;j++)q.box(u+j*5.86,4.56,146.22,.55,8.89,.81,stone)
-    q.entry(u,146.54,8)
-    sign(q,'西南交通大学',u,6.28,146.78,8.23,1.68)
+    q.foot(-159.5,116.1,10.4,10.5,paving,.014)
+    q.entry(u,126.97,6)
+    sign(q,'西南交通大学',u,6.28,127.08,7.2,1.68)
   })
 }
 
 function market(q,north){
-  // Position and ground plan of each residential service unit. Shop names
-  // are generic so the visual model does not imply current tenants.
-  const units=north?[[5,-154.1,10.7],[6,-272,65],[7,-360,8.76]]:
-    [[1,393.1,9.47],[2,298,43],[3,221,6.03],[4,148,10.16]]
+  // Each row groups roof bays belonging to one numbered life-services building.
+  // The first bay carries its shopfronts and number sign.
+  const units=north?[
+    [5,[[-166.91,278.72,8.82,17.66],[-160.17,280.61,3.59,13.9],[-155.59,278.17,4.2,8.75]]],
+    [6,[[-260.35,282.8,75.25,7.05],[-288.85,267.05,18.65,8.3],[-232,267.7,18.15,9.04],
+      [-275.55,267.8,6.48,19.85],[-244.98,267.82,6.61,19.92],[-260.2,261.47,23.8,2.6],
+      [-260.2,279.48,37.6,2.85],[-287.55,272.45,13.4,1.21],[-292,275.45,.86,5.1],[-284.72,275.6,.91,4.97],
+      [-229.15,272.76,11.72,1.15],[-235.96,275.65,.95,5.4]]],
+    // The seventh unit is the strip and rotunda behind the fifth dining hall.
+    [7,[[-317.4,283.33,23.8,5.54],[-318.94,278.79,27.42,2.63],[-331.06,282.05,3.4,4.03]]],
+  ]:[
+    [1,[[371.5,283.89,24.4,13.46],[390.05,284.02,6.06,16.57],[363.34,287.65,9.04,8.36]]],
+    [2,[[294.44,283.01,22.4,13.96],[285.55,283.03,5.86,16.33],[309.12,283.36,4.09,14.96]]],
+    [3,[[222.55,282.49,31.18,12.6],[222.64,275.34,32.34,2.24],[240.81,282.02,4.82,10.26]]],
+    [4,[[152.52,285.04,36.17,11.64],[150.14,279.05,35.5,1.84],[149.65,276.26,28.56,2.87]]],
+  ]
   const random=rng(north?436:127)
-  for(const [n,x,w] of units){
+  for(const [n,bays] of units){
     tagged(q,n+'号生活用房',()=>{
-      const court=n===6,large=w>30
-      if(court){
-        q.wing(x,291,w,6.47,3,'brick',stone,0,4)
-        q.wing(x,278.8,33.6,6.7,3,'cream',bronze,0,4)
-        for(const s of [-1,1]){
-          q.wing(x+s*(w/2-2.89),281.55,5.78,12.5,3,'brick',stone,0,4)
-          q.wing(x+s*14.1,284.94,5.42,5.51,3,'ochre',brick,0,4)
-          q.box(x+s*21.91,8.72,278.64,10.51,6.5,5.27,bronze)
-          q.box(x+s*21.91,12.09,278.64,10.7,.31,5.37,cream)
-          q.tree(x+s*23.6,285,3,6)
+      if(n===7){
+        q.cylinder(-334.55,4.33,281.54,5.5,5.5,8.66,stone,32)
+        q.cylinder(-334.55,8.88,281.54,5.66,5.66,.38,steel,32)
+        q.cylinder(-334.55,9.12,281.54,4.6,4.6,.14,slab,32)
+        for(let i=-3;i<=3;i++){
+          const v=i*1.57,w=2*Math.sqrt(5.5**2-v*v)
+          q.block(-334.55,281.54+v,w,1.57)
         }
-        q.foot(x,284,w,21,paving,.022)
-      }else q.wing(x,285,w,19,3,'brick',stone,0,4)
-      const v=275.14
-      q.foot(x,273,w+.52,5.2,paving,.009)
+      }
+      for(const [i,[x,z,w,d]] of bays.entries()){
+        q.wing(x,z,w,d,i===0?3:2,i===0?'brick':'cream',stone,0,4)
+        if(i!==0)q.box(x,8.4,z,w*.9,.16,d*.91,i%2?roof:bronze)
+      }
+      const frontage=n===4?2:n===3?1:0
+      const [x,z,w,d]=bays[frontage],direction=n>=6?1:-1
+      const v=z+direction*(d/2+.36),r=direction<0?pi:0
+      const outside=distance=>v+direction*distance
+      q.foot(x,outside(2.2),w+.52,4.4,paving,.009)
       const count=Math.max(1,Math.floor(w/5.76)),unit=w/count
       for(let j=0;j<count;j++){
         const u=x-w*.5+(j+.5)*unit
-        if(court&&Math.abs(u-x)>17&&Math.abs(u-x)<26.9)continue
+        if(bays.some(([X,Z,W,D],i)=>i!==frontage&&Math.abs(X-u)<W/2+unit*.3&&Math.abs(Z-v)<D/2+1.4))continue
         const awning=[brick,'#41645b','#567387','#b48c58'][Math.floor(random()*4)]
         q.box(u,1.94,v,unit-.07,3.81,.77,'#465960')
         q.block(u,v,unit-.14,.69)
-        for(let i=-2;i<=2;i++)q.box(u+i*unit*.22,1.95,v-.41,.075,3.9,.097,slab)
-        q.box(u,3.57,v-.55,unit-.05,.24,1.35,awning)
-        q.box(u,4.53,v-.32,unit-.15,1.64,.95,awning)
-        sign(q,shops[(j+2*n)%shops.length],u,4.52,v-.82,Math.min(4.45,unit-.3),1.56,pi)
-        q.box(u+unit*.47,1.9,v-.46,.19,3.81,.22,stone)
-        if(large){
-          q.box(u+unit*.29,.49,273.4,1.18,.98,.55,'#9c8265')
-          q.cylinder(u+unit*.29,1.28,273.4,.38,.49,.7,'#5a804e',7)
-          q.block(u+unit*.29,273.4,1.12,.55)
-        }
+        for(let i=-2;i<=2;i++)q.box(u+i*unit*.22,1.95,outside(.41),.075,3.9,.097,slab)
+        q.box(u,3.57,outside(.55),unit-.05,.24,1.35,awning)
+        q.box(u,4.53,outside(.32),unit-.15,1.64,.95,awning)
+        sign(q,shops[(j+2*n)%shops.length],u,4.52,outside(.82),Math.min(4.45,unit-.3),1.56,r)
+        q.box(u+unit*.47,1.9,outside(.46),.19,3.81,.22,stone)
       }
-      sign(q,n+' 号生活用房',x,10.32,274.86,Math.min(8,w*.91),1.89,pi)
-      q.row(x-w*.41,298,7,0,Math.floor(w/7),2,9)
+      sign(q,n+' 号生活用房',x,frontage?7:10.32,outside(.04),Math.min(8,w*.91),1.89,r)
     })
   }
 }
 
 export function residence(q,left){
-  const {foot,road,row}=q
-  const middle=left?-253:272,width=left?210:250
-  road(middle,154,width,6.4)
-  road(middle,303,width,8.2)
-  foot(middle,265,width,8,'#d1c6b0',.009)
-  foot(middle,219,width,5.4,paving,.011)
-  for(const x of left?[-220]:[259,328])road(x,214.5,7.8,177)
-  for(const x of left?[-313,-253,-195,-151]:[194,399]){
-    foot(x,207,3.6,112,paving,-.002)
-    row(x+2.8,165,0,8.1,7,0,9)
-    row(x+2.8,226,0,8.1,5,0,9)
-  }
+  housingGrounds(q,left)
   postgrads(q,left)
   if(left){
     northHalls(q)
     swimming(q)
   }else southHalls(q)
-  for(const [x,w,label] of left?[[-332,44,'第五食堂'],[-191,59,'第四食堂']]:
-    [[186,62,'第三食堂'],[243,36,'第二食堂'],[361,52,'第一食堂']]){
-    buildDining(q,x,w,label)
-    row(x-w*.45,298,7,0,Math.floor(w/7),2,9)
+  for(const [label,location] of Object.entries(diningLocations)){
+    if(left!==(location.x<0))continue
+    tagged(q,label,()=>{
+      buildDining(q,label)
+      // The straight roof edge over the side bays continues behind the entrance canopy.
+      if(label==='第四食堂'||label==='第五食堂'){
+        const {x,z,width,depth}=location
+        const front=label==='第四食堂'?260:257.2,back=z-8.495*depth
+        q.box(x,13.74,(front+back)/2,width+.14,.35,back-front,cream)
+        q.box(x,13.95,(front+back)/2,width-.45,.12,back-front-.14,slab)
+      }
+    },label==='第三食堂'?diningSite:null)
   }
   market(q,left)
   q.finish()

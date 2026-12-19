@@ -1,7 +1,9 @@
 import {eastLabels,eastSpots} from './east.js'
 import {housingLabels,housingSpots,housingViews} from './housing.js'
-import {southSpots} from './south.js'
-import {thirdCentre,thirdApproach} from './library/placement.js'
+import {diningLocations} from './dining.js'
+import {southSpots,hongzheSite,hongzheApproach} from './south.js'
+import {teachingSites} from './teaching-sites.js'
+import {thirdApproach} from './library/placement.js'
 import {observationDeck} from './library/site.js'
 
 const source=['校方总平面图','https://www.swjtu.edu.cn/xxgk/xydt.htm']
@@ -11,23 +13,26 @@ const outside=(short,name,x,z,wx,wz,note,h=21,d=42)=>({
   note,source,exterior:true
 })
 const teaching=[
- [0,'零',352,-39,352,-66,'从南门进入后，沿承唐路就能看到零教。再往湖边走是七号食堂。'],
- [1,'一',293,-23,293,-71,'两翼向湖边收拢，南侧临水，教学楼之间的小径通往虹桥。'],
- [3,'三',...thirdCentre,...thirdApproach,'前部是低层门厅，靠近湖的一面是高楼。沿停车场旁的临湖步道可到图书馆。'],
- [5,'五',195,-148,195,-101,'红砖外墙围合出狭长内院，南侧步道与四教校史博物馆相连。'],
- [6,'六',278,-144,278,-105,'沿知行路一侧可以看到东区实验楼，穿过步行大道对面是一教。'],
- [7,'七',351,-145,351,-110,'体量较小的方形院落，靠近机车博物园和竢实扬华碑。'],
- [8,'八',-145,17,-145,-19,'教学楼随湖岸转折，隔水可见北区游泳场。'],
- [9,'九',-83,-86,-83,-44,'九教和六食堂靠近唐山钟，沿湖湾可以走到综合楼。']
-].map(([,label,...p])=>outside(label+'教',label+'号教学楼',...p,label==='三'?40:23,66))
+ [0,'零',352,-66,'从南门进入后，沿承唐路就能看到零教。再往湖边走是七号食堂。'],
+ [1,'一',290,-74,'两翼在临湖一侧展开，教学楼之间的小径通往虹桥。'],
+ [3,'三',...thirdApproach,'前部是低层门厅，靠近湖的一面是高楼。沿停车场旁的临湖步道可到图书馆。'],
+ [5,'五',199,-94,'红砖外墙围合出狭长内院，南侧步道与四教校史博物馆相连。'],
+ [6,'六',278,-103,'沿知行路一侧可以看到东区实验楼，步行大道对面是一教。'],
+ [7,'七',356,-109,'体量较小的方形院落，靠近机车博物园和竢实扬华碑。'],
+ [8,'八',-137,-27,'教学楼随湖岸转折，隔水可见北区游泳场。'],
+ [9,'九',-95,-51,'九教和六食堂靠近唐山钟，沿湖湾可以走到综合楼。']
+].map(([n,label,...p])=>outside(label+'教',label+'号教学楼',...teachingSites[n].slice(0,2),...p,n===3?40:23,66))
 const publicPlaces=[
   outside('北湖','北湖 · 湖心岛',-305,46,-282,8,'在唐山钟旁的湖岸看北湖，沿岸向西可到北区生活街。',4,65),
   outside('临湖观景台','犀湖 · 临湖观景台',...observationDeck,observationDeck[0],observationDeck[1]+2,'面向图书馆，沿着临湖栈道可以一路走到虹桥。',3,14),
-  outside('体育馆','体育馆',36,153,30,122,'从临湖路朝体育馆走，可以看见椭圆屋面和门前台阶。',27,65),
-  outside('双创中心','大学生创新创业教育中心',-88,149,-68,109,'沿主体育场边缘行走，能看到折线形屋顶和院落。',23,66),
+  outside('体育馆','体育馆',23.3,137.6,26,99,'从临湖路朝体育馆走，可以看见椭圆屋面和门前台阶。',27,65),
+  outside('双创中心','大学生创新创业教育中心',-88,138,-68,103,'沿主体育场边缘行走，能看到折线形屋顶和院落。',23,66),
   outside('六食堂','第六食堂',-157,-79,-157,-47,'扇形屋面紧挨九教与北湖之间的步道。',14,43),
-  outside('校医院','校医院',-376,281,-351,282,'位于北区公寓旁，低层组团由门诊楼和两侧楼翼围合。',16,45),
-  ...[['一',361],['二',243],['四',-191],['五',-332]].map(([n,x])=>outside(n+'食堂','第'+n+'食堂',x,283,x,263,'从食堂外的生活街可以步行到学生公寓。沿街店铺为示意。',14,35)),
+  outside('校医院','校医院',-390.2,275.4,-389,290,'位于北区公寓旁，低层组团由门诊楼和两侧楼翼围合。',16,45),
+  ...['一','二','四','五'].map(n=>{
+    const name='第'+n+'食堂',{x,z,walk}=diningLocations[name]
+    return outside(n+'食堂',name,x,z,walk[0],walk[1],'从食堂外的生活街可以步行到学生公寓。沿街店铺为示意。',14,35)
+  }),
 ]
 export const museum={
   name:'四教 · 校史博物馆',short:'校史博物馆',pin:[97,26,-127],view:[110,15.5,-71,97,9,-106],
@@ -39,17 +44,18 @@ export const museum={
 const others=[
   ...eastLabels.slice(1,10).map(([label,x,z],i)=>[i?label:'十一号教学楼',x,z,i?'K'+i:'十一教']),
   ['科创园西侧组团',...eastLabels[12].slice(1),'科创园西侧'],
-  ['鸿哲斋1号楼',408,26],
+  ['鸿哲斋1号楼',...hongzheSite],
   ...housingLabels.filter(([name])=>name!=='天佑斋6栋'),
   ['蓉杏园',-464,-51],['兰枫园',-552,77],['棠蓉园',-438,89],['樟菊园',-604,190],['季柳园',-455,259],
-  ['幼儿园',-395,216],['北区实验楼',-254,-96],['主体育场旁篮球场',-110,253],
-  ['西门网球场',92,250],['南端湖桥',334,62],['北湖桥',-206,71.5],['犀湖步行桥',184,49]
+  ['幼儿园',-403.1,214.4],['北区实验楼',-254,-96],['主体育场旁篮球场',-110,253],
+  ['西门网球场',85,265],['南端湖桥',328.9,59.7],['北湖桥',-149,71],['犀湖步行桥',177,51]
 ].map(([name,x,z,short=name])=>{
   const dorm=/天佑|鸿哲/.test(name), plan=/科创|鸿哲斋1号/.test(name), h=dorm&&name.startsWith('鸿')?47:dorm?24:21
   const s=outside(short,name+(plan?' · 方案示意':''),x,z,x,z+(z>160?-22:21),
     (dorm?'可以沿楼外步道逛一圈。可进入的寝室在天佑斋 6 栋，点「我的宿舍」直达。':'位置参照学校总平面图，周边设施和高程为示意。'),h,dorm?39:49)
   s.quiet=true
   if(housingViews[name])s.walk=housingViews[name]
+  if(name==='鸿哲斋1号楼')s.walk=[...hongzheApproach,x,8,z]
   if(name.includes('桥')){s.walk=[x,z,x,2,z-12];s.pin[1]=3;s.view=[x-16,9,z+21,x,1,z]}
   return s
 })

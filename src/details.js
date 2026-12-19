@@ -1,4 +1,6 @@
 import {fitParts,METRES} from './scale.js'
+import {gateSite,trainSite} from './survey.js'
+import {classroomSite} from './teaching-sites.js'
 import {floorHeight} from './library/layout.js'
 import {libraryXYZ,libraryScale,libraryYaw} from './library/placement.js'
 import * as T from 'three'
@@ -28,12 +30,12 @@ export function details(world){
       sign(line2,u,1.49,v,1.22,.225,'#b8def0',null,a)
     }
   }
-  directory(490,-118,1.57,'机车博物园','铁路文化')
+  directory(479,-111,1.57,'机车博物园','铁路文化')
   directory(227,-69,Math.PI,'二号教学楼','教学区')
-  directory(27,-56,Math.PI,'图书馆','犀  湖')
+  directory(28,-46,Math.PI,'图书馆','犀  湖')
   directory(274,72,0,'虹   桥','教学区')
-  directory(-227,-44,1.57,'唐山钟','北  湖')
-  for(const s of [-1,1]){
+  directory(-239,-35,1.57,'唐山钟','北  湖')
+  k.atSite(gateSite,()=>{for(const s of [-1,1]){
     directory(515.7,-113+s*5.52/METRES,Math.PI/2,s>0?'出  口':'入  口','非机动车道')
     for(let j=0;j<6;j++){
       const x=511-j*2.85,z=-113+s*4.2
@@ -41,7 +43,7 @@ export function details(world){
       cylinder(x,.615,z,.075,.076,.085,'#f9c548',10)
     }
     box(517,-.002,-113+s*6.35,20,.018,.07,'#eed581')
-  }
+  }})
   function link(start,end,r,col){
     const a=new T.Vector3(...start),b=new T.Vector3(...end)
     const d=b.clone().sub(a)
@@ -77,13 +79,13 @@ export function details(world){
   for(const [x,z,n] of [[193,-71,6],[305,-72,5],[34,-39,5],[-41,-43,5],[436,-122,4]]){
     for(let i=0;i<n;i++)bike(x+rnd()*.36,z+i*.86,i)
   }
-  for(const [x,z,txt] of [[439,-135.2,'建设型蒸汽机车'],[453.45,-139.3,'东风型内燃机车'],[441,-143.1,'韶山型电力机车']]){
+  k.atSite(trainSite,()=>{for(const [x,z,txt] of [[439,-135.2,'建设型蒸汽机车'],[453.45,-139.3,'东风型内燃机车'],[441,-143.1,'韶山型电力机车']]){
     box(x,.53,z,.22,1.06,.18,'#a4392d')
     box(x,.04,z,.49,.09,.44,'#595754')
     box(x,1.17,z,1.12,.53,.097,'#9c332d')
     sign(txt,x,1.19,z+.053,1.04,.188,'#fff9e4')
     block(x,z,.93,.18)
-  }
+  }})
   k.finish()
 }
 
@@ -129,8 +131,10 @@ export function indoorDetails(world){
     part.position.set(...libraryXYZ(...part.position.toArray()))
     part.rotation.y+=libraryYaw;part.scale.multiplyScalar(libraryScale)
   }
-  for(let row=0;row<9;row++)
-    for(const x of [-5.88,-4.18,-2.48,-.96,.96,2.48,4.18,5.88])ao(210+x,.092,-43.55-row*.86,1.99,1.42)
-  ao(212.39,.094,-41.82,2.66,1.98)
+  k.atSite(classroomSite,()=>{
+    for(let row=0;row<9;row++)
+      for(const x of [-5.88,-4.18,-2.48,-.96,.96,2.48,4.18,5.88])ao(210+x,.092,-43.55-row*.86,1.99,1.42)
+    ao(212.39,.094,-41.82,2.66,1.98)
+  })
   k.finish()
 }

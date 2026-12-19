@@ -189,40 +189,64 @@ function roomKit(q) {
   return {box,block,solid,text,pipe,ball,pot,...roomTextures()}
 }
 
+// The last occupied model room stays at the original origin. The upper
+// storeys and the service corridor end at the shorter surveyed rear facade.
+const frontWall=-27.48,rearWall=41.51
 export function buildDorm(q) {
   const k=roomKit(q)
   const {box,solid,text}=k
-  q.floor((x,z)=>x>=239.95&&x<=250.32&&z>=164.22&&z<=213.55 ? .09 : null)
-  // Floors 2–6. Deeper vertical ribs on the entrance and exposed sides.
-  box(.15,12.25,15.97,17.67,17.5,86.88,brick)
-  box(.15,19.32,15.97,17.78,3.5,86.93,top)
-  box(.15,21.1,15.97,18.68,.26,87.47,iron)
-  box(.15,21.27,15.97,17.45,.15,86.4,'#a6a79e')
-  for(const z of [-18,27,48]){
+  const middle=(frontWall+rearWall)/2,depth=rearWall-frontWall
+  q.floor((x,z)=>x>=239.95&&x<=250.32&&z>=164.22&&z<=180+(rearWall+.12)*m ? .09 : null)
+  // The projecting entrance and rear ground floor extend beyond the
+  // surveyed upper storeys. Keep their footprint and the room unchanged.
+  box(.15,3.5,middle,17.94,.19,depth+.23,iron)
+  const front=frontWall+2.17,rear=rearWall-1.57
+  upperStoreys(k,front,rear)
+  lobby(k)
+  corridor(k)
+  myRoom(k)
+  // External window and grille runs behind and ahead of the open balcony.
+  for(const [x,z,d] of [[-8.91,middle,depth],[9.18,-14.91,25.12],[9.18,(2.34+rearWall)/2,rearWall-2.34]]){
+    scaledUV(box(x,1.76,z,.22,3.41,d,balconyMap()),Math.round(d/4.32)/4,1/6)
+    for(let i=0;i<4;i++)box(x+Math.sign(x)*.16,.31+i*.205,z,.06,.037,d,iron)
+    for(let i=0;i<d;i+=4.32)box(x+Math.sign(x)*.15,1.73,z-d/2+i,.25,3.46,.16,iron)
+  }
+  solid(-8.96,1.7,middle,.16,3.4,depth,top)
+  cycleParking(k)
+}
+
+function upperStoreys({box,text},frontWall,rearWall){
+  const middle=(frontWall+rearWall)/2,depth=rearWall-frontWall
+  box(.15,12.25,middle,17.67,17.5,depth,brick)
+  box(.15,19.32,middle,17.78,3.5,depth+.05,top)
+  box(.15,21.1,middle,18.68,.26,depth+.59,iron)
+  box(.15,21.27,middle,17.45,.15,depth-.48,'#a6a79e')
+  for(const z of [-18,13,35.5]){
     box(0,22.4,z,5.43,2.2,5.8,top)
     box(0,23.57,z,6.04,.2,6.15,steel)
     for(let j=0;j<5;j++)box(0,22.18+j*.15,z-2.94,2.77,.065,.1,iron)
   }
   for(const a of [-1,1]) {
     const side=.14+a*8.96
-    const face=scaledUV(box(side,12.25,15.97,.23,17.5,86.86,balconyMap()),5,5/6)
+    const bays=Math.floor(depth/4.34)
+    const face=scaledUV(box(side,12.25,middle,.23,17.5,depth,balconyMap()),depth/17.36,5/6)
     // Trim the ground row from the five-storey texture at this elevation.
     const uv=face.geometry.attributes.uv
     for(let j=0;j<uv.count;j++)uv.setY(j,uv.getY(j)+1/6)
-    for(let i=0;i<=20;i++)box(side+.13*a,12.22,-27.46+i*4.34,.55,17.5,.123,iron)
+    for(let i=0;i<=bays;i++)box(side+.13*a,12.22,frontWall+.02+i*depth/bays,.55,17.5,.123,iron)
     for(let f=1;f<=6;f++){
-      box(side+.1*a,f*3.5,15.97,.64,.19,87.04,iron)
+      box(side+.1*a,f*3.5,middle,.64,.19,depth+.16,iron)
       if(f===6)continue
-      for(let j=0;j<4;j++)box(side+.28*a,f*3.5+.27+j*.213,15.97,.06,.043,86.88,iron)
+      for(let j=0;j<4;j++)box(side+.28*a,f*3.5+.27+j*.213,middle,.06,.043,depth,iron)
     }
-    for(let j=0;j<19;j+=2){
-      const z=-24.5+j*4.34
+    for(let j=0;j<bays;j+=2){
+      const z=frontWall+(j+.5)*depth/bays
       for(let f=1;f<6;f++){
         box(side+.24*a,f*3.5+.54,z,.59,.92,1.37,iron)
         for(let l=0;l<4;l++)box(side+.57*a,f*3.5+.28+l*.18,z,.09,.055,1.32,'#74818b')
       }
     }
-    const front=a<0?-27.48:59.43
+    const front=a<0?frontWall:rearWall
     for(let j=1;j<6;j++) {
       box(.1,3.5*j+1.74,front,5.76,2.22,.21,'#527687')
       for(let i=-3;i<=3;i++)box(.1+i*.956,3.5*j+1.74,front+.117*a,.087,2.34,.09,iron)
@@ -231,19 +255,12 @@ export function buildDorm(q) {
     }
     for(const x of [-3.32,3.32])box(x,12.16,front,.42,17.74,.55,top)
   }
-  text('6',-6.05,13.3,-27.53,3.7,3.6,white,null,PI)
-  text('天  佑  斋',-6.05,10.85,-27.54,4.2,.83,white,null,PI)
-  // Daylit entrance, shared lobby and through corridor.
-  lobby(k)
-  corridor(k)
-  myRoom(k)
-  // External window and grille runs behind and ahead of the open balcony.
-  for(const [x,z,d] of [[-8.91,16,86.86],[9.18,-14.91,25.12],[9.18,30.85,57.02]]){
-    scaledUV(box(x,1.76,z,.22,3.41,d,balconyMap()),Math.round(d/4.32)/4,1/6)
-    for(let i=0;i<4;i++)box(x+Math.sign(x)*.16,.31+i*.205,z,.06,.037,d,iron)
-    for(let i=0;i<d;i+=4.32)box(x+Math.sign(x)*.15,1.73,z-d/2+i,.25,3.46,.16,iron)
-  }
-  solid(-8.96,1.7,16,.16,3.4,86.88,top)
+  text('6',-6.05,13.3,frontWall-.05,3.7,3.6,white,null,PI)
+  text('天  佑  斋',-6.05,10.85,frontWall-.06,4.2,.83,white,null,PI)
+}
+
+function cycleParking(k){
+  const {box,solid}=k
   // Sheltered cycle parking, facing the avenue.
   for(const x of [6.5,-6.5]) {
     const z=-32
@@ -323,8 +340,8 @@ const slateColor='#788888',ochreColor='#b98747'
 function corridor({box,solid,text,plates,tile,bright,block}) {
   // Ground floor service spine. Keep all door openings aligned with the
   // actual collision volumes; only the representative room is open.
-  const z0=-17.23,z1=59.45,zMid=(z0+z1)/2,len=z1-z0
-  scaledUV(box(0,-.063,zMid,2.85,.126,len,tile),.5,15)
+  const z0=-17.23,z1=rearWall,zMid=(z0+z1)/2,len=z1-z0
+  scaledUV(box(0,-.063,zMid,2.85,.126,len,tile),.5,len/5.11)
   box(0,3.31,zMid,2.9,.2,len,white)
   for(const a of [-1,1]) {
     const walls=a<0?[[z0,z1]]:[[z0,-2.34],[2.34,z1]]
@@ -338,7 +355,7 @@ function corridor({box,solid,text,plates,tile,bright,block}) {
       box(a*5.08,1.718,z1+.039,7.54,3.44,.12,brick)
     }
     box(a*1.12,.007,zMid,.053,.014,len,slateColor)
-    for(let j=-3;j<=12;j++){
+    for(let j=-3;j*4.62<z1-1.4;j++){
       const at=j*4.62
       const label=(j+3)*2+(a<0?0:1)
       const x=a*1.253

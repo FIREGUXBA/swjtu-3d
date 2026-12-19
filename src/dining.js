@@ -116,24 +116,33 @@ function floorTiles() {
   return mat
 }
 
-function hallKit(q,x0) {
+// Coordinates of the main roof and the foot of the approach lane.
+export const diningLocations={
+  第一食堂:{x:335.28,z:281.11,width:37.83,depth:1.025,walk:[334,263,335.28,3,273]},
+  第二食堂:{x:257.5,z:274.38,walk:[256,257,257.5,3,270]},
+  第三食堂:{x:186,z:285,width:32.6,depth:1},
+  第四食堂:{x:-197.03,z:274.95,width:37.3,depth:1.215,walk:[-197,254,-197.03,3,260]},
+  第五食堂:{x:-319.15,z:266.76,width:28.12,depth:.94,walk:[-319.15,250.9,-319.15,3,258]},
+}
+
+function hallKit(q,x0,z0,depth) {
   // This adapter keeps every floor and obstacle in the district's local grid.
-  const B=(x,y,z,...p)=>q.box(x0+x,y,285+z,...p)
-  const C=(x,y,z,...p)=>q.cylinder(x0+x,y,285+z,...p)
-  const stop=(x,z,...p)=>q.block(x0+x,285+z,...p)
-  const text=(a,x,y,z,w,h,col,bg=null,r=pi)=>q.sign(a,x0+x,y,285+z,w,h,col,bg,r)
+  const B=(x,y,z,w,h,d,m,a=0)=>q.box(x0+x,y,z0+z*depth,w,h,d*depth,m,a)
+  const C=(x,y,z,...p)=>q.cylinder(x0+x,y,z0+z*depth,...p)
+  const stop=(x,z,w,d,a=0)=>q.block(x0+x,z0+z*depth,w,d*depth,a)
+  const text=(a,x,y,z,w,h,col,bg=null,r=pi)=>q.sign(a,x0+x,y,z0+z*depth,w,h,col,bg,r)
   function segment(x0,z0,x1,z1) {
-    const dx=x1-x0,dz=z1-z0,len=Math.hypot(dx,dz),a=-Math.atan2(dz,dx)
-    const xy=(t,n)=>[x0+dx*t+dz*n/len,z0+dz*t-dx*n/len]
+    const dx=x1-x0,dz=(z1-z0)*depth,len=Math.hypot(dx,dz),a=-Math.atan2(dz,dx)
+    const xy=(t,n)=>[x0+dx*t+dz*n/len,z0+(dz*t-dx*n/len)/depth]
     function strip(y,h,d,m,n=0,w=len,t=.5){
       const [x,z]=xy(t,n)
-      return B(x,y,z,w,h,d,m,a)
+      return B(x,y,z,w,h,d/depth,m,a)
     }
-    function barrier(){const [x,z]=xy(.5,0);stop(x,z,len,.14,a)}
+    function barrier(){const [x,z]=xy(.5,0);stop(x,z,len,.14/depth,a)}
     return {strip,barrier,len}
   }
   function landing(){
-    q.floor((x,z)=>Math.abs(x-x0)<10.6&&z>=273.18&&z<291.5?.1:null)
+    q.floor((x,z)=>Math.abs(x-x0)<10.6&&z>=z0-11.82&&z<z0+6.5?.1:null)
   }
   return {B,C,stop,text,segment,landing}
 }
@@ -235,6 +244,12 @@ function entrance(k) {
   const {B,C,stop,text,segment,landing}=k
   const glass=glazing(), clear=new T.MeshStandardMaterial({color:'#659daf',transparent:true,opacity:.25,depthWrite:false})
   const z=x=>-10.39+.0134*x*x
+  // The broad curved roof over the entrance extends beyond the glass facade.
+  for(let i=0;i<24;i++){
+    const x=(i-11.5)*1.32,front=-16.38+.021*x*x,back=-7.9
+    B(x,15.56,(front+back)/2,1.3,.3,back-front,'#737d85')
+    B(x,15.49,front,1.31,.42,.22,steel)
+  }
   for(let i=0;i<14;i++){
     const a=-10.5+i*1.5,b=a+1.5
     const e=segment(a,z(a),b,z(b))
@@ -486,12 +501,57 @@ function interior(k) {
   refrigerator(k,light)
 }
 
-export function buildDining(q,x,w,label) {
+function ovalDining(q,x,z,label){
+  const yaw=-.43,c=Math.cos(yaw),s=Math.sin(yaw),w=10.7,d=12.4
+  const position=(u,v)=>[x+u*c+v*s,z-u*s+v*c]
+  const oval=(y,h,rx,rz,material)=>{
+    const o=q.cylinder(x,y,z,1,1,h,material,40)
+    o.scale.set(rx,1,rz);o.rotation.y=yaw
+  }
+  q.wing(257.84,286.33,27.48,10.77,1,'cream',tile,0,4.1)
+  q.wing(269.86,276.55,3.1,8.42,1,'cream',tile,0,4.1)
+  q.wing(245.22,278.67,2.36,4.75,1,'cream',tile,0,4.1)
+  oval(6.18,12.36,w,d,'#828d8f')
+  oval(12.59,.49,w+.25,d+.3,'#606775')
+  oval(12.9,.17,w-.28,d-.29,'#6b7280')
+  for(let i=0;i<14;i++){
+    const v=d*(2*i/14-1)+d/14,u=w*Math.sqrt(1-(v/d)**2)
+    const [X,Z]=position(0,v)
+    q.block(X,Z,u*2,d/7+.03,yaw)
+  }
+  for(let i=0;i<36;i++){
+    const a=i*2*pi/36,u=Math.cos(a),v=Math.sin(a)
+    const [X,Z]=position(w*u,d*v),r=yaw-Math.atan2(d*u,-w*v)
+    q.box(X,7.65,Z,1.58,7.7,.15,'#486a78',r)
+    q.box(X,7.65,Z,.1,7.76,.24,cream,r)
+  }
+  const [X,Z]=position(0,-d)
+  q.box(X,2.11,Z,4.65,3.95,.3,teal,yaw)
+  q.box(X-s*1.1,4.15,Z-c*1.1,6.1,.31,2.43,cream,yaw)
+  q.sign('粱 园 · '+label,X-s*.45,4.54,Z-c*.45,5.3,1.01,'#f5ead1',teal,pi+yaw)
+}
+
+export function buildDining(q,label) {
   const number=['','第一食堂','第二食堂','第三食堂','第四食堂','第五食堂'].indexOf(label)
-  const k=hallKit(q,x)
-  wings(k,w,number)
+  const {x,z,width,depth}=diningLocations[label]
+  if(number===2){
+    ovalDining(q,x,z,label)
+    return
+  }
+  const k=hallKit(q,x,z,depth)
+  wings(k,width,number)
   if(number!==3) {
-    secondaryDining(k,w,number,label)
+    secondaryDining(k,width,number,label)
+    if(number===1){
+      // The offset canopy rises over the forecourt on the east side.
+      for(let i=0;i<12;i++){
+          const X=x-9.78+i*1.72,t=Math.min(1,Math.max(0,(i-1)/8)),edge=267.65-4.49*t*t*(3-2*t)
+          q.box(X,13.82,(edge+272.5)/2,1.72,.34,272.5-edge,'#6d7480')
+      }
+    }else if(number===4){
+      q.box(x+6,13.93,z+2,25.7,.47,18.5,'#957065')
+      q.box(x-11.8,14.26,z-4.9,12.8,.17,12.8,tile)
+    }
     return
   }
   entrance(k)

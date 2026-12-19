@@ -1,111 +1,48 @@
 import * as T from 'three'
 import {canvasMap,rng} from './kit.js'
 import {facade} from './teaching.js'
+import {band,groundTools} from './ground.js'
+import {estates,campusBuildings,buildingWings} from './north-buildings.js'
+import {northRoads,labPoint,labYaw,labDrive} from './north-roads.js'
+export {campusBuildings,northRoads}
 
-// Copy the coordinates from the 2048-wide SWJTU plan, once, for the map
-// and 3D scene. The apartment heights and elevations are estimates.
-// https://www.swjtu.edu.cn/xxgk/xydt.htm
-// https://jzxy.swjtu.edu.cn/info/1029/1596.htm
-// https://ltc.swjtu.edu.cn/info/1055/12446.htm
-const X=u=>(u-1090)*.64, Z=v=>(v-830)*.64, radians=Math.PI/180
-const point=([u,v])=>[X(u),Z(v)]
-const footprint=([u,v,w,d,angle=0,...rest])=>[X(u),Z(v),w*.64,d*.64,angle*radians,...rest]
 const cream='#e4dbca', chalk='#f2eae0', brick='#9e5946', ochre='#b98c64'
 const slate='#58656d', iron='#354951', glass='#466d79', curb='#b9b6ad'
 const apron='#c5bfae', road='#7c807f', lane='#e9e8d9', hedge='#647d43'
 
-// Each entry gives a center, width, depth, yaw and approximate floor count.
-const estates = [
-  ['蓉杏园',[
-    [256,730,13,43,-22,6],[296,724,14,42,-21,6],[338,716,14,42,-21,6],
-    [380,709,14,42,-21,6],[442,701,15,41,-20,6],[490,692,15,43,-20,6],
-    [545,673,14,24,22,6],[537,706,15,31,-28,6],
-    [232,790,14,52,-21,6],[271,786,14,51,-21,6],[319,779,14,51,-21,6],
-    [358,772,14,54,-21,6],[415,770,15,70,-21,6],[462,765,15,73,-21,6],
-    [241,823,65,12,7,6],[337,812,51,11,7,6],[499,770,22,34,-23,5]
-  ]],
-  ['兰枫园',[
-    [178,908,15,72,-22,6],[234,890,15,48,-21,6],[282,899,14,66,-7,6],
-    [326,880,14,45,-10,6],[312,935,14,30,-11,6],
-    [149,993,15,61,-22,6],[199,956,14,74,-22,6],[237,971,15,68,-22,6],
-    [266,987,14,69,-22,6],[299,1001,15,68,-22,6],
-    [138,1030,42,12,-21,6],[169,1027,14,52,-22,6],[206,1040,14,49,-22,6],
-    [239,1055,14,46,-22,6],[276,1068,14,46,-22,6]
-  ]],
-  ['棠蓉园',[
-    [357,879,19,47,-10,7],[387,876,18,48,-10,7],[418,871,18,50,-9,7],
-    [449,865,18,51,-8,7],[479,861,18,52,-7,7],
-    [343,944,18,49,-10,7],[373,941,18,49,-8,7],[404,939,18,48,-5,7],
-    [437,937,18,48,-2,7],[470,933,18,50,0,7],
-    [332,1001,18,50,-13,7],[363,1005,18,49,-13,7],[391,1010,17,52,-11,7],
-    [423,1008,17,51,0,7],[454,1005,18,51,4,7],[481,1000,17,51,9,7],
-    [309,1074,18,62,-20,7],[337,1082,18,68,-19,7],[368,1089,18,67,-16,7],
-    [399,1093,18,66,-5,7],[431,1090,18,66,4,7],[463,1086,18,64,6,7],
-    [490,1082,17,66,10,7]
-  ]],
-  ['樟菊园',[
-    [99,1092,19,51,-20,10],[151,1099,16,35,-22,10],[202,1118,18,34,-22,10],
-    [79,1156,17,41,-20,10],[120,1172,16,41,-20,10],[165,1190,16,40,-21,10],
-    [210,1209,17,36,-19,10],[85,1189,66,13,-21,7],[169,1221,90,13,-21,7],
-    [260,1161,29,74,-1,9],[256,1234,29,46,-1,9]
-  ]],
-  ['季柳园',[
-    [316,1214,18,133,-1,11],[348,1228,21,141,0,11],
-    [403,1178,53,18,0,10],[447,1244,15,76,0,10],[411,1294,66,15,0,10]
-  ]]
-].map(([title,rows])=>[title,rows.map(footprint)])
-
-export const campusBuildings=[
-  [619,707,24,114,-33,4,'风洞实验室'],
-  [670,626,33,45,-32,4,'科学会堂'],
-  [685,702,20,42,-32,4,'材料实验楼'],
-  [710,660,22,41,-32,4,'实验室'],
-  [751,692,41,53,-32,4,'实验楼'],
-  [473,1167,53,31,0,3,'幼儿园'],
-  [476,1271,13,52,0,4,'校医院西楼'],
-  [504,1280,16,39,0,4,'校医院'],
-  [523,1270,11,51,0,4,'校医院东楼'],
-  [500,1251,33,12,0,4,'门诊楼']
-].map(footprint)
-
-// Keep a margin at the south edge of the fan-shaped roof over the sixth
-// dining hall, where the rendered pedestrian mall is wider than on the plan.
-const dining=[-157.5,-79,47,23.5,.68]
-const gate=[-326,-32,17,2.9,-Math.PI/2+.163]
-export const northFootprints=[
-  ...estates.flatMap(([,blocks])=>blocks.map(row=>row.slice(0,5))),
-  ...campusBuildings.map(row=>row.slice(0,5)),
-  [dining[0]+6,dining[1]+7,40,18,dining[4]],gate
+// The published campus plan is the source for the hall and gate
+// structures, whose roofs cannot be identified at their mapped positions.
+const dining=[-157.5,-79,.68]
+const diningRadius=22.35
+const gate=[-326,-32,-Math.PI/2+.31]
+const gateSolids=[-1,1].flatMap(s=>[
+  [s*4.19,0,.87,2.54],[s*7.54,0,.94,1.7],[s*8.84,0,1.88,1.03],
+  [s*5.67,0,.17,1.5],[s*2.3,-3.2,.15,.15],[s*2.3,3.2,.15,.15]
+])
+const diningSolids=[
+  [0,0,diningRadius*2,1.12],
+  ...Array.from({length:11},(_,i)=>{
+    const v=(i+.5)*diningRadius/11
+    return [0,v,2*Math.sqrt(diningRadius**2-v**2),diningRadius/11+.1]
+  }),
+  ...[-1,1].map(s=>[s*5.04,diningRadius+1.95,.42,.42])
 ]
-export const northRoads=[
-  // The public approach intersects the north gate near the head of the lake.
-  [[[178,857],[271,843],[404,829],[519,809],[546,786],[581,780],[661,768],[722,762],[771,744]],7.1],
-  [[[181,855],[95,1045],[36,1208],[276,1298],[333,1316],[542,1316]],6.8],
-  [[[101,1045],[184,1076],[273,1111],[366,1142],[428,1146],[523,1135]],6.4],
-  [[[276,1298],[288,1114],[288,1096],[309,1040],[323,978],[330,927],[348,908]],4.3],
-  [[[272,843],[249,919],[204,912],[169,999]],3.9],
-  [[[247,922],[275,940],[308,961]],3.2],
-  [[[178,857],[246,699],[566,649],[588,703],[539,808]],4.6],
-  [[[268,752],[418,727],[508,721],[557,739]],3.5],
-  [[[294,841],[300,767],[310,743]],3.4],
-  [[[389,827],[404,750],[418,722]],3.6],
-  [[[469,818],[489,739],[508,721]],3.4],
-  [[[519,809],[509,864],[500,929],[511,1030],[537,1139],[542,1210],[542,1316]],7.6],
-  [[[329,913],[408,905],[502,897]],3.4],
-  [[[326,972],[411,971],[500,969]],3.3],
-  [[[297,1034],[340,1036],[419,1046],[516,1036]],3.6],
-  [[[91,1120],[203,1162],[235,1175]],3.6],
-  [[[368,1205],[541,1205]],3.7],
-  [[[374,1147],[369,1205],[369,1316]],3.5],
-  [[[430,1145],[433,1205],[462,1202],[462,1316]],3.8],
-  [[[472,1226],[538,1226]],3.4],
-  [[[556,784],[551,771],[588,711],[623,656],[651,608],[680,582]],4.4],
-  [[[619,773],[670,680],[697,627],[760,660],[798,682],[795,726],[759,750]],4],
-  [[[771,744],[828,700],[878,650],[895,591],[916,523],[928,483]],8.2],
-  [[[714,811],[747,804],[753,759],[772,744]],4.1],
-  [[[534,811],[566,825],[612,808],[696,796],[715,811]],3.6],
-  [[[596,778],[600,803],[613,807]],4.3]
-].map(([points,width])=>[points.map(point),width])
+const entranceSpan=w=>Math.min(11,w*.62)
+const hasEntrance=label=>label==='门诊楼'||label==='幼儿园'
+const porch=label=>label==='门诊楼'?[.48,4.2]:[0,1.28]
+const entranceSolids=(w,d,label)=>{
+  const [u,depth]=porch(label)
+  return [-1,1].map(s=>[u+s*(entranceSpan(w)/2+.21),-d/2-depth+.33,.47,.47])
+}
+export const northFootprints=[
+  ...estates.flatMap(([,blocks])=>blocks.flatMap(row=>[row.slice(0,5),...buildingWings(row,row[6])])),
+  ...campusBuildings.flatMap(row=>[
+    row.slice(0,5),...buildingWings(row,row[7]),
+    ...(hasEntrance(row[6])?buildingWings(row,entranceSolids(row[2],row[3],row[6])):[])
+  ]),
+  ...buildingWings([dining[0],dining[1],0,0,dining[2]],diningSolids),
+  ...buildingWings([gate[0],gate[1],0,0,gate[2]],gateSolids)
+]
 
 function apartment(style) {
   const rand=rng(814+style)
@@ -156,7 +93,8 @@ function buildEstate(q,style,items) {
   const tile=apartment(style)
   const cap=[brick,ochre,brick,'#8d5444','#897467'][style]
   const {box,block}=q
-  for(const [x,z,w,d,a,n] of items){
+  for(const item of items){
+    const [x,z,w,d,a,n,wings]=item
     const ca=Math.cos(a),sa=Math.sin(a)
     const h=n*3.13+.26
     const part=(u,y,v,ww,hh,dd,m)=>box(x+u*ca+v*sa,y,z-u*sa+v*ca,ww,hh,dd,m,a)
@@ -187,49 +125,102 @@ function buildEstate(q,style,items) {
       part(w*.26,h+1.54,v,w*.39,2.08,3.66,cream)
       part(w*.26,h+2.67,v,w*.41+.39,.22,3.97,slate)
     }
+    for(const wing of buildingWings(item,wings))drawWing(q,wing,h,n,cap)
   }
 }
 
-function drawRoads(q) {
-  const {box}=q
-  for(const [route,width] of northRoads) {
-    for(let j=1;j<route.length;j++){
-      const [x,z]=route[j-1],[X,Z]=route[j]
-      const l=Math.hypot(X-x,Z-z),a=Math.atan2(z-Z,X-x)
-      const h=(width>=6?.002:-.011)+j%2*.003
-      box((x+X)/2,h-.089,(z+Z)/2,l+1.9,.15,width+1.93,curb,a)
-      box((x+X)/2,h-.046,(z+Z)/2,l+1.51,.092,width,width>=6?road:apron,a)
-      if(width>=6)for(let u=3;u<l-1;u+=6) {
-        box(x+Math.cos(a)*u,.014,z-Math.sin(a)*u,2.2,.008,.105,lane,a)
-      }
+function drawWing({box,block},[x,z,w,d,a],h,floors,color){
+  const ca=Math.cos(a),sa=Math.sin(a)
+  const part=(u,y,v,ww,hh,dd,m)=>box(x+u*ca+v*sa,y,z-u*sa+v*ca,ww,hh,dd,m,a)
+  part(0,h/2,0,w,h,d,color)
+  part(0,h+.15,0,w+.36,.32,d+.36,slate)
+  part(0,h+.35,0,w-.54,.13,d-.54,cream)
+  for(let i=1;i<floors;i++){
+    const y=i*h/floors-.32
+    for(const side of [-1,1]){
+      part(side*w/2,y,0,.06,.9,d*.67,glass)
+      part(0,y,side*d/2,w*.67,.9,.06,glass)
     }
+  }
+  block(x,z,w,d,a)
+}
+
+function drawRoads(q) {
+  const {roadLine,area,pad}=groundTools(q,{})
+  for(const [path,width,paved,height=paved?.014:.001,surface] of northRoads) {
+    const route=surface==='labDrive'?[...path.slice(0,4),...labDrive,...path.slice(12)]:path
+    const tapered=route.some(p=>p.length>2)
+    function strip(extra,material,y){
+      if(!tapered)return roadLine(route,width+2*extra,q.mat(material),y)
+      const edge=side=>(w=width)=>side*(w/2+extra)
+      area(band(route,edge(1),edge(-1)),q.mat(material),y).userData.walkway=true
+    }
+    strip(paved?.41:.22,curb,height-.004)
+    if(surface==='courtTurn'){
+      // Share a cross-section at the start of the pale parking apron.
+      for(const [part,mat] of [[route.slice(0,2),road],[route.slice(1),curb]]){
+        area(band(part,(w=width)=>w/2,(w=width)=>-w/2),q.mat(mat),height).userData.walkway=true
+      }
+    }else strip(0,surface==='concrete'?curb:paved?road:apron,height)
+  }
+  // The lake-side branch leaves the broad junction east of the estate road.
+  roadLine([[-337,-30],[-342,-23],[-351,-17],[-358,-11],[-365,-2],[-370,8],[-372,18],[-372.3,25]],5.4,q.mat(road),-.012)
+  // The striped splitter opens into a single paved throat.
+  area([[-369,-47],[-365,-47],[-365,-41],[-361,-36],[-354,-32],[-347,-32],
+    [-345,-27],[-352,-21],[-359,-23],[-367,-26],[-374,-28]],q.mat(road),.012)
+  // Wind tunnel service yard. Its parking bays and pale approach are on
+  // the laboratory grid, at an angle to the street leading to the gate.
+  const lab=(points,material=curb)=>area(points.map(p=>labPoint(...p)),q.mat(material),-.023)
+  // The service aisle ends at the lab wall. Round its closed end on the
+  // same centre and radii as the two parallel edges of the aisle.
+  for(const [radius,material,y] of [[3.91,curb,-.016],[3.5,road,-.012]]){
+    area(Array.from({length:13},(_,i)=>{
+      const t=i*Math.PI/12
+      return labPoint(-3.4+radius*Math.cos(t),-32-radius*Math.sin(t))
+    }),q.mat(material),y).userData.walkway=true
+  }
+  lab([[-9.25,36],[-8,31],[-6,27],[-2,25],[12,25],[12,28],[0,28],[-3,30],
+    [-3.6,34],[-3.6,56],[-4,57.5],[-5.3,59],[-7,59.5],[-9.25,59.5]])
+  lab([[19,-35],[24,-42],[27.8,-42],[27.5,-3.7],[26,0],[19,0]])
+  lab([[24,-44],[46,-49],[53,-50],[54,-48],[54,-43],[51,-41.4],[28,-41.7]],apron)
+  lab([[19,0],[27,-3.7],[57,-3.7],[61,-3],[65,0],[61,3.6],[27,3.6],[23,4.5],[19,4.5]])
+  // The outer road forks on the straight after the northwest bend.
+  area([[-336.2,-133.4],[-333.1,-135],[-329.6,-137.5],[-326.4,-140.8],[-325,-141.25],[-319.2,-137.6],
+    [-318,-136.4],[-315.5,-136.2],[-313.5,-136.7],[-321,-132.8],[-332,-130]],q.mat(road),.015)
+  for(let j=0;j<=11;j++)pad(...labPoint(-5.25,36+j*1.81),3.14,.067,q.mat('#ede7d7'),labYaw,.002)
+  // Ease the end of the Zhixing sidewalk into the narrower gate verge.
+  area([[-238,-51.5],[-234,-53.6],[-230.5,-55.8],[-227.2,-57.94],[-224,-59.9],[-223,-54],[-235,-50]],q.mat(apron),-.03)
+  // Flare the walk across the width of the dining hall doors.
+  const [x,z,a]=dining,c=Math.cos(a),s=Math.sin(a)
+  area([[-5.7,22.5],[5.7,22.5],[5.7,25.5],[4.8,26.6],[3,27.8],[1.7,30],
+    [-1.7,30],[-3,27.8],[-4.8,26.6],[-5.7,25.5]].map(([u,v])=>[x+c*u+s*v,z-s*u+c*v]),q.mat(apron),-.013)
+  for(const [x,z] of [[-246,-47.1],[-232.4,-49.8]]){
+    for(let j=-5;j<=5;j++)pad(x+j*.104,z+j*.535,2.28,.27,q.mat('#ede7d7'),.192,.025)
   }
 }
 
 function northGate(q) {
   const {box,block,sign}=q
-  const [x,z,,,a]=gate,ca=Math.cos(a),sa=Math.sin(a)
+  const [x,z,a]=gate,ca=Math.cos(a),sa=Math.sin(a)
   const U=(u,v)=>x+ca*u+sa*v,V=(u,v)=>z-sa*u+ca*v
-  const piece=(u,y,v,w,h,d,color,solid=false)=>{
-    box(U(u,v),y,V(u,v),w,h,d,color,a)
-    if(solid)block(U(u,v),V(u,v),w,d,a)
-  }
-  piece(0,-.036,0,19.8,.099,9.6,'#afa99f')
+  const piece=(u,y,v,w,h,d,color)=>box(U(u,v),y,V(u,v),w,h,d,color,a)
+  for(const [u,v,w,d] of gateSolids)block(U(u,v),V(u,v),w,d,a)
+  piece(0,-.036,0,19.8,.099,9.6,curb)
   piece(0,-.011,0,7.25,.06,10,road)
   for(const side of [-1,1]){
     const p=side*4.19
-    piece(p,2.87,0,.87,5.74,2.54,stone,true)
+    piece(p,2.87,0,.87,5.74,2.54,stone)
     piece(p,.44,0,1.02,.88,2.73,slate)
     for(let j=0;j<6;j++)piece(p,1+j*.76,0,.9,.043,2.57,iron)
-    piece(side*7.54,2.15,0,.94,4.3,1.7,stone,true)
+    piece(side*7.54,2.15,0,.94,4.3,1.7,stone)
     piece(side*6.1,4.34,0,4.13,.44,3.14,stone)
     piece(side*6.1,4.64,0,4.29,.17,3.44,slate)
-    piece(side*8.84,1.01,0,1.88,2.02,1.03,stone,true)
+    piece(side*8.84,1.01,0,1.88,2.02,1.03,stone)
     piece(side*9,2.13,0,2.18,.23,1.22,slate)
-    piece(side*5.67,.67,0,.17,1.34,1.5,steel,true)
+    piece(side*5.67,.67,0,.17,1.34,1.5,steel)
     for(const v of [-3.2,3.2]) {
       piece(2.3*side,.24,v,.58,.48,1.63,curb)
-      piece(2.3*side,.94,v,.15,1.6,.15,iron,true)
+      piece(2.3*side,.94,v,.15,1.6,.15,iron)
       piece(2.3*side,1.6,v,.19,.19,.19,'#f8d081')
     }
     // Copper-colored rail fence along the edge of the landscaped approach.
@@ -254,9 +245,10 @@ function northGate(q) {
 const stone='#c8ae90',steel='#9ca8a9'
 function diningHall(q) {
   const {box,block,cylinder,sign}=q
-  const [x,z,,,a]=dining, r=22.35,h=13.35
+  const [x,z,a]=dining,r=diningRadius,h=13.35
   const ca=Math.cos(a),sa=Math.sin(a)
   const arc=(u,y,v,w,hh,d,m)=>box(x+ca*u+sa*v,y,z-sa*u+ca*v,w,hh,d,m,a)
+  for(const [u,v,w,d] of diningSolids)block(x+ca*u+sa*v,z-sa*u+ca*v,w,d,a)
   const pane=(radius,y,phi,w,hh,d,m)=>{
     const X=x+radius*Math.sin(phi), Z=z+radius*Math.cos(phi)
     box(X,y,Z,w,hh,d,m,phi)
@@ -271,17 +263,11 @@ function diningHall(q) {
     if(i%2===0)pane(r+.61,h*.5,phi,.49,h,.67,brick)
     pane(r+.74,h+.37,phi,length+.61,.39,.32,slate)
   }
-  for(let i=0;i<11;i++){
-    const v=(i+.5)*r/11
-    const w=2*Math.sqrt(r*r-v*v)
-    block(x+sa*v,z+ca*v,w,r/11+.1,a)
-  }
   for(const [y,height,radius,material] of [[.07,.15,r+.54,apron],[h+.12,.44,r+.95,cream],[h+.39,.16,r-.63,'#b8b9ad']]){
     const o=new T.Mesh(new T.CylinderGeometry(radius,radius,height,40,1,false,-Math.PI/2,Math.PI),q.mat(material))
     o.position.set(x,y,z);o.rotation.y=a;q.group.add(o)
   }
   facade(q,x,h/2,z,r*2.02,h,1.1,3,'brick',a)
-  block(x,z,r*2,1.12,a)
   arc(0,h+.19,0,r*2+1.8,.6,1.33,slate)
   arc(0,h+1.08,6,19,1.5,6,iron)
   arc(0,h+1.96,6,19.4,.31,6.24,'#97b1b6')
@@ -294,38 +280,45 @@ function diningHall(q) {
   for(const s of [-1,1]){
     const u=s*5.04,v=r+1.95
     cylinder(x+ca*u+sa*v,2.16,z-sa*u+ca*v,.21,.23,4.32,steel)
-    block(x+ca*u+sa*v,z-sa*u+ca*v,.42,.42)
   }
 }
 
 function otherBuildings(q) {
   const {box,block,sign}=q
-  for(const [x,z,w,d,a,n,label] of campusBuildings){
-    const hall=x< -180&&z< -40,clinic=z>248
+  for(const item of campusBuildings){
+    const [x,z,w,d,a,n,label,wings]=item
+    const hall=z<0,clinic=z>248
     const h=n*(clinic?3.6:4.07)
     facade(q,x,h/2,z,w,h,d,n,clinic?'cream':hall?'brick':'ochre',a)
     block(x,z,w,d,a)
     box(x,h+.05,z,w+.88,.51,d+.88,chalk,a)
     box(x,h+.36,z,w-.52,.14,d-.55,'#aaa9a2',a)
     for(let j=0;j<n;j++)box(x,j*h/n+.22,z,w+.68,.39,d+.68,clinic?cream:slate,a)
+    // The darker L-shaped roof wraps the taller materials laboratory.
+    const wingFloors=label==='材料实验楼'?2:n
+    for(const wing of buildingWings(item,wings))drawWing(q,wing,h*wingFloors/n,wingFloors,brick)
     if(hall) {
       for(let i=-1;i<=1;i++){
         const v=i*d*.287
         box(x+v*Math.sin(a),h+.59,z+v*Math.cos(a),w*.74,.49,1.1,'#80959c',a)
       }
     }
-    if(label==='门诊楼'||label==='幼儿园'){
-      const v=z-d/2
-      box(x,2.2,v-.27,11,4.4,.66,glass)
-      box(x,4.6,v-1.54,13,.43,4.37,cream)
-      box(x,5.42,v-1.34,12.32,1.48,3.53,clinic?'#42788a':'#c5845d')
-      sign(clinic?'西南交通大学医院':'幼 儿 园',x,5.4,v-3.131,9,.97,chalk,null,Math.PI)
-      for(let i=-3;i<=3;i++)box(x+i*1.53,2.2,v-.643,.093,4.4,.09,steel)
-      for(const i of [-1,1]){
-        box(x+i*5.71,2.32,v-2.96,.47,4.64,.47,slate)
-        block(x+i*5.71,v-2.96,.47,.47)
+    if(hasEntrance(label)){
+      const v=-d/2,ca=Math.cos(a),sa=Math.sin(a)
+      const part=(u,y,v,w,h,d,m)=>box(x+ca*u+sa*v,y,z-sa*u+ca*v,w,h,d,m,a)
+      const span=entranceSpan(w),step=span/7.2
+      part(0,2.2,v-.27,span,4.4,.66,glass)
+      const [canopyX,depth]=porch(label)
+      part(canopyX,4.6,v-depth/2,span+(clinic?1.18:1.4),.43,depth,cream)
+      part(canopyX,5.42,v-depth/2,span+1.1,1.48,depth-.13,clinic?'#42788a':'#c5845d')
+      const signOffset=v-depth+.04
+      sign(clinic?'西南交通大学医院':'幼 儿 园',x+ca*canopyX+sa*signOffset,5.4,z-sa*canopyX+ca*signOffset,span*.8,.97,chalk,null,a+Math.PI)
+      for(let i=-3;i<=3;i++)part(i*step,2.2,v-.643,.093,4.4,.09,steel)
+      for(const [u,v,width,depth,yaw] of buildingWings(item,entranceSolids(w,d,label))){
+        box(u,2.32,v,width,4.64,depth,slate,yaw)
+        block(u,v,width,depth,yaw)
       }
-      box(x,-.066,v-4,17,.157,8,apron)
+      part(0,-.066,v-4,span+6,.157,8,apron)
     }
   }
 }
@@ -345,10 +338,10 @@ export function north(world,trees) {
   // Reserve both pavement and sight lines before filling the streets.
   const occupied=(x,z)=>northRoads.some(([path,width])=>{
     for(let j=1;j<path.length;j++){
-      const [a,b]=path[j-1],[c,d]=path[j]
+      const [a,b,start=width]=path[j-1],[c,d,end=width]=path[j]
       const u=c-a,v=d-b
       const t=Math.max(0,Math.min(1,((x-a)*u+(z-b)*v)/(u*u+v*v)))
-      if((x-a-t*u)**2+(z-b-t*v)**2<(width/2+.73)**2)return true
+      if((x-a-t*u)**2+(z-b-t*v)**2<((start+t*(end-start))/2+.73)**2)return true
     }
     return false
   })

@@ -3,6 +3,8 @@ import { METRES } from './scale.js'
 import { floorHeight } from './library/layout.js'
 import {libraryPoint,libraryYaw,libraryScale} from './library/placement.js'
 import { torso,looks,pants,skin,sneaker,loft,model } from './life.js'
+import {diningSite} from './survey.js'
+import {classroomSite} from './teaching-sites.js'
 
 const u=1/METRES, pi=Math.PI, sides=[-1,1]
 const {sin,cos}=Math
@@ -50,21 +52,22 @@ function jointed(index) {
 function seating(){
   const [lx,lz]=libraryPoint(0,-11)
   const rooms=[
-    {x:186,z:285,floor:.10,actors:[]},
+    {x:186,z:285,site:diningSite,floor:.10,actors:[]},
     {x:lx,z:lz,floor:floorHeight*libraryScale,actors:[]},
-    {x:210,z:-46,floor:.08,actors:[]}
+    {x:210,z:-46,site:classroomSite,floor:.08,actors:[]}
   ]
   let n=0
   const styles=[5,1,0,6,2,3]
-  function add(room,task,x,z,dir,seat,accessory=false){
+  function add(room,task,a,b,dir,seat,accessory=false){
     const work=task==='serve'
     const look=work?(n%2?1:5):styles[n%styles.length]
-    const base=rooms[room].floor
-    if(room===1)[x,z]=libraryPoint(x,z)
+    const {floor:base,site}=rooms[room]
+    const [x,z]=(site?.point??libraryPoint)(a,b)
+    const yaw=site?.yaw??libraryYaw
     rooms[room].actors.push({
       x,z,base,task,look,accessory,phase:n*2.375,speed:.793+.071*(n%7),
       center:new T.Vector3(x,(base+.89)*u,z),
-      yaw:(dir===1?0:pi)+(room===1?libraryYaw:0),hip:work?.907:seat+.081,
+      yaw:(dir===1?0:pi)+yaw,hip:work?.907:seat+.081,
       trouser:pants[(3*n+2)%pants.length]
     })
     n++
@@ -254,9 +257,10 @@ export function addStudents(scene) {
     for(const m of bins)m.count=0
     clip.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse)
     frustum.setFromProjectionMatrix(clip)
+    const {x,y,z}=camera.position
     for(const room of rooms) {
-      const {x,y,z}=camera.position
-      if(Math.abs(x-room.x)>30||Math.abs(z-room.z)>32||Math.abs(y-room.floor*u)>6.4)continue
+      const [a,b]=room.site?room.site.local(x,z):[x,z]
+      if(Math.abs(a-room.x)>30||Math.abs(b-room.z)>32||Math.abs(y-room.floor*u)>6.4)continue
       for(const a of room.actors){
         bounds.center.copy(a.center)
         if(a.center.distanceToSquared(camera.position)>27*27||!frustum.intersectsSphere(bounds))continue

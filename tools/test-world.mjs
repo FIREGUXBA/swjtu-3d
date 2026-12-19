@@ -2,8 +2,13 @@
 // Real Three.js, campus generation, collision grid and navigation. Only texture
 // decoding, canvas painting and the browser event targets are substituted.
 import {METRES,metresBetween,localUnits} from '../src/scale.js'
-import {floorHeight as deck,towerPoint,towerTurn,towerHeight,sideCurve,wingPlan,arcPoint,canopy,floors,podiumCorner,podiumEdge,podiumEnd} from '../src/library/layout.js'
-import {shorePath,podiumPath,promenade,landingPath,northWalk} from '../src/library/site.js'
+import {bridgeSite,gateSite,dormSite,diningSite} from '../src/survey.js'
+import {classroomSite,museumSite} from '../src/teaching-sites.js'
+import {trackStraight,trackKerb} from '../src/sports-layout.js'
+import {floorHeight as deck,towerPoint,towerTurn,towerHeight,sideCurve,wingPlan,arcPoint,canopy,floors,podiumCorner,podiumEdge,podiumEnd,westShift} from '../src/library/layout.js'
+import {shorePath,podiumPath,promenade,landingPath,northWalk,lakeRoad} from '../src/library/site.js'
+import {mapRoutes,southFootbridge} from '../src/plan.js'
+import {eastPoint} from '../src/east-ground.js'
 import {sitePoint,thirdApproach,libraryPoint as lp,libraryPose,libraryXYZ,libraryLocal,libraryScale as scale,libraryYaw} from '../src/library/placement.js'
 import {stairPoint} from '../src/library/flank.js'
 import assert from 'node:assert/strict'
@@ -89,6 +94,109 @@ scene.traverse(o=>{
 assert(plants>0 && triangles>0)
 console.log('PASS geometry:',meshes,'meshes,',triangles,'triangles,',plants,'plants')
 {
+  // Test the batched geometry. The shared scratch vector is reused for normals
+  // during batching, so checking UVs before that step misses a solid-colour road.
+  const paved=scene.getObjectByName('道路与绿化').children.filter(m=>m.material.userData.ground&&m.material.userData.ground!=='stripe')
+  const finishes=new Set()
+  for(const mesh of paved){
+    const {map,userData:{ground,tile}}=mesh.material,{position,uv}=mesh.geometry.attributes
+    finishes.add(ground)
+    assert(map&&map.wrapS===T.RepeatWrapping&&map.wrapT===T.RepeatWrapping&&tile>0,ground+' repeats')
+    for(let i=0;i<position.count;i++){
+      assert.equal(position.getY(i),Math.fround(-.004),ground+' joint elevation')
+      assert(Math.abs(uv.getX(i)-position.getX(i)*tile)<.0001 && Math.abs(uv.getY(i)+position.getZ(i)*tile)<.0001,ground+' UV')
+    }
+    const indices=mesh.geometry.index.array
+    for(let i=0;i<indices.length;i+=3){
+      const a=indices[i],b=indices[i+1],c=indices[i+2],x=position.getX(a),z=position.getZ(a)
+      assert((position.getX(b)-x)*(position.getZ(c)-z)<(position.getZ(b)-z)*(position.getX(c)-x),ground+' reversed or collapsed face')
+    }
+  }
+  for(const kind of ['road','pave','brick','granite','stone','concrete','earth','lawn'])assert(finishes.has(kind),kind)
+  const ray=new T.Raycaster(new T.Vector3(),new T.Vector3(0,-1,0))
+  const at=(x,z)=>{
+    ray.ray.origin.set(x,1,z)
+    return ray.intersectObjects(paved,false)[0]?.object.material.userData.ground
+  }
+  // Independent road markings and the west median in the aerial reference.
+  for(const [x,z] of [[-40,-244.7],[81,-219.9],[182,-199.2],[260,-183.1],[350,-164.6],
+    [440,-99.4],[480,-102.3],[98.8,174],[107.8,174],[289,102],[350,302.5]])assert.equal(at(x,z),'road',`carriageway ${x},${z}`)
+  assert.equal(at(103.4,174),'lawn')
+  assert.equal(at(103,246),'road')
+  let samples=0
+  for(const [route] of [...mapRoutes.slice(0,8),[lakeRoad]])for(let j=1;j<route.length;j++){
+    const [x,z]=route[j-1],[a,b]=route[j],steps=Math.ceil(Math.hypot(x-a,z-b)*2)
+    for(let i=0;i<steps;i++){
+      const t=(i+.5)/steps,u=x+(a-x)*t,v=z+(b-z)*t
+      assert(at(u,v),`Missing surface at ${u},${v}`)
+      assert(!world.blocked(u,v)&&(!wet(u,v)||world.height(u,v)>0),`Closed road at ${u},${v}`)
+      samples++
+    }
+  }
+  for(const [x,z] of [[502,104],[501,126],[417,278],[353,116],[122,-373],[-28,-254],[431,154],[438,154]])assert(wet(x,z)&&world.height(x,z)===0,`Open water at ${x},${z}`)
+  assert(!wet(434.6,154),'Bank between the two south channels')
+  for(const [x,z] of [[369,143],[425.4,155],[417,303],[425,202],[519,74],[346.5,96],[264,319],[282,320],[-30,-242]])assert(wet(x,z)&&world.height(x,z)>0,`Missing bridge at ${x},${z}`)
+  console.log('PASS paving: textures, median, ponds, crossings and',samples,'road samples')
+  // A nearest-hit test alone hides a second pavement under a road. Test
+  // both sides of the flush crossing and the mouths of the service lanes.
+  scene.traverse(o=>{
+    const kind=o.material?.userData.ground
+    if(kind==='stripe')assert(o.material.polygonOffset&&o.material.polygonOffsetUnits<0,'marking depth bias')
+    else if(kind)assert(paved.includes(o),'uncut pavement in '+o.parent.name)
+  })
+  const joints=[
+    [248,-85,'pave'],[79,-66,'pave'],[79.7,-59,'stone'],[80,-55,'road'],[83.85,-58.17,'concrete'],[141,-69,'pave'],
+    [-14,-129,'road'],[-26,-129.8,'road'],[-10,-199,'concrete'],[-14,-200,'road'],[136,-155,'road'],
+    [249,106,'road'],[19,90,'road'],[-13,93,'road'],[97,101,'road'],[385,-16,'road'],[389,-16,'concrete'],[371,161.08,'pave']
+  ]
+  for(const [x,z,kind] of joints){
+    ray.ray.origin.set(x,1,z)
+    assert.deepEqual(ray.intersectObjects(paved,false).map(hit=>hit.object.material.userData.ground),[kind],`Paving layers at ${x},${z}`)
+  }
+  console.log('PASS single pavement at',joints.length,'junction samples')
+  for(const [x,z,finish] of [[305,302,'road'],[322,309,'lawn'],[322,315,'brick'],[300,314,'stone'],
+    [98,272,'road'],[104,269,'lawn'],[108,273,'road'],[-215,309,'concrete'],[150,313,'concrete'],
+    [531,76,'road'],[501,38,'concrete'],[499,115.75,'brick'],[420,-107,'stone'],[424,-105,'lawn'],
+    [218,-345,'concrete'],[385,-195,'earth'],[476,-76,'earth'],[434.9,-60,'earth'],[476,-94.6,'granite'],
+    [464,-109.5,'stone'],[144,266,'pave'],[331,256,'pave'],[231,267,'brick'],[-220,272,'road'],
+    [249,-224,'stone'],[260.33,83.1,'stone'],[256.24,84.9,'granite'],[384,-135,'road']]){
+    assert.equal(at(x,z),finish,`Surface at ${x},${z}`)
+  }
+  const aisles=[
+    [[98.5,265],[98.5,318],[95,325]],[[108.3,265],[108.3,319],[112,325]],
+    [[130,312.6],[184,313],[190,313],[193.7,310.9],[196.3,307]],
+    [[-286,308.5],[-269,308.5],[-268.5,300]],[[-224,309.4],[-169,309.4]],
+    [[302,314.5],[330,315.1],[359,315.3],[389,315.8]],
+    [[190,319.9],[214.5,319],[229,319],[239,317.7],[251,314.1],[258,312]],
+    [[-260,-93.4],[-255.3,-90],[-245.5,-83.4],[-235,-76.3],[-224.6,-69.3],[-219.6,-66],[-216.7,-63.55],[-213.9,-59.52]],
+    [[491.85,64.45],[495,66.2],[502.3,68.5],[506.8,71.2],[509.2,74.8],[512.3,74],[529,74]],
+    [[461,126.5],[474,125.9],[486,126.7],[489.36,127.3],[490.8,120.2],[492.7,118.4],[495,117.2],
+      [499.3,115.72],[506.6,118.1],[514.6,121.1],[518.1,122.2]],
+    [[-20,-130],[-8,-132.8],[0,-133],[34,-126.2],[57,-122.3]],
+    [[132,-209.4],[133.3,-186],[138.6,-139],[143.4,-88]],
+    [[239,-187.4],[241.2,-149],[247,-111],[248,-85]],
+    [[217.3,-192.1],[221,-144],[225.4,-100]],
+    [[315.8,-172],[317,-154],[321.8,-110]],
+    ...Array.from({length:4},(_,i)=>[[341.45+9.7*i,-88.4-i*.75],[341.6+9.7*i,-82.5-i*.84],[342.6+9.7*i,-72-i*.88]]),
+    [[450,164],[478,154],[513,149],[554,157]],
+    ...[
+      [[51,-5],[54,-24],[94,-23],[103,-22],[144,-21],[183,-19.5],[190,-20],[190,-4]],
+      [[103,-22],[103,-5]],[[158,-71],[158,-23]],
+      [[98,-24],[98,-68],[102,-73],[165,-73],[170,-72],[177,-69.9],[188,-69.9],[191.6,-68],[191,-22]]
+    ].map(path=>path.map(p=>eastPoint(...p)))
+  ]
+  let checks=0
+  for(const path of aisles)for(let i=1;i<path.length;i++){
+    const [x,z]=path[i-1],[u,v]=path[i],steps=Math.ceil(Math.hypot(u-x,v-z)*3)
+    for(let j=0;j<=steps;j++){
+      const a=x+(u-x)*j/steps,b=z+(v-z)*j/steps
+      assert(at(a,b)&&!world.blocked(a,b)&&(!wet(a,b)||world.height(a,b)>0),`Service lane obstructed at ${a},${b}`)
+      checks++
+    }
+  }
+  console.log('PASS service lanes:',aisles.length,'paths,',checks,'samples')
+}
+{
   const view=new T.PerspectiveCamera(56,1.6,.066,5600)
   const mix={value:0},fog=new T.FogExp2(0xc6d9e7,.00218),sun=new T.DirectionalLight(),sky=new T.HemisphereLight()
   const bay=lakeside(scene,water,maps,sun,sky,fog,updateTrees,mix)
@@ -100,7 +208,7 @@ console.log('PASS geometry:',meshes,'meshes,',triangles,'triangles,',plants,'pla
   assert(visible().length<before.length,'Far campus should be occluded behind the wings')
   occlusion.restore()
   assert.deepEqual(visible(),before)
-  view.position.set(...libraryXYZ(3,15,115));view.lookAt(...libraryXYZ(0,7,0));view.updateMatrixWorld()
+  view.position.set(...libraryXYZ(3,15,130));view.lookAt(...libraryXYZ(0,7,0));view.updateMatrixWorld()
   const leaves=scene.children.filter(m=>m.isInstancedMesh&&m.material.map===maps.leaves&&!m.castShadow)
   const count=()=>leaves.reduce((n,m)=>n+m.count,0)
   bay.update(view,1,false)
@@ -309,7 +417,10 @@ for(const s of [-1,1]){
   const curve=s<0?[[17.1,7.36],[20.9,9],[24.5,11],[28,13.45],[31.15,16.16],[34,19.2],[36.6,22.5],[38.9,26]]:
     [[16.55,9.02],[20.2,11.06],[23.63,13.45],[26.81,16.16],[29.71,19.17],[32.29,22.46],[34.54,25.99]]
   const walkToTower=[[0,4.55],[13.5,4.67],...curve,...[[39.6,28.4],[43,29.9],[47,30],[53.5,29],
-    [63.1,25.6],[63.47,24.9],[59.9,14.8]].map(([x,z])=>[x-2.17*s,z])]
+    [63.1,25.6],[63.47,24.9],[59.9,14.8]].map(([x,z])=>{
+      const t=s<0?Math.min(1,Math.max(0,(x-43)/10.5)):0
+      return [x-2.17*s-t*westShift[0],z+t*westShift[1]]
+    })]
   for(const [x,z] of [...walkToTower,...walkToTower.slice().reverse()]){
     walkLibrary(s*x,z)
     assert(Math.abs(p.y*METRES-1.68-.42*scale)<.01,'Left the ground-floor promenade at '+at())
@@ -538,10 +649,12 @@ console.log('PASS library: three stair flights, two landings, up one side and do
   const [x,z]=lp(...podiumCorner),[sx,sz]=lp(...stairPoint(0))
   const ray=new T.Raycaster(new T.Vector3(x,2,z),across)
   const gap=ray.intersectObject(teaching)[0].distance*METRES
-  assert.deepEqual(teaching.position.toArray(),[125,0,-13])
-  assert.equal(teaching.rotation.y,Math.PI)
+  assert.deepEqual(teaching.position.toArray(),[116,0,-15])
+  assert.equal(teaching.rotation.y,Math.PI+.11)
   const wing=scene.getObjectByName('图书馆')
-  assert(gap>71&&gap<76&&wing.rotation.y<-.24&&wing.rotation.y>-.29,'Wall clearance and library angle')
+  // The ray meets the recessed wall, about 0.6 m behind the projected eave.
+  assert(Math.abs(gap-74.2)<.45&&Math.abs(wing.rotation.y+.16)<.005,'Wall clearance and library angle')
+  assert.deepEqual(wing.position.toArray(),[-6.1,0,-9.25])
   assert(Math.abs(wing.scale.x-.85)<.001&&Math.abs(wing.scale.y*METRES-wing.scale.x)<1e-5)
   assert(Math.hypot(x-sx,z-sz)<1.3,'Side stair starts flush with the podium corner')
   assert.deepEqual(spot.walk.slice(0,2),thirdApproach)
@@ -552,8 +665,8 @@ console.log('PASS library: three stair flights, two landings, up one side and do
     assert(nav.pose([a,b,u,1.7,v],true),'Clear start at '+route[0])
     for(const point of route.slice(1))walk(...point)
   }
-  assert(wet(-138,69)&&!wet(-138,60)&&wet(80,40)&&!wet(80,58),'Lake narrows towards both bridges')
-  assert(!wet(82,33)&&wet(82,28.5)&&wet(82,39),'Grove separated from the bank')
+  assert(wet(-138,69)&&!wet(-138,53)&&wet(80,45)&&!wet(80,68),'Lake narrows towards both bridges')
+  assert(!wet(74,38)&&wet(74,33)&&wet(74,45),'Grove separated from the bank')
   console.log('PASS library site: parking, two shores and side approaches, wall clearance',gap.toFixed(1),'m')
 }
 
@@ -564,66 +677,72 @@ for(const name of ['七号食堂','南区网球场']){
   walk(...s.walk.slice(0,2))
 }
 visit('南端湖桥')
-walk(334,39)
+walk(326,39)
+walk(328.9,59.7)
 walk(334,93)
-assert(wet(334,62)&&world.height(334,62)>0)
+assert(wet(328.9,59.7)&&world.height(328.9,59.7)>0)
+assert(nav.pose([257.8,313.1,269.5,1.6,324.7],true))
+for(const p of [...southFootbridge.slice(1),...southFootbridge.slice(0,-1).reverse()])walk(...p)
 console.log('PASS south: dining atrium, tennis canopy and southern lake crossing')
 const museum=visit('校史博物馆')
-walk(97,-117)
+const tour=site=>(x,z)=>walk(...site.point(x,z))
+const galleryWalk=tour(museumSite),classWalk=tour(classroomSite),bridgeWalk=tour(bridgeSite)
+galleryWalk(97,-117)
 assert(museum.indoor(p.x,p.z))
-walk(97,-121)
-walk(97,-91)
+galleryWalk(97,-121)
+galleryWalk(97,-91)
 console.log('PASS gallery: 4th teaching building > truss exhibit > plaza')
 const teaching=visit('二教')
-walk(210,-41)
+classWalk(210,-41)
 assert(teaching.indoor(p.x,p.z))
 bump(0,1,'classroom wall')
-walk(210,-47)
+classWalk(210,-47)
 bump(1,0,'classroom desks')
-walk(210,-56)
+classWalk(210,-56)
 assert(!teaching.indoor(p.x,p.z))
 for(const x of [200.9,219.1]) {
-  walk(x,-56)
-  walk(x,-24)
-  walk(x,-56)
-  walk(210,-56)
+  classWalk(x,-56)
+  classWalk(x,-24)
+  classWalk(x,-56)
+  classWalk(210,-56)
 }
-walk(210,-82)
+classWalk(210,-82)
 console.log('PASS teaching building: classroom, wall, desks and both courtyard routes')
 
 for (const x of [250,259,268]) {
   visit('虹桥')
-  walk(x,72)
-  walk(x,44)
+  bridgeWalk(x,72)
+  bridgeWalk(x,44)
   assert(wet(p.x,p.z) && world.height(p.x,p.z)>0,'No bridge deck at '+at())
   bump(1,0,'bridge railing')
-  walk(x,44)
-  walk(x,19)
-  walk(x,72)
+  bridgeWalk(x,44)
+  bridgeWalk(x,19)
+  bridgeWalk(x,72)
 }
 visit('虹桥')
-walk(243,72)
-walk(243,58)
+bridgeWalk(243,72)
+bridgeWalk(243,57)
 bump(0,-1,'water')
 console.log('PASS water: all three bridge lanes in both directions, railings and unbridged shore')
 
 for(const z of [-113,-113-8.36/METRES,-113+8.36/METRES]) {
   visit('南门')
-  walk(527,z)
-  walk(503,z)
-  walk(527,z)
+  tour(gateSite)(527,z)
+  tour(gateSite)(503,z)
+  tour(gateSite)(527,z)
 }
 visit('南门')
-walk(445,-106.5)
-walk(445,-128)
-walk(445,-106.5)
-walk(395,-101.5)
-walk(391,-84.5)
-walk(368,-84.5)
-walk(360,-98)
-walk(210,-83)
-walk(0,-62)
-walk(-232,-38.8)
+walk(447,-100)
+walk(447,-113)
+walk(447,-100)
+walk(384,-96)
+walk(348,-94)
+walk(346,-85)
+walk(334,-85)
+walk(325,-91)
+walk(210,-79)
+walk(0,-58)
+walk(-217,-38)
 visit('体育场')
 walk(-30,239)
 console.log('PASS outdoors: three south gate arches, railway garden, monument bypass, central avenue, stadium')
@@ -660,13 +779,14 @@ assert(!byLibrary({...nav,flying:true},p))
 visit('南门')
 assert(!byLibrary(nav,p))
 const dorm=visit('天佑斋')
-walk(245,180);walk(249.55,180)
+const dormWalk=tour(dormSite)
+dormWalk(245,180);dormWalk(249.55,180)
 assert(dorm.indoor(p.x,p.z))
-walk(245,180);walk(245,154)
+dormWalk(245,180);dormWalk(245,162.8)
 const dining=visit('三食堂')
-walk(186,289.7)
+tour(diningSite)(186,289.7)
 assert(dining.indoor(p.x,p.z))
-walk(186,262)
+tour(diningSite)(186,262)
 console.log('PASS residence lobby > corridor > bedroom > balcony and dining hall > counter, both ways')
 console.log('PASS',steps,'navigation frames')
 
@@ -704,8 +824,8 @@ console.log('PASS moving people and vehicles, pause and geometry bounds')
 // Scale-bar check and camera-height consistency in the four interior spaces.
 const barInPlanUnits=221*2048/5140*.64
 assert(Math.abs(barInPlanUnits*METRES-100)<.2)
-assert(Math.abs((128+2*Math.PI*23.8)*localUnits('南区体育场')*METRES+2*Math.PI*.3-400)<.01)
-assert(wet(-88,-188)&&!wet(-306,39),'Inlet or island mask')
+assert(Math.abs((4*trackStraight+2*Math.PI*trackKerb)*localUnits('南区体育场')*METRES+2*Math.PI*.3-400)<.01)
+assert(wet(-96,-188)&&!wet(-314,16)&&wet(-306,39),'Inlet or island mask')
 const {addStudents}=await import('../src/students.js')
 const {addBreeze}=await import('../src/breeze.js')
 const students=addStudents(scene),breeze=addBreeze(scene)
@@ -774,8 +894,8 @@ assert(Math.abs(p.x-dorm.portrait[0])<1e-6)
 camera.aspect=16/9
 assert.equal(room.rename('交大花房'),'交大花房')
 assert.equal(room.rename(''),'我的宿舍')
-assert(nav.pose([245,165.85,245,1.64,180],true))
-assert(nav.pose([249.71,180,253.2,1.4,180],true))
+assert(nav.pose(dormSite.pose([245,165.85,245,1.64,180]),true))
+assert(nav.pose(dormSite.pose([249.71,180,253.2,1.4,180]),true))
 for(const item of room.items){
   assert(nav.pose(item.view,true),'Unusable '+item.id)
   room.update(.016,camera)
@@ -783,12 +903,12 @@ for(const item of room.items){
   for(let n=0;n<72;n++)room.update(1/60,camera)
   assert.equal(item.state,!item.initial)
   assert(item.anchor.every(Number.isFinite))
-  if(item.id==='door')assert(world.blocked(245.84,180))
+  if(item.id==='door')assert(world.blocked(...dormSite.point(245.84,180)))
   room.set(item.id,item.initial,true)
 }
 assert(nav.pose(board.view,true))
-assert(!world.blocked(245.84,180))
-assert(nav.pose([245.84,180,247,1.68,180],true))
+assert(!world.blocked(...dormSite.point(245.84,180)))
+assert(nav.pose(dormSite.pose([245.84,180,247,1.68,180]),true))
 room.update(.016,camera)
 assert(!room.set('door',false),'Door shut on visitor')
 console.log('PASS flower walks, petal animation, room views, 5 interactions, 108 sign, door safety')

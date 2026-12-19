@@ -59,7 +59,9 @@ export function batch(group){
         p.fromBufferAttribute(a.position,j).applyMatrix4(matrix).toArray(pos,3*k)
         if(a.normal) p.fromBufferAttribute(a.normal,j).applyNormalMatrix(nmat).toArray(norm,3*k)
         else norm[k*3+1]=1
-        if(a.uv){uv[k*2]=a.uv.getX(j);uv[k*2+1]=a.uv.getY(j)}
+        const tile=material.userData.tile
+        if(tile){uv[k*2]=pos[3*k]*tile;uv[k*2+1]=-pos[3*k+2]*tile}
+        else if(a.uv){uv[k*2]=a.uv.getX(j);uv[k*2+1]=a.uv.getY(j)}
         if(colors){
           if(a.color) p.fromBufferAttribute(a.color,j).toArray(colors,3*k)
           else {
@@ -94,6 +96,7 @@ export function batch(group){
 
 export function makeWorld(scene) {
   const grids=new Map(), floors=[]
+  let finishGround
   const index=(x,z)=>Math.floor(x/12)+Math.floor(z/12)*10000
   function obstruct(x,z,w,d,r=0) {
     const b={x,z,w:w/2+.19,d:d/2+.19,c:Math.cos(r),s:Math.sin(r)}
@@ -127,6 +130,7 @@ export function makeWorld(scene) {
     group.position.set(ox,0,oz)
     group.rotation.y=yaw
     const c=Math.cos(yaw),s=Math.sin(yaw)
+    let site
     const add=(geo,x,y,z,material,ry)=>{
       const o=new T.Mesh(geo,mat(material))
       o.position.set(x,y,z)
@@ -136,6 +140,21 @@ export function makeWorld(scene) {
     }
     return {
       group,mat,
+      atSite(placement,build){
+        const first=group.children.length
+        site=placement
+        try{build()}finally{site=null}
+        for(const part of group.children.slice(first)){
+          const {x,z}=part.position
+          const [a,b]=placement.point(x,z)
+          part.position.set(a,part.position.y,b)
+          if(placement.scale!==1){
+            part.scale.x*=placement.scale
+            part.scale.z*=placement.scale
+          }
+          part.rotateOnWorldAxis(T.Object3D.DEFAULT_UP,placement.yaw)
+        }
+      },
       box(x,y,z,w,h,d,m,r=0){
         const o=add(cube,x,y,z,m,r)
         o.scale.set(w,h,d)
@@ -146,9 +165,13 @@ export function makeWorld(scene) {
         if(!pipes.has(id)) pipes.set(id,new T.CylinderGeometry(t,b,h,seg))
         return add(pipes.get(id),x,y,z,m,0)
       },
-      block(x,z,w,d,r=0){obstruct(ox+(x*c+z*s)*step,oz+(z*c-x*s)*step,w*step,d*step,r+yaw)},
-      floor(f){floors.push((x,z)=>{
-        const h=f(((x-ox)*c-(z-oz)*s)/step,((z-oz)*c+(x-ox)*s)/step)
+      block(x,z,w,d,r=0){
+        if(site){[x,z]=site.point(x,z);r+=site.yaw;w*=site.scale;d*=site.scale}
+        obstruct(ox+(x*c+z*s)*step,oz+(z*c-x*s)*step,w*step,d*step,r+yaw)
+      },
+      floor(f){const placement=site;floors.push((x,z)=>{
+        const u=((x-ox)*c-(z-oz)*s)/step,v=((z-oz)*c+(x-ox)*s)/step
+        const h=placement?f(...placement.local(u,v)):f(u,v)
         return h==null?null:h*scale
       })},
       sign(text,x,y,z,w,h,color,background=null,r=0){
@@ -161,10 +184,10 @@ export function makeWorld(scene) {
         })
         return add(new T.PlaneGeometry(w,h),x,y,z,new T.MeshStandardMaterial({map,alphaTest:.42,roughness:.85,emissiveMap:map,emissive:0x444444}),r)
       },
-      finish(){scene.add(batch(group));group.scale.set(step,scale/METRES,step);group.updateMatrix();return group}
+      finish(){finishGround?.(group);scene.add(batch(group));group.scale.set(step,scale/METRES,step);group.updateMatrix();return group}
     }
   }
-  return {kit,blocked,height,obstruct}
+  return {kit,blocked,height,obstruct,setGround:prepare=>{finishGround=prepare}}
 }
 export function rng(seed) {
   let n=seed

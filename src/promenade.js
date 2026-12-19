@@ -2,13 +2,14 @@ import {libraryPoint,libraryLocal,libraryScale,libraryYaw} from './library/place
 
 // Digitised from the green on the flagstaff side of the library plaza.
 // Keep the two straight centre lines in one place for people, trees and map.
-const slope=.195
-export const lawnX=z=>40.64-(z+199.11)*slope
+const slope=.215
+export const lawnX=z=>35.2-(z+211.7)*slope
 export const walkX=(side,z)=>lawnX(z)+16.54*side
 export const walkYaw=-Math.atan(slope)
+export const flagZ=-211.7,flagX=lawnX(flagZ)
 const cos=Math.cos(walkYaw)
 export const longWalks=[-1,1].map(side=>{
-  const start=side<0?-74:-76,end=side<0?-210:-205
+  const start=side<0?-72:-74,end=side<0?-216:-210
   const z=(start+end)/2
   return {side,x:walkX(side,z),z,angle:walkYaw,length:(start-end)/cos,start,end}
 })
@@ -16,7 +17,16 @@ export const shortWalks=[-1,1].map(side=>{
   const [x,z]=libraryPoint(21.72*side,side<0?-34.2:-37.2)
   return {side,x,z,angle:libraryYaw,length:(side<0?14.7:20.7)*libraryScale}
 })
-export const lanes=[...longWalks,...shortWalks]
+// Stop both planter rows short of the lateral road. The breaks follow the
+// local direction of each walk and also split the seasonal paving and petals.
+const flowerBeds=longWalks.flatMap(path=>{
+  const crossing=path.side<0?-132.7:-126.3
+  return [[path.start,crossing+3.3],[crossing-3.3,path.end]].map(([a,b])=>{
+    const z=(a+b)/2
+    return {x:walkX(path.side,z),z,angle:walkYaw,length:(a-b)/cos}
+  })
+})
+export const lanes=[...flowerBeds,...shortWalks]
 export function onLane(path,u,v){
   const c=Math.cos(path.angle),s=Math.sin(path.angle)
   return [path.x+c*u+s*v,path.z-s*u+c*v]
@@ -39,7 +49,7 @@ export function byLibrary(nav,p){
 }
 export const bloomSpot={
   name:'图书馆前广场',short:'馆前广场',plaza:true,
-  pin:[16,5,-77],view:[-6,31,-104,15,2.7,-62],
+  pin:[lawnX(-77),5,-77],view:[-14,31,-104,4,2.7,-62],
   walk:[walkX(1,-78),-78,walkX(1,-96),4.25,-96],
   note:'两条步道沿草坪通往旗台。沿途经过广场、绿篱和草坪，回望时可以看到图书馆。'
 }

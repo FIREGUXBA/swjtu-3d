@@ -1,4 +1,6 @@
 import {walkX} from './promenade.js'
+import {museumSite} from './teaching-sites.js'
+import {dormSite} from './survey.js'
 import {libraryXYZ} from './library/placement.js'
 // Dev-only. Same material, lighting, room state and geometry as the viewer.
 import * as T from 'three'
@@ -22,9 +24,9 @@ export async function reel({renderer,camera,nav,frame,lighting,home,room,changeS
     [23,60,[-219,59,266],[-254,41,242],[-274,7,189],[-285,7,180]],
     [17,60,[371,20,43],[353,13.3,38],[351,3,1],[350,3,1]],
     [17,60,[350,eye,8.4],[350,eye,3.2],[346,1.12,-3],[349,1.67,-6]],
-    [16,60,[99.45,eye,-117.9],[95.97,eye,-119.7],[97,1.25,-125],[97,1.26,-124]],
+    [16,60,...[[99.45,eye,-117.9],[95.97,eye,-119.7],[97,1.25,-125],[97,1.26,-124]].map(p=>museumSite.xyz(...p))],
     [15,72,[walkX(1,-78),h,-78],[walkX(1,-85),h,-85],[walkX(1,-96),2.11,-96],[walkX(1,-103),2.77,-103]],
-    [9,60,[246.25,eye,180.13],[247.48,eye,180.22],[249.5,.92,179.69],[248.4,.701,179.37]],
+    [9,60,...[[246.25,eye,180.13],[247.48,eye,180.22],[249.5,.92,179.69],[248.4,.701,179.37]].map(p=>dormSite.xyz(...p))],
     [0,60,...[[38,24,108],[6,14,93],[2,3.5,2],[0,4.7,-1]].map(p=>libraryXYZ(...p))]
   ]
   const from=new T.Vector3(),to=new T.Vector3(),target=new T.Vector3()

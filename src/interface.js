@@ -6,6 +6,7 @@ import * as T from 'three'
 import {createElement,Pause,Play,Flower2,Camera,KeyRound,PencilLine,Trees,BedDouble,Utensils,Box,Bird,Footprints,Sun,Sunset,MapPin,MapPinOff,CircleHelp,Maximize,Minimize,Plus,Minus,Scan,ChevronLeft,ChevronRight,DoorOpen,Images,Map,Expand,X,Mouse,Info,Landmark,University,TrainFront,BookOpen,Medal,School,Bell,Waypoints} from 'lucide'
 import {spots,photos} from './spots.js'
 import {chart} from './map.js'
+import {dormSite} from './survey.js'
 const icons={Pause,Play,Flower2,Camera,KeyRound,PencilLine,Trees,BedDouble,Utensils,Box,Bird,Footprints,Sun,Sunset,MapPin,MapPinOff,CircleHelp,Maximize,Minimize,Plus,Minus,Scan,ChevronLeft,ChevronRight,DoorOpen,Images,Map,Expand,X,Mouse,Info,Landmark,University,TrainFront,BookOpen,Medal,School,Bell,Waypoints}
 const icon=name=>createElement(icons[name],{'stroke-width':1.8})
 const $=id=>document.getElementById(id)
@@ -95,7 +96,8 @@ export function controls(nav,camera,lighting,draft,setRunning,home,changeSeason,
     const own=inside&&nav.id===9&&!foyer
     const available=byLibrary(nav,p)
     const flowers=walk&&flowerWalk(p.x,p.z)
-    const key=[nav.id,walk,inside,zone,home.name,spring,available,flowers,foyer&&Math.abs(p.z-180)<1.6].join('/')
+    const nearRoom=foyer&&Math.abs(dormSite.local(p.x,p.z)[1]-180)<1.6
+    const key=[nav.id,walk,inside,zone,home.name,spring,available,flowers,nearRoom].join('/')
     if(key===lastMode)return
     lastMode=key
     document.body.classList.toggle('walking',walk)
@@ -132,16 +134,16 @@ export function controls(nav,camera,lighting,draft,setRunning,home,changeSeason,
       if(nav.id===9){
         if(own)return home.leave()
         if(foyer)return home.enter()
-        return nav.pose([245,165.85,245,1.64,180])
+        return nav.pose(dormSite.pose([245,165.85,245,1.64,180]))
       }
       if(s.room)return nav.go(nav.id,true,!inside)
       nav.go(nav.id===spots.length-1?0:nav.id,!walk)
     }
     $('info').replaceChildren(icon(own?'Footprints':foyer?'DoorOpen':flowers?'Camera':has?'Images':'Info'),own?zone==='生活阳台'?'回到床边':'去阳台':foyer?'回到楼外':flowers?'拍张照片':has?'实景对照':'地标介绍')
-    $('info').onclick=own?()=>nav.pose(zone==='生活阳台'?s.inside:[249.71,180,253.2,1.4,180]):foyer?()=>nav.go(9,true,false):flowers?home.snapshot:info
+    $('info').onclick=own?()=>nav.pose(zone==='生活阳台'?s.inside:dormSite.pose([249.71,180,253.2,1.4,180])):foyer?()=>nav.go(9,true,false):flowers?home.snapshot:info
     $('plus').hidden=$('minus').hidden=walk
     $('hint').innerHTML=walk?'<b>W A S D</b> 移动 <em>·</em> 拖动环顾 <em>·</em> <b>Shift</b> 加速':'拖动旋转 <em>·</em> 滚轮缩放 <em>·</em> 双击地面步行'
-    if(foyer)$('hint').textContent=Math.abs(p.z-180)<1.6?'按 E 开关宿舍门，按 W 进入':'沿走廊直走，在 108 门口向左转'
+    if(foyer)$('hint').textContent=nearRoom?'按 E 开关宿舍门，按 W 进入':'沿走廊直走，在 108 门口向左转'
     if(own)$('hint').textContent='点物品或按 E 互动　·　W 起身移动'
     if(flowers)$('hint').textContent='W 向前走　·　拖动环顾　·　'+(available?'C 切换春夏':'K 拍照')
     if(all)$('hint').textContent='M 搜索楼栋　·　双击空地进入步行'

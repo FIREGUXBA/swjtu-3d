@@ -134,7 +134,7 @@ export function lakeTrees(scene,map){
   const trees=[[],[]],obj=new T.Object3D(),details=[]
   function replace({x,z,w,h,ang,type,bush}){
     const side=Math.abs(x)
-    if(bush||!((side<48&&z>44&&z<73)||(x>41&&x<68&&z>2&&z<21)||(x< -53&&x> -71&&z> -27&&z< -7)))return false
+    if(bush||!((side<55&&z>54&&z<90)||(x>34&&x<62&&z>10&&z<27)||(x< -58&&x> -79&&z> -18&&z<8)))return false
     obj.position.set(x,0,z);obj.scale.set(w,h,w);obj.rotation.y=ang;obj.updateMatrix()
     trees[Number(type===1)].push(obj.matrix.clone())
     return true

@@ -1,4 +1,6 @@
 import {walkX} from './promenade.js'
+import {dormSite,diningSite,gateSite,bridgeSite} from './survey.js'
+import {classroomSite} from './teaching-sites.js'
 import {spots} from './spots.js'
 import {wet} from './nature.js'
 import {entranceLane as lane} from './library/layout.js'
@@ -18,7 +20,10 @@ export async function proof({renderer,nav,world,frame,count,lighting,draft,room,
     }
   }
   const entrances=[-lane,lane].map(x=>[...libraryPoint(x,-62),...libraryPoint(x,8)])
-  for(const [x1,z1,x2,z2] of [[245,154,245,180],[245,180,249.55,180],[186,262,186,289.7],...entrances,[210,-84,210,-41],[535,-113,505,-113],[259,75,259,19],[200.9,-55,200.9,-24]]){
+  const segment=(site,x,z,u,v)=>[...site.point(x,z),...site.point(u,v)]
+  for(const [x1,z1,x2,z2] of [segment(dormSite,245,162.8,245,180),segment(dormSite,245,180,249.55,180),
+    segment(diningSite,186,262,186,289.7),...entrances,segment(classroomSite,210,-78,210,-41),
+    segment(gateSite,535,-113,505,-113),segment(bridgeSite,259,75,259,19),segment(classroomSite,200.9,-55,200.9,-24)]){
     let prev=0,bad=0
     for(let i=0;i<=500;i++){
       const x=x1+(x2-x1)*i/500,z=z1+(z2-z1)*i/500
@@ -54,10 +59,10 @@ export async function proof({renderer,nav,world,frame,count,lighting,draft,room,
       const i=parseInt(k)-180
       nav.go(9,true,true,true)
       if(i===29){nav.pose(room.items[2].view,true);room.set('laptop',true,true);room.set('lamp',true,true)}
-      else if(i===25)nav.pose([245+5.54/1.775,180+.45/1.775,245+5.65/1.775,2.86,180-2.19/1.775,1.89],true)
-      else if(i===26)nav.pose([245,165.85,245,1.64,180],true)
-      else if(i===27)nav.pose([245,176.8,245.4,1.8,180],true)
-      else if(i===28)nav.pose([249.71,180,253.2,1.4,180],true)
+      else if(i===25)nav.pose(dormSite.pose([245+5.54/1.775,180+.45/1.775,245+5.65/1.775,2.86,180-2.19/1.775,1.89]),true)
+      else if(i===26)nav.pose(dormSite.pose([245,165.85,245,1.64,180]),true)
+      else if(i===27)nav.pose(dormSite.pose([245,176.8,245.4,1.8,180]),true)
+      else if(i===28)nav.pose(dormSite.pose([249.71,180,253.2,1.4,180]),true)
       else{
         const s=room.items[i-20]
         nav.pose(s.view,true);room.set(s.id,!s.initial,true)

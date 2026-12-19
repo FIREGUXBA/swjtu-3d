@@ -4,6 +4,7 @@ import assert from 'node:assert/strict'
 import {registerHooks} from 'node:module'
 import * as T from 'three'
 import {METRES} from '../src/scale.js'
+import {dormSite} from '../src/survey.js'
 
 registerHooks({load(url,context,next){
   if(!/\.(jpe?g|webp|png)$/.test(url))return next(url,context)
@@ -66,13 +67,19 @@ for(const row of results)row.forEach((value,i)=>eps(value,results[0][i]))
 console.log('PASS 24/30/60/144 Hz walking, braking, rotation, drag, wheel, restore and reset')
 
 {
-  const world={height:(x,z)=>z>180.6?.15:0,blocked:x=>x>246.65&&x<246.85}
+  const world={
+    height:(x,z)=>dormSite.local(x,z)[1]>180.6?.15:0,
+    blocked(x,z){
+      const [a]=dormSite.local(x,z)
+      return a>246.65&&a<246.85
+    }
+  }
   const {nav,p,camera,key,tick,settle,canvas}=setup(60,world)
   nav.go(dorm,true,true,true)
   // Start on the near side of the fake obstacle, independent of the bedroom preset.
-  assert(nav.pose([246.25,180.12,249.2,1.32,179.85],true))
-  assert(!nav.pose([246.7,180,249,1.25,180]))
-  assert(nav.pose([247.4,180,249,1.32,180,1.29]))
+  assert(nav.pose(dormSite.pose([246.25,180.12,249.2,1.32,179.85]),true))
+  assert(!nav.pose(dormSite.pose([246.7,180,249,1.25,180])))
+  assert(nav.pose(dormSite.pose([247.4,180,249,1.32,180,1.29])))
   let hidden=false
   while(nav.flying){
     tick()
@@ -83,8 +90,10 @@ console.log('PASS 24/30/60/144 Hz walking, braking, rotation, drag, wheel, resto
   eps(p.y*METRES,1.29)
   nav.go(dorm,false);settle();nav.go(dorm,true);settle()
   eps(p.y*METRES,1.29)
-  assert(nav.pose([247.4,180.5,247.4,1.32,183,1.29]))
-  tick(8);assert(p.z>180&&p.z<180.5)
+  assert(nav.pose(dormSite.pose([247.4,180.5,247.4,1.32,183,1.29])))
+  tick(8)
+  const [,z]=dormSite.local(p.x,p.z)
+  assert(z>180&&z<180.5)
   settle()
   key('KeyW');tick()
   assert(p.y*METRES>1.29&&p.y*METRES<1.68)
@@ -98,17 +107,21 @@ console.log('PASS 24/30/60/144 Hz walking, braking, rotation, drag, wheel, resto
   key('KeyW',false);settle()
   eps(p.y*METRES,1.83)
   nav.go(dorm,true,false);settle()
+  eps(p.x,spots[dorm].walk[0])
   eps(p.z,spots[dorm].walk[1])
 }
 console.log('PASS inaccessible poses, concealed wall transitions, desk height, standing and stairs')
 
 {
   let closed=false
-  const world={height:()=>0,blocked:x=>closed&&x>246.7&&x<247}
+  const world={height:()=>0,blocked(x,z){
+    const [a]=dormSite.local(x,z)
+    return closed&&a>246.7&&a<247
+  }}
   const {nav,p,tick,canvas}=setup(60,world)
   nav.go(dorm,true,true,true)
-  assert(nav.pose([246.25,180.12,249.2,1.32,179.85],true))
-  nav.pose([248,180.2,249.5,1.62,180])
+  assert(nav.pose(dormSite.pose([246.25,180.12,249.2,1.32,179.85]),true))
+  nav.pose(dormSite.pose([248,180.2,249.5,1.62,180]))
   tick(5)
   closed=true
   let hidden=false
@@ -118,7 +131,8 @@ console.log('PASS inaccessible poses, concealed wall transitions, desk height, s
     if(canvas.style.opacity==='0')hidden=true
   }
   assert(hidden&&!nav.flying)
-  eps(p.x,248)
+  const [x,z]=dormSite.local(p.x,p.z)
+  eps(x,248);eps(z,180.2)
   nav.go(0,false,false,true)
   nav.go(1,false)
   tick(24)

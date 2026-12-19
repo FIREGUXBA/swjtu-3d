@@ -32,7 +32,9 @@ export function buildRoof({box:B,cylinder:C},{ribbon,slab,glass,stainless}){
     const canopyArc=r=>arc(r,Math.asin((half-s*axis)/r),endAngle).map(([x,z])=>{
       const t=Math.max(0,Math.min(1,(Math.abs(x)-half)/21))
       const f=t*t*(3-2*t)
-      const p=s>0?offset([x,z],1.65*f):[x,z]
+      // The west lip narrows towards the end tower, almost flush with the
+      // lower fascia. Keep its full depth where it meets the entrance.
+      const p=offset([x,z],(s>0?1.65:2.68)*f)
       return [p[0],p[1]+2.63*(1-f)]
     })
     const backEdge=canopyArc(74.2),slot=.29

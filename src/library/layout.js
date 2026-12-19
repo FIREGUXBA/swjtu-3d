@@ -37,14 +37,17 @@ export function wingPlan(s){
 // The end walls turn outwards. Keep their local tile grid, applied after
 // positioning the arc, so cladding, roof frames and collision rotate together.
 export const towerTurn=.34, towerScale=1.4
+export const westShift=[-3.06,-2.04]
 export function towerPoint(s,x,z){
   const u=(x-62.75)*towerScale,v=z-22.7,c=Math.cos(towerTurn),t=Math.sin(towerTurn)
-  return [axis+s*(62.75+c*u+t*v),24.7-t*u+c*v]
+  // The western cap ends further out and closer to the forecourt. Apply
+  // its offset to the return glazing, lakeside walk and collision together.
+  return [axis+s*(62.75+c*u+t*v)+(s<0?westShift[0]:0),24.7-t*u+c*v+(s<0?westShift[1]:0)]
 }
 
 // Use the lakeside corner of the low wing as the common survey point for
 // the stair, the car park and the nearest wall of Teaching Building 3.
-export const podiumFoot=74.35,podiumEnd=11.94
+export const podiumFoot=73.22,podiumEnd=11.56
 export const podiumCorner=towerPoint(1,podiumFoot,podiumEnd)
 export function podiumEdge(t){
   const [x,z]=podiumCorner,u=1-t

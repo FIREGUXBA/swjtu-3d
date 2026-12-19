@@ -1,6 +1,7 @@
 import * as T from 'three'
 import {canvasMap,rng} from './kit.js'
 import {METRES} from './scale.js'
+import {dormSite} from './survey.js'
 
 // Above the window-side bunk, in the dorm's own metre coordinates.
 export function photoBoard(room){
@@ -64,8 +65,8 @@ export function photoBoard(room){
     map.needsUpdate=true
   }
   draw(null)
-  return {draw,object:face,id:'photo',name:'相片',anchor:[245+4.90*m,3.14,180-2.19*m],
-    view:[245+5.54*m,180+.45*m,245+5.65*m,2.86,180-2.19*m,1.89]}
+  return {draw,object:face,id:'photo',name:'相片',anchor:dormSite.xyz(245+4.90*m,3.14,180-2.19*m),
+    view:dormSite.pose([245+5.54*m,180+.45*m,245+5.65*m,2.86,180-2.19*m,1.89])}
 }
 
 // Copy the rendered 3D image before the browser discards its colour buffer.

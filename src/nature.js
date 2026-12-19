@@ -1,4 +1,6 @@
-import {creek,branch,perimeter} from './plan.js'
+import {creek,branch,basins,perimeter,mapRoutes,contextRoads,southFootbridge} from './plan.js'
+import {lakeRoad,mall,promenade,sitePaths} from './library/site.js'
+import {northRoads} from './north-roads.js'
 import * as T from 'three'
 import {Water} from 'three/addons/objects/Water.js'
 import { canvasMap, rng } from './kit.js'
@@ -24,35 +26,51 @@ export async function assets(){
   return {sky,trees,soil,pave,road}
 }
 const bank=[
- [-357,11],[-325,-9],[-293,-10],[-278,4],[-260,29],[-242,61],[-208,65],[-174,65],
+ [-344,4],[-337,-3],[-325,-12],[-314,-18],[-305,-21],[-298,-25.5],[-285,-25],[-279,-22.6],[-276,-14],
+ [-272,-8],[-265,-1],[-261,8],[-259,23],[-251,33.1],[-241,40.5],[-237.2,48],[-237,60],[-236.6,68.4],
+ [-233,72],[-225.4,74.4],[-217,76],[-208,75.8],[-197,76.7],[-191,77],[-183,74.8],[-177,72.8],
  // Narrow neck beneath the trees, then the sloping edge below Teaching 8.
- [-156,67],[-140,64],[-122,55],[-111,37],[-99,18],[-84,6],[-69,-4],[-62,-11],
+ [-160,71],[-149,68.6],[-140,64.6],[-126,56.7],[-112,46.7],[-102,39],[-94,34],[-88,26],[-80,27.2],[-73,22],[-68,12],
  // The curved walk and two platforms overhang the water.
  ...[[-65,20],[-48,10],[-32,3],[-16,-1],[0,-1],[16,-1],[32,3],[48,10],[59,20]].map(p=>libraryPoint(...p)),
  // Wooded point behind the stair, two coves and the lawn behind Teaching 3.
- [43,13],[48,18],[54,16.8],[58,12.6],[63,13.7],[67,19.5],[69,26],[75,29],[79,25],
- [87,26.7],[92,30.5],[98,37],[109,39],[122,43],[137,45],[150,44],[162,42],
- [175,39],[184,39],[204,39],[245,35],[283,32],[310,40],[334,48],[345,58],[351,78],
- [339,73],[325,62],[308,58],[270,54],[233,58],[205,57],[184,59],[167,60],[146,59],
- [126,57],[108,53],[96,50],[81,47],[65,43],[48,42],[33,44],[16,48],[3,50],[-18,52],
- [-36,53],[-54,53.4],[-73,54],[-97,59],[-114,65],[-141,75],[-175,78],[-232,80],[-269,87],[-301,102],[-339,95],[-361,76],[-376,39]
+ [36,24],[42,26],[49,23],[54,22],[61,27],[69,32],[73,29],[78,28],[83,30],
+ [86,35],[90,41.4],[98,46.3],[111,48.4],[122,50],[135,49],[148,46],[163,46.2],[176,46],[187,47.6],
+ [200,49.8],[215,49.5],[229,46.8],[244,42],[260,40],[272,39.2],[284,38],[297,40.3],[306,44.5],
+ [317,49],[325,52.6],[330.4,56.4],[337.5,61],[342.7,68.5],[345.8,79.9],[347.1,86.5],...branch,
+ [340.8,87],[338.4,76.1],[335.3,69.1],[329.7,64.7],[325.3,63.1],[319.3,67.6],[309.6,64.1],[300,61.2],[290,61.3],[276,61.5],[258,62.8],
+ [244,64],[227,65],[212,65.3],[202,63.4],[193,62],[177,60],[159,61],
+ [139,62.8],[119,63],[96,61.5],[77,61.6],[66,60],[51,58.6],[34,56.2],[22,58],[11,62.1],[0,68.8],
+ [-12,72.8],[-21,75.7],[-40,77.6],[-63,79.2],[-81,79.4],[-96,78],[-115,76.4],[-132,73.5],[-148,72.6],
+ [-160,76],[-177,79.1],[-184,85.1],[-194,85.8],[-207,83.4],[-222,81.2],[-238,80.6],[-252,80],
+ [-261,81.2],[-273,87],[-287,91.2],[-302,95.5],[-315,99],[-326,95],[-339,86],[-346,75],[-350,62],
+ [-350.7,44],[-350,28],[-346,14]
 ]
-const rim=new T.CatmullRomCurve3(bank.map(([x,z])=>new T.Vector3(x,0,z)),true).getPoints(440).slice(0,-1)
+const rim=new T.CatmullRomCurve3(bank.map(([x,z])=>new T.Vector3(x,0,z)),true).getPoints(bank.length*4).slice(0,-1)
 const loop=p=>new T.CatmullRomCurve3(p.map(([x,z])=>new T.Vector3(x,0,z)),true).getPoints(96).slice(0,-1)
-export const inlet=loop([[-114,-130],[-111,-150],[-105,-184],[-92,-208],[-65,-214],[-34,-215],[-45,-205],[-60,-202],[-70,-194],[-73,-180],[-90,-166],[-97,-146]])
-export const island=loop([[-319,40],[-307,36],[-296,26],[-293,35],[-298,43],[-309,46]])
-const groveIsland=loop([[77,32],[80,30],[84,30.4],[87,33],[85,36],[81,37.2],[78,35.3]])
+export const inlet=loop([[-130,-132],[-122.4,-144.5],[-113,-155],[-110.6,-160],[-106.4,-170.3],[-103,-180],
+  [-100.3,-190],[-96,-200],[-91,-210],[-87,-215],[-81.3,-220.7],[-74.3,-224.4],[-68,-226.3],[-57,-227.8],[-48,-230.6],[-41,-235.5],
+  // The pool between Teaching 10 and 11 continues below Zhixing Road.
+  [-38.2,-243],[-35,-250.3],[-31.1,-257.6],[-27.3,-260.5],[-23.5,-258.4],[-17.7,-251.1],[-18.2,-247.3],[-23.2,-240.4],[-24.4,-234.1],
+  [-24,-230],[-29,-225.1],[-37,-221.8],[-46,-222.6],[-57,-221.3],[-64,-218.7],[-70,-213],[-75,-205],
+  [-80,-193],[-87,-183.2],[-96,-176],[-104,-164],[-113,-149],[-120,-138],[-127,-131]])
+export const island=loop([[-325,18],[-317,12],[-308,9],[-300,1],[-302,13],[-312,21],[-321,22]])
+const groveIsland=loop([[69,37],[72,34],[76,34.5],[79,38],[76,42],[72,43],[69,41]])
 export const islands=[island,groveIsland]
 const xy=points=>points.map(p=>new T.Vector2(p.x,-p.z))
 const outline=xy(rim)
-export const streams=[creek,branch].map(path=>path.map(([x,z])=>new T.Vector3(x,0,z)))
+export const streams=[creek,...basins].map(path=>path.map(([x,z])=>new T.Vector3(x,0,z)))
+const waters=[rim,inlet,...streams].map(ring=>{
+  const box=new T.Box3().setFromPoints(ring)
+  return {ring,min:box.min,max:box.max}
+})
 export function wet(x,z) {
-  if(x>=-116&&x<=-32&&z>=-218&&z<=-127)return contains(inlet,x,z)
-  if(x>185&&z>57&&streams.some(shape=>contains(shape,x,z)))return true
-  if(z>104||z< -30||x< -378||x>353)return false
-  if(x>-323&&x< -291&&z>23&&z<49&&contains(island,x,z))return false
-  if(x>76&&x<88&&z>28&&z<39&&contains(groveIsland,x,z))return false
-  return contains(rim,x,z)
+  if(x>-330&&x< -295&&z>-3&&z<27&&contains(island,x,z))return false
+  if(x>65&&x<82&&z>31&&z<46&&contains(groveIsland,x,z))return false
+  for(const {ring,min,max} of waters){
+    if(x>=min.x&&x<=max.x&&z>=min.z&&z<=max.z&&contains(ring,x,z))return true
+  }
+  return false
 }
 function contains(poly,x,z){
   let inside=false
@@ -89,6 +107,9 @@ export function landscape(scene,textures){
   const grass=new T.ShapeGeometry([ground,...islands.map(ring=>new T.Shape(xy(ring)))])
   textures.soil.repeat.set(.058,.058)
   const lawn=new T.Mesh(grass,new T.MeshLambertMaterial({map:textures.soil,color:new T.Color(.87,1.59,1.34)}))
+  // Leave two depth values for the paving even at grazing camera angles.
+  lawn.material.polygonOffset=true
+  lawn.material.polygonOffsetUnits=2
   // Use the plan outline to mute the surrounding land at survey altitude.
   const boundary=canvasMap(2048,1536,(c,w,h)=>{
     c.fillStyle='#000';c.fillRect(0,0,w,h)
@@ -106,7 +127,9 @@ export function landscape(scene,textures){
       vec3 mid=texture2D(map,vec2(-vMapUv.y,vMapUv.x)*.57).rgb;
       vec3 albedo=mix(micro,mid,.38);
       albedo=mix(albedo,macro,.19);
-      albedo=mix(albedo,vec3(.165,.155,.054),.32+.42*smoothstep(180.,600.,vFogDepth));
+      albedo=mix(albedo,vec3(.149,.147,.076),.29+.23*smoothstep(180.,600.,vFogDepth));
+      vec3 meadow=texture2D(map,vec2(vMapUv.y,-vMapUv.x)*.052).rgb;
+      albedo*=.75+.42*smoothstep(.045,.28,meadow.g);
       vec2 point=vMapUv/.058;
       vec2 pos=(vec2(1024.,736.)+1.36*point)/vec2(2048.,1536.);
       float inside=texture2D(boundary, pos).r;
@@ -238,9 +261,33 @@ export function atmosphere(scene,sky,fog,bayMix={value:0}){
   scene.add(dome)
   return s=>uniforms.sunset.value=s?1:0
 }
+// Exclude trunks and scattered shrubs from registered road surfaces, even
+// when a neighbourhood plants its trees before the road meshes are batched.
+export function roadClearance(){
+  const cells=new Map(),cell=v=>Math.floor(v/24)
+  const lines=[...mapRoutes,...northRoads,[lakeRoad,9.4],[mall,11.8],[promenade,3.3],...sitePaths,[southFootbridge,3.4],
+    [[[326,39],[328.9,59.7],[332.8,85],[334.2,98]],4.8],
+    ...contextRoads.map((p,i)=>[p,i===1?24:i===8?15:8])]
+  for(const [pts,width] of lines)for(let i=1;i<pts.length;i++){
+    const [x,z,w=width]=pts[i-1],[a,b,d=width]=pts[i],dx=a-x,dz=b-z,r=Math.max(w,d)/2+.3
+    const seg={x,z,dx,dz,inv:1/(dx*dx+dz*dz),r2:r*r}
+    for(let u=cell(Math.min(x,a)-r);u<=cell(Math.max(x,a)+r);u++){
+      for(let v=cell(Math.min(z,b)-r);v<=cell(Math.max(z,b)+r);v++){
+        const key=u+v*1000
+        if(!cells.has(key))cells.set(key,[])
+        cells.get(key).push(seg)
+      }
+    }
+  }
+  return (x,z)=>cells.get(cell(x)+cell(z)*1000)?.some(p=>{
+    const dx=x-p.x,dz=z-p.z,t=Math.min(1,Math.max(0,(dx*p.dx+dz*p.dz)*p.inv))
+    return (dx-p.dx*t)**2+(dz-p.dz*t)**2<p.r2
+  })??false
+}
 export function forest(scene,world,tex,replaceTree){
   const random=rng(4235)
-  const data=[],seen=new Set()
+  const inRoad=roadClearance()
+  const candidates=[],seen=new Set()
   const leaf = new T.MeshBasicMaterial({map:tex.trees,alphaTest:.855,side:T.DoubleSide,vertexColors:true})
   leaf.shadowSide=T.DoubleSide
   // Remove pale edge pixels from the atlas before tonemapping, including on mip levels.
@@ -269,17 +316,20 @@ export function forest(scene,world,tex,replaceTree){
   })
   const shade=new T.MeshBasicMaterial({map:shadowMap,transparent:true,depthWrite:false,opacity:.88})
   const trunkMat=new T.MeshLambertMaterial({color:0x614f3c})
-  function plant(x,z,h=9+rnd()*4,type=0,bush=false){
+  function plant(x,z,h=9+rnd()*4,type=0,bush=false,planter=false){
     const key=Math.round(x/2)+'/'+Math.round(z/2)
-    if(seen.has(key)||wet(x,z)||world.blocked(x,z)) return
+    if(seen.has(key)||wet(x,z)||inRoad(x,z)||world.blocked(x,z)) return
     seen.add(key)
     h*=bush?.64:.78
     const w=h*(type===2?.73:.9)*(.85+random()*.3)
-    data.push({x,z,h,w,type,bush,ang:random()*PI})
-    if(!bush)world.obstruct(x,z,.33,.33)
+    candidates.push({x,z,h,w,type,bush,planter,ang:random()*PI})
   }
   const rnd=random
-  function finish(){
+  function finish(onPaving){
+    // The district builders may request plants before adjoining roads exist.
+    // Register collision only for trunks which will actually be rendered.
+    const data=candidates.filter(t=>!world.blocked(t.x,t.z)&&(t.planter||!onPaving(t.x,t.z)))
+    for(const t of data)if(!t.bush)world.obstruct(t.x,t.z,.33,.33)
     const batches=new Map()
     // The crossed tree cards turn edge-on directly overhead. Use one extra
     // draw for irregular crowns viewed from above, hidden at walking height.
