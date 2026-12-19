@@ -143,30 +143,44 @@ export function landscape(scene,textures){
     }
   }
   const frustum=new T.Frustum(),vp=new T.Matrix4()
-  let fresh=true,lastRender=-Infinity,delay=0,time=0
+  const mirror=water.material.uniforms.mirrorSampler.value.renderTarget
+  const fullWidth=mirror.width,fullHeight=mirror.height
+  let fresh=true,lastRender=-Infinity,delay=0,time=0,filterMirror=null,low=false
   water.onBeforeRender=(r,s,c)=>{
-    // Water retains the matching projective UV matrix with its cached
-    // reflection, so it can reproject that frame while the camera pans.
+    // Keep the eye and reflection projector in step with every camera change.
+    // Follow the main resolution budget, retaining the cache for still views.
+    let w=fullWidth,h=fullHeight
+    if(filterMirror||low){
+      const {width,height}=r.domElement
+      const scale=Math.min(low?.45:.65,(low?512:fullWidth)/Math.max(width,height))
+      w=Math.max(1,Math.round(width*scale));h=Math.max(1,Math.round(height*scale))
+    }
+    if(w!==mirror.width||h!==mirror.height){
+      mirror.setSize(w,h)
+      fresh=true
+    }
     if(!fresh&&proj.equals(c.projectionMatrix) && (last.equals(c.matrixWorld)||time-lastRender<delay))return
     last.copy(c.matrixWorld);proj.copy(c.projectionMatrix);fresh=false;lastRender=time
-    renderReflection.call(water,r,s,c)
+    const restore=filterMirror?.(c.position)
+    try{renderReflection.call(water,r,s,c)}finally{restore?.()}
   }
-  function tick(t,camera,ms=0,moving=false,closedRoom=false){
+  function tick(t,camera,ms=0,moving=false,hiddenWater=false,liveMirror=null){
     wind.value=t;water.material.uniforms.time.value=t*.36
     if(!camera)return
     time=ms
-    delay=moving?(camera.position.y<4?95:46):0
+    filterMirror=liveMirror
+    delay=moving&&!filterMirror?(camera.position.y<4?95:46):0
     frustum.setFromProjectionMatrix(vp.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse))
-    const visible=!closedRoom&&pieces.some(b=>frustum.intersectsBox(b))
+    const visible=!hiddenWater&&pieces.some(b=>frustum.intersectsBox(b))
     if(visible&&!water.visible)fresh=true
     water.visible=visible
   }
   scene.add(water)
-  return {tick,refresh:()=>fresh=true}
+  return {tick,material:water.material,refresh:()=>fresh=true,setLow(value){low=value;fresh=true}}
 }
 
-export function atmosphere(scene,sky,fog){
-  const uniforms={ wind, sky:{value:sky}, mist:{value:fog.color}, sunset:{value:0} }
+export function atmosphere(scene,sky,fog,bayMix={value:0}){
+  const uniforms={ wind, sky:{value:sky}, mist:{value:fog.color}, sunset:{value:0},bayMix,sun:{value:sunDir} }
   const dome=new T.Mesh(new T.SphereGeometry(1500,48,28),new T.ShaderMaterial({
     side:T.BackSide,depthWrite:false,depthTest:true,uniforms,
     vertexShader:`varying vec3 d;
@@ -179,6 +193,8 @@ export function atmosphere(scene,sky,fog){
       uniform vec3 mist;
       uniform sampler2D sky;
       uniform float sunset;
+      uniform float bayMix;
+      uniform vec3 sun;
       uniform float wind;
       void main(){
         vec3 dir=normalize(d);
@@ -188,6 +204,16 @@ export function atmosphere(scene,sky,fog){
         vec3 col=texture2D(sky,uv).rgb;
         col=mix(col*vec3(.87,1.04,1.28),col*vec3(1.24,.72,.55),sunset);
         col=mix(mist,col,smoothstep(.002,.20,y));
+        if(bayMix>0.){
+          // Avoid the longitude seam caused by mip derivatives across atan.
+          vec3 clouds=textureLod(sky,uv,0.).rgb;
+          vec3 zenith=mix(vec3(.66,.91,1.08),vec3(.52,.38,.53),sunset);
+          vec3 horizon=mix(vec3(.84,.85,.79),vec3(1.,.39,.16),sunset);
+          float glow=max(dot(dir,sun),0.);
+          vec3 air=mix(horizon,clouds*zenith,smoothstep(-.04,.35,y));
+          air+=mix(vec3(1.,.89,.64),vec3(1.,.51,.14),sunset)*(pow(glow,17.)*.42+pow(glow,240.)*.79+smoothstep(.99987,.99995,glow));
+          col=mix(col,air,bayMix);
+        }
         gl_FragColor=vec4(col,1.);
         #include <colorspace_fragment>
       }`
@@ -197,7 +223,7 @@ export function atmosphere(scene,sky,fog){
   scene.add(dome)
   return s=>uniforms.sunset.value=s?1:0
 }
-export function forest(scene,world,tex){
+export function forest(scene,world,tex,replaceTree){
   const random=rng(4235)
   const data=[],seen=new Set()
   const leaf = new T.MeshBasicMaterial({map:tex.trees,alphaTest:.855,side:T.DoubleSide,vertexColors:true})
@@ -283,7 +309,7 @@ export function forest(scene,world,tex){
         const red=random()<.047 && !bush
         const c=red?new T.Color(1.1,.35,.15):new T.Color(c0*hue,c0,c0*(1+random()*.14))
         const u=(type%2)*.5,v0=type<2?.5:0
-        const planes=bush?3:4
+        const planes=replaceTree?.(items[i])?0:bush?3:4
         for(let j=0;j<planes;j++){
           const theta=ang+j*PI/planes
           const cs=Math.cos(theta),sn=Math.sin(theta)

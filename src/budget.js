@@ -1,10 +1,26 @@
 // Adjust render cost only after a sustained run of slow frames. The idle
 // throttle is separate so it doesn't masquerade as an overloaded GPU.
-export function renderBudget(renderer,camera){
-  let ceiling,scale=1,slow=0,fast=0,previous=0
-  function resize(){
-    ceiling=Math.min(devicePixelRatio,1.55,Math.sqrt(2150000/(innerWidth*innerHeight)))
+export function renderBudget(renderer,camera,sun){
+  let ceiling,scale=1,slow=0,fast=0,previous=0,low=false
+  function resolution(){
+    const pixels=low?1000000:2150000
+    ceiling=Math.min(devicePixelRatio*(low?.8:1),low?1:1.55,Math.sqrt(pixels/(innerWidth*innerHeight)))
     renderer.setPixelRatio(ceiling*scale)
+    const size=low?1024:innerWidth<800?1536:3072
+    if(sun.shadow.mapSize.x!==size){
+      sun.shadow.mapSize.set(size,size)
+      sun.shadow.map?.setSize(size,size)
+      renderer.shadowMap.needsUpdate=true
+    }
+  }
+  function setLow(value){
+    low=value
+    scale=1;slow=fast=previous=0
+    // Changing quality must not reset the lens of an active library preview.
+    resolution()
+  }
+  function resize(){
+    resolution()
     renderer.setSize(innerWidth,innerHeight,false)
     camera.aspect=innerWidth/innerHeight
     camera.fov=56+Math.min(12,Math.max(0,(1.1-camera.aspect)*21))
@@ -12,7 +28,7 @@ export function renderBudget(renderer,camera){
   }
   window.addEventListener('resize',resize)
   resize()
-  return (now,moving)=>{
+  function balance(now,moving){
     const delta=now-previous
     previous=now
     if(!moving||delta<2||document.hidden)return
@@ -28,6 +44,7 @@ export function renderBudget(renderer,camera){
     }
     slow=fast=0
   }
+  return {balance,setLow,get low(){return low}}
 }
 
 // Use the existing static batches. Their world-space bounds do not change.

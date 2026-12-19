@@ -1,4 +1,5 @@
 import {fitParts,METRES} from './scale.js'
+import {floorHeight} from './library/layout.js'
 import * as T from 'three'
 import {rng,canvasMap} from './kit.js'
 
@@ -114,14 +115,14 @@ export function indoorDetails(world){
   marble.wrapS=marble.wrapT=T.RepeatWrapping;marble.repeat.set(2.3,2.3)
   const floor=new T.Mesh(new T.PlaneGeometry(26.85,26.86).rotateX(-Math.PI/2),
     new T.MeshStandardMaterial({map:marble,roughness:.41,metalness:.02}))
-  floor.position.set(0,4.203,-13.48);k.group.add(floor)
+  floor.position.set(0,floorHeight+.003,-13.48);k.group.add(floor)
   for(const s of [-1,1]){
     for(let j=0;j<7;j++)for(const dx of [3.25,6.6,9.95]){
       const z=-2.7-j*2.64
-      ao(s*dx,4.224,z,4.6,3.2)
-      for(const dz of [-.61,.61])for(const t of [-.8,0,.8])ao(dx*s+t,4.226,z+dz,.77,.63)
+      ao(s*dx,floorHeight+.024,z,4.6,3.2)
+      for(const dz of [-.61,.61])for(const t of [-.8,0,.8])ao(dx*s+t,floorHeight+.026,z+dz,.77,.63)
     }
-    for(let j=0;j<6;j++)ao(12.45*s,4.22,-1.8-j*3.85,4.5,7.2)
+    for(let j=0;j<6;j++)ao(12.45*s,floorHeight+.02,-1.8-j*3.85,4.5,7.2)
   }
   for(let row=0;row<9;row++)
     for(const x of [-5.88,-4.18,-2.48,-.96,.96,2.48,4.18,5.88])ao(210+x,.092,-43.55-row*.86,1.99,1.42)

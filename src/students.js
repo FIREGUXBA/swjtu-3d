@@ -1,5 +1,6 @@
 import * as T from 'three'
 import { METRES } from './scale.js'
+import { floorHeight } from './library/layout.js'
 import { torso,looks,pants,skin,sneaker,loft,model } from './life.js'
 
 const u=1/METRES, pi=Math.PI, sides=[-1,1]
@@ -48,7 +49,7 @@ function jointed(index) {
 function seating(){
   const rooms=[
     {x:186,z:285,floor:.10,actors:[]},
-    {x:0,z:-11,floor:4.2,actors:[]},
+    {x:0,z:-11,floor:floorHeight,actors:[]},
     {x:210,z:-46,floor:.08,actors:[]}
   ]
   let n=0

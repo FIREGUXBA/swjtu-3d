@@ -1,6 +1,7 @@
 import {walkX} from './promenade.js'
 import {spots} from './spots.js'
 import {wet} from './nature.js'
+import {entranceLane as lane} from './library/layout.js'
 // Only loaded by the local development build. Export the same camera views without HUD for visual QA.
 export async function proof({renderer,nav,world,frame,count,lighting,draft,room,changeSeason,camera,home}){
   const high=new URLSearchParams(location.search).has("high")
@@ -15,7 +16,7 @@ export async function proof({renderer,nav,world,frame,count,lighting,draft,room,
       results.visits[s.name+key]={x,z,y:world.height(x,z),blocked:world.blocked(x,z),wet:wet(x,z)}
     }
   }
-  for(const [x1,z1,x2,z2] of [[245,154,245,180],[245,180,249.55,180],[186,262,186,289.7],[0,-62,0,8],[210,-84,210,-41],[535,-113,505,-113],[259,75,259,19],[200.9,-55,200.9,-24]]){
+  for(const [x1,z1,x2,z2] of [[245,154,245,180],[245,180,249.55,180],[186,262,186,289.7],[-lane,-62,-lane,8],[lane,-62,lane,8],[210,-84,210,-41],[535,-113,505,-113],[259,75,259,19],[200.9,-55,200.9,-24]]){
     let prev=0,bad=0
     for(let i=0;i<=500;i++){
       const x=x1+(x2-x1)*i/500,z=z1+(z2-z1)*i/500

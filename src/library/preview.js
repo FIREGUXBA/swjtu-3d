@@ -1,23 +1,31 @@
 // Local library photo matching. Both heights are in world units.
 import {Vector3} from 'three'
 import {walkHeight,floorHeight} from './layout.js'
+import {eye} from '../scale.js'
 
 const views={
-  front:   [[3,15,102],[0,7.7,7]],
-  left:    [[-36,10,58],[-50,9,16]],
-  right:   [[85,9,55],[46,9,13]],
-  balcony: [[28,8,37],[49,7,14]],
-  low:     [[-13,1.4,32],[-36,8,6]],
-  deck:    [[-21,4.9,42],[-1,3.8,5]],
+  front:   [[-3,15.8,101],[-2,8.3,7]],
+  left:    [[-36,11.8,64],[-52,12.1,22]],
+  right:   [[81,11.9,61],[47,12.1,20]],
+  balcony: [[19,8,49],[40,9,22]],
+  low:     [[-13,1.4,40],[-34,10,14]],
+  deck:    [[-19,5.5,44],[-1,5.3,6]],
   stairs:  [[-18,4.8,20],[-8,1.5,7]],
-  walkway: [[-9.36,3.32,5.17],[-26,5.18,5.82]],
-  lower:   [[-4.2,1.19,4.85],[-19,1.48,4.5]]
+  walkway: [[-9.36,eye(floorHeight),5.17],[-26,6.3,11.32]],
+  lower:   [[-4.2,eye(walkHeight),4.85],[-19,1.48,5.4]],
+  entrance:[[0,2.3,-67],[0,8,-24]],
+  portico:[[.62,1.25,-49.3],[0,7.74,-24]],
+  plaza:[[0,25,-148],[0,9,-12]],
+  sign:[[16,2.7,-47],[6.4,7.6,-24]],
+  roof:    [[-2.17,124,1],[-2.17,0,-1]],
+  aerial:  [[-3,49,152],[-2,9,0]],
+  shore:   [[-54,2,77],[-6,8,11]]
 }
 
 // Walking targets use metres for the look-at height, just like spots.js.
 const starts={
-  stairs:[[-6.5,6.5,-10.85,3.06,6.5],floorHeight],
-  lower:[[-7.25,4.58,-18,2.1,4.83],walkHeight]
+  stairs:[[-6.5,6.5,-11.6,4.06,6.5],floorHeight],
+  lower:[[-7.25,4.58,-18,2.1,7.77],walkHeight]
 }
 
 export function previewLibrary(nav,camera,query){
@@ -30,8 +38,8 @@ export function previewLibrary(nav,camera,query){
   function resize(){
     standardFov=camera.fov
     // Widen the lens rather than retreating into the trees on the opposite bank.
-    const span={front:.88,walkway:.54,lower:.73,stairs:.48,deck:.55}[name]??.36
-    const fov={walkway:53,lower:59,stairs:37}[name]??34
+    const span={front:.93,walkway:.54,lower:.73,stairs:.48,deck:.55,roof:.72,entrance:.96,portico:.84,plaza:.58,sign:.67,aerial:.59,shore:.91}[name]??.36
+    const fov={walkway:53,lower:59,stairs:37,left:39,right:39,roof:42,entrance:43,portico:60,sign:43}[name]??34
     camera.fov=Math.max(fov,2*Math.atan(span/camera.aspect)*180/Math.PI)
     camera.updateProjectionMatrix()
   }

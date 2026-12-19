@@ -9,6 +9,25 @@ import {chart} from './map.js'
 const icons={Pause,Play,Flower2,Camera,KeyRound,PencilLine,Trees,BedDouble,Utensils,Box,Bird,Footprints,Sun,Sunset,MapPin,MapPinOff,CircleHelp,Maximize,Minimize,Plus,Minus,Scan,ChevronLeft,ChevronRight,DoorOpen,Images,Map,Expand,X,Mouse,Info,Landmark,University,TrainFront,BookOpen,Medal,School,Bell,Waypoints}
 const icon=name=>createElement(icons[name],{'stroke-width':1.8})
 const $=id=>document.getElementById(id)
+
+export function qualityControl(onChange){
+  const key='swjtu:quality'
+  const buttons=$('quality').querySelectorAll('button')
+  function select(value){
+    for(const button of buttons)button.setAttribute('aria-pressed',String(button.dataset.quality===value))
+    onChange(value==='low')
+  }
+  let stored
+  try{stored=localStorage.getItem(key)}catch{/* Storage may be disabled. */}
+  if(stored==='low')select(stored)
+  for(const button of buttons)button.onclick=()=>{
+    if(button.getAttribute('aria-pressed')==='true')return
+    const value=button.dataset.quality
+    select(value)
+    try{localStorage.setItem(key,value)}catch{/* Keep the selection for this session. */}
+  }
+}
+
 export function controls(nav,camera,lighting,draft,setRunning,home,changeSeason,query){
   const bloom=spots.findIndex(s=>s.plaza)
   let spring=false

@@ -1,7 +1,7 @@
 import * as T from 'three'
 import {canvasMap,rng} from '../kit.js'
 import {METRES} from '../scale.js'
-import {walkHeight as deck,walkDepth,railInset,hallHalfWidth,columnOffset} from './layout.js'
+import {walkHeight as deck,walkDepth,railInset,hallHalfWidth,columnOffset,towerPoint,axis} from './layout.js'
 import {glassInfill} from './railing.js'
 
 // Keep one cross-section on each post, including the shorter corner panels.
@@ -77,16 +77,17 @@ function planting(kit,s,front,offset,ribbon){
 }
 
 export function buildLakeWalk(kit,{s,front,offset,ribbon,slab,stainless,balustrade,paving}){
-  // Sample the facade parallel at panel spacing, easing into the straight run
-  // across the tower. The last quarter turn leads back onto dry land at z=14.
+  // The walk flattens out beyond the last curved bay, then turns with the
+  // tower and runs back along its outer face to dry land.
   const pt=(x,z)=>new T.Vector2(x*s,z)
   const bow=new T.SplineCurve(front.map(p=>new T.Vector2(...offset(p,walkDepth))))
-  const rim=bow.getSpacedPoints(38)
-  const bend=new T.QuadraticBezierCurve(rim.at(-1),pt(53.7,24),pt(55.5,24))
-  rim.push(...bend.getSpacedPoints(7).slice(1))
-  for(let i=1;i<=7;i++)rim.push(pt(55.5+i,24))
-  for(let i=1;i<=3;i++)rim.push(pt(62.5+Math.sin(i*Math.PI/6),23+Math.cos(i*Math.PI/6)))
-  for(let i=1;i<=9;i++)rim.push(pt(63.5,23-i))
+  const rim=bow.getSpacedPoints(4*(front.length-1))
+  const tower=(x,z)=>new T.Vector2(...towerPoint(s,x,z))
+  const bend=new T.CubicBezierCurve(rim.at(-1),pt(s*axis+39,33),pt(s*axis+47,32),tower(55.5,24.6))
+  rim.push(...bend.getSpacedPoints(16).slice(1))
+  for(let i=1;i<=10;i++)rim.push(tower(55.5+i*.73,24.6))
+  for(let i=1;i<=3;i++)rim.push(tower(62.8+.8*Math.sin(i*Math.PI/6),23.48+1.12*Math.cos(i*Math.PI/6)))
+  for(let i=1;i<=12;i++)rim.push(tower(63.6,23.48-i*.94))
 
   const normals=rim.map((p,i)=>{
     if(!i)return new T.Vector2(0,-1)
@@ -94,7 +95,7 @@ export function buildLakeWalk(kit,{s,front,offset,ribbon,slab,stainless,balustra
     return new T.Vector2(s*d.y,-s*d.x)
   })
   const inset=d=>rim.map((p,i)=>p.clone().addScaledVector(normals[i],d).toArray())
-  const plan=edge=>[...front,[s*54.8,14],...edge.slice().reverse()]
+  const plan=edge=>[...front,towerPoint(s,54.7,10.5),...edge.slice().reverse()]
   const outer=inset(0),inner=inset(.36),rail=inset(railInset)
 
   // A recessed, wet plinth down to -0.93 m. The paving and the capstones
@@ -113,7 +114,7 @@ export function buildLakeWalk(kit,{s,front,offset,ribbon,slab,stainless,balustra
   // collision crosses this edge between the central platform and either wing.
   const outline=plan(outer)
   kit.floor((x,z)=>{
-    if(s*x<hallHalfWidth||s*x>63.5||z<0||z>24)return null
+    if(s*x<hallHalfWidth||s*x>67||z<0||z>33)return null
     let inside=false
     for(let i=0,j=outline.length-1;i<outline.length;j=i++){
       const [a,b]=outline[j],[u,v]=outline[i]

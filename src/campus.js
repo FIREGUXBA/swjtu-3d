@@ -20,8 +20,8 @@ export const buildings=[
  [352,-39],[293,-23],[210,-18],[125,-13],[97,-147],[195,-148],[278,-144],[351,-145],[-145,17],[-83,-86]
 ]
 export const gates=[[514,-113],[445,-141],[380,-100],[-243,-38]]
-export function campus(scene,world,tex){
-  const trees=forest(scene,world,tex),plant=trees.plant
+export function campus(scene,world,tex,replaceTree){
+  const trees=forest(scene,world,tex,replaceTree),plant=trees.plant
   function model(func,x,z,r,name,n){
     const k=world.kit(x,z,r,name)
     func(k,n)
@@ -127,8 +127,11 @@ export function campus(scene,world,tex){
     pad(x,z,.83,4.7,stone,walkYaw,-.003)
   }
   roadLine([[-10,-222],[-10,-108],[-21,-63]],7,road,-.021)
-  roadLine([[0,-54],[0,-8]],52,stone,-.014)
-  pad(0,-58,96,43,stone,0,-.008)
+  // Batch just the two entrance pads separately from the rest of the mall.
+  const plazaStone=stone.clone()
+  plazaStone.name='馆前广场铺装'
+  roadLine([[0,-54],[0,-8]],52,plazaStone,-.014)
+  pad(0,-58,96,43,plazaStone,0,-.008)
   for(const x of [-32,32]){
     for(let j=0;j<5;j++){
       const z=-38-j*6

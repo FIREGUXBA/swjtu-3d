@@ -9,6 +9,7 @@ import * as T from 'three'
 import { GLTFExporter } from 'three/addons/exporters/GLTFExporter.js'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import {METRES,localUnits} from '../src/scale.js'
+import {floorHeight} from '../src/library/layout.js'
 import { batch, makeWorld } from '../src/kit.js'
 
 // Resolve Vite image imports on Node.js.
@@ -90,9 +91,9 @@ function partition(name,parts) {
   }
   if (name==='图书馆') return o=>{
     const {x,y,z}=o.position
-    if (z< -27.2 && y<6) return '入口大台阶'
-    if (Math.abs(x)<=10 && z>2.4 && y<6) return '临湖露台'
-    if (Math.abs(x)<13.4 && y>4.21 && y<8 && z<0 && z> -21) return '阅览厅'
+    if (z< -27.2 && y<floorHeight+1.6 && Math.abs(x)<12.6) return '入口大台阶'
+    if (Math.abs(x)<=13.5 && z>2.4 && y<floorHeight+1.2) return '临湖露台'
+    if (Math.abs(x)<13.4 && y>floorHeight+.01 && y<floorHeight+4 && z<0 && z> -21) return '阅览厅'
     if (Math.abs(x)>14) return x<0 ? '左翼' : '右翼'
     return '主体结构'
   }

@@ -13,9 +13,14 @@ import {makeWorld} from './kit.js'
 import {assets,landscape,atmosphere,sunDir} from './nature.js'
 import {campus} from './campus.js'
 import {libraryNavigation} from './library.js'
+import {lakeside} from './library/lakeside.js'
+import {surfaceMaps} from './library/surfaces.js'
+import {lakeTrees} from './library/grove.js'
+import {trial} from './library/trial.js'
+import {libraryOcclusion,lakeBehindEntrance} from './library/occlusion.js'
 import {navigation} from './navigation.js'
 import {drawing} from './drawing.js'
-import {controls} from './interface.js'
+import {controls,qualityControl} from './interface.js'
 
 const canvas=document.getElementById('scene'),loading=document.getElementById('loading')
 async function start(){
@@ -27,7 +32,8 @@ async function start(){
   renderer.toneMappingExposure=1.0
   const camera=new T.PerspectiveCamera(56,innerWidth/innerHeight,.066,5600)
   const scene=new T.Scene()
-  const tex=await assets()
+  const query=new URLSearchParams(location.search)
+  const [tex,maps]=await Promise.all([assets(),query.has('baseline')?null:surfaceMaps()])
   scene.background=new T.Color(0xc3dbeb)
   scene.backgroundIntensity=1.24
   scene.backgroundRotation.y=-.28
@@ -35,17 +41,19 @@ async function start(){
   scene.environmentIntensity=.33
   const fog=new T.FogExp2(0xd3e3ef,.00295)
   scene.fog=fog
-  const skyLight=atmosphere(scene,tex.sky,fog)
+  const bayMix={value:0}
+  const skyLight=atmosphere(scene,tex.sky,fog,bayMix)
   const sun=new T.DirectionalLight(0xffe5be,2.5)
   const ambient=new T.HemisphereLight(0xe3f2ff,0xe9dbcc,1.1)
   sun.castShadow=true
-  const size=innerWidth<800?1536:3072
-  sun.shadow.mapSize.set(size,size)
   sun.shadow.bias=-.00015;sun.shadow.normalBias=.023
   scene.add(ambient,sun,sun.target)
   const world=makeWorld(scene)
   const water=landscape(scene,tex)
-  const count=campus(scene,world,tex)
+  const trees=maps&&lakeTrees(scene,maps.leaves)
+  const count=campus(scene,world,tex,trees?.replace)
+  const bay=maps&&lakeside(scene,water,maps,sun,ambient,fog,trees.finish(),bayMix)
+  const occlusion=bay&&libraryOcclusion(scene)
   modelPlan(scene)
   const cull=indoorVisibility(scene)
   const surroundings=scene.children.filter(g=>g.name==='远景')
@@ -74,6 +82,7 @@ async function start(){
     scene.backgroundRotation.y=sunset?-.16:-.28
     fog.color.set(sunset?0xf6c6aa:0xc6d9e7)
     sunDir.set(sunset?-.62:.57,sunset?.25:.78,.72).normalize()
+    bay?.lighting(sunset)
     water.refresh()
     shadowSpan=0
   }
@@ -81,7 +90,6 @@ async function start(){
   let ui
   const nav=navigation(camera,canvas,libraryNavigation(scene,world),()=>ui?.present(),scene)
   const draft=drawing(scene)
-  const query=new URLSearchParams(location.search)
   const home=residence({room,nav,camera,draft,canvas,query})
   let spring=false
   function changeSeason(on){
@@ -91,13 +99,22 @@ async function start(){
     water.refresh()
   }
   ui=controls(nav,camera,lighting,draft,b=>running=b,home,changeSeason,query)
-  const balance=renderBudget(renderer,camera)
+  const budget=renderBudget(renderer,camera,sun)
   const first=Number(query.get('spot'))
   const bloom=spots.findIndex(s=>s.plaza)
   const dest=query.has('overview')?spots.length-1:query.has('home')?9:Number.isInteger(first)&&first>0&&first<=spots.length?first-1:query.has('spring')?bloom:0
   const indoors=query.has('room')||query.has('home')
   nav.go(dest,query.has('walk')||indoors||(!first&&query.has('spring')),indoors,true)
-  if(import.meta.env.DEV && query.has('library') && !query.has('proof') && !query.has('reel')){
+  const meter=query.has('trial')?trial(nav,query,canvas):null
+  let warmMirror=true
+  qualityControl(low=>{
+    budget.setLow(low)
+    bay?.setLow(low)
+    water.setLow(low)
+    warmMirror=true
+    meter?.reset()
+  })
+  if(import.meta.env.DEV && !meter && query.has('library') && !query.has('proof') && !query.has('reel')){
     const {previewLibrary}=await import('./library/preview.js')
     previewLibrary(nav,camera,query)
   }
@@ -130,13 +147,14 @@ async function start(){
     const moving=!prev.equals(camera.matrixWorld)||nav.flying
     if(moving) {lastMotion=t;prev.copy(camera.matrixWorld)}
     if(direct!==true){
-      balance(t,moving)
+      budget.balance(t,moving)
       if(!moving&&t-lastMotion>350&&t-last<30&&!home.busy)return
     }
     const delta=last?Math.min(.11,Math.max(0,(t-last)*.001)):0
     const dt=running&&!draft.visible?delta:0
     last=t
     fog.density=.00218/(1+Math.max(0,camera.position.y-48)*.0075)
+    bay?.update(camera,sim,budget.low||renderer.getPixelRatio()<1)
     shadows()
     sim+=dt
     if(!draft.visible){
@@ -157,9 +175,18 @@ async function start(){
       const mix=direct===true||!delta?1:1-Math.exp(-delta*9)
       renderer.toneMappingExposure+=(exposure-renderer.toneMappingExposure)*mix
       if(sim-reflected>.32){water.refresh();reflected=sim}
-      water.tick(sim,camera,t,moving&&direct!==true,inside&&(dorm||x>120))
+      // Portrait framing can place the library orbit beyond the lake lighting zone.
+      const liveMirror=nav.id===0||bayMix.value>0?occlusion?.filterMirror:null
+      // Prime reflection shaders under the loading screen or at a quality
+      // switch, before the first turn past the edge of the entrance.
+      const hiddenWater=(inside&&(dorm||x>120))||(!warmMirror&&bay&&lakeBehindEntrance(camera))
+      water.tick(sim,camera,t,moving&&direct!==true,hiddenWater,liveMirror)
+      warmMirror=false
     }
+    if(!draft.visible)occlusion?.hide(camera.position)
     renderer.render(draft.view(camera),camera)
+    occlusion?.restore()
+    meter?.record(moving&&!modal.open&&!draft.visible)
     home.update()
     ui.update(t,moving)
   }

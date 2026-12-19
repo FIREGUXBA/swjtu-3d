@@ -41,11 +41,19 @@
 3. 刷新 `/?spot=2`，比较横屏和竖屏画面。打开 `/?spot=2&walk` 检查步行起点，向前走过拱门。若要改步行视角，`walk` 依次填写脚下 X、Z、目标 X、目标高度（米）和目标 Z。室内起点使用同格式的 `inside`。
 4. 用 `/?proof=1,1w,1b` 输出三张对照图，再运行 `npm test`。若也改了建筑几何，可以运行 `npm run export:buildings` 重新导出并校验建筑群。
 
-## 图书馆临湖立面与步行检查
+## 图书馆两侧立面与步行检查
 
-`src/library.js` 保留校园和 GLB 导出共用的入口。具体实现集中在 `src/library/`，`build.js` 组装主体、端塔和阅览厅，`terrace.js` 建立两层平台和折返梯，`colonnade.js` 负责立柱、挑板和百叶，`walk.js` 负责临湖步道。平台和步道共用 `layout.js` 中的标高、宽度和栏杆退距。`levels.js` 只在平台上下重叠的区域区分脚下楼层及对应障碍物。
+`src/library.js` 保留校园和 GLB 导出共用的入口。`src/library/` 里的 `build.js` 组装主体、端塔和阅览厅，`hall.js` 连接广场门廊、中庭和临湖开口，`roof.js` 处理双层弧檐、采光带和屋面缺口。`terrace.js` 建立两层平台和折返梯，`colonnade.js` 负责立柱、挑板和百叶，`walk.js` 负责临湖步道。`levels.js` 在平台上下重叠的区域区分脚下楼层及对应障碍物。
+
+`layout.js` 保存各层标高和弧线参数。`wingPlan()` 从中央向外排列开间，两侧按照片分别布置七根和六根通高柱，转角阳台各另有两根支柱。`towerPoint()` 将端墙、顶框、步道和障碍物投到同一方向。修改时保留门厅两侧楼板的高差，从湖对岸仰视能透过两层之间的空隙看到天空。变更柱脚、栏杆、楼梯或平台后用 Node 24 运行 `node tools/library/bake-floors.mjs` 更新地面遮蔽。入口光照和其他图书馆贴图的更新方法见[图书馆资源与维护](library-lakeside-pilot.md#资源与维护)。
 
 本地开发时打开 `/?library=front`，用 `1` 至 `5` 切换正面、左塔、右塔、阳台和仰视。按 `6` 至 `9` 依次查看双层平台、折返梯、从二楼望向左翼的步道和平台下方。按 `L` 切换日光和日落，`H` 显示或隐藏界面。`preview.js` 仅在开发预览入口加载，刷新后可恢复当前标签页的俯瞰机位和光照。
+
+从广场方向查看，可打开 `/?library=entrance`（正面）、`/?library=portico`（台阶仰视）、`/?library=sign`（馆名侧面）和 `/?library=plaza`（广场上空）。`plaza.js` 用两条弧线分别控制外层石框和内层连廊。外侧的两道横梁之间要保留长条开口，两对方柱后面是圆柱、四列三排凹顶和校徽所在的玻璃连廊。两侧的灰石墙挑出到首层玻璃窗前方，横窗朝向台阶。比例参考[正面全景](https://www.chinalibs.net/Upload/Imgfile/2015/10/13/2015101313554166.jpg)、[入口斜照](http://dxs.moe.gov.cn/zx/a/ds_dxydyddx/240223/1879009.shtml)、[馆名近照](https://m.thepaper.cn/detail/27269386)和[门廊近照](https://www.thepaper.cn/newsDetail_forward_25191920)。[沿中轴线的航拍](https://www.vjshi.com/watch/38343992.html)用于确认朝向。校徽、墙面浮雕和屋面设备做了简化。
+
+`stairs.js` 从广场向上布置三段踏步和两块水平休息平台，每段按 14 级估算。步行高度在每一段连续变化。中间有三个花池，两处平台都留有横向通道。`/?spot=1&walk` 的起点与 `layout.js` 中的 `entranceLane` 对齐，按住前进键可以从花池旁穿过阅览厅到达露台。改动踏步、花池或桌列后，用 `npm test` 检查两侧进出，再打开 `/?proof=0w,0r,155` 检查直行路线的 `bad` 计数以及花径入口。
+
+其余开发机位为 `/?library=roof`（屋顶俯视）、`/?library=aerial`（临湖斜俯）和 `/?library=shore`（沿岸斜视）。塔楼转角和楼板关系参考[沿湖斜照](https://commons.wikimedia.org/wiki/File:水上漫步的图书馆_-_panoramio.jpg)和[校方航拍](https://imgs.xinhuanet.com/20260515/294b3f40d62c402585361fe5ad742424/c.html)。建筑平面参考 Esri World Imagery 俯视影像，侧墙及受遮挡部分为近似复原。照片拟合的标高仅用于本项目。
 
 用 `/?library=stairs&walk` 从二楼梯口出发，向前走到转角，面向湖面横过休息平台，再沿另一段楼梯返回一楼。`/?library=lower&walk` 可从一楼直接沿左翼步道前行。在同一位置通过上下两层时，检查下层柱脚和上层座椅是否只阻挡各自所在的楼层。`npm test` 会验证楼梯往返、从平台下方穿行及沿两翼到达塔楼的路线。
 

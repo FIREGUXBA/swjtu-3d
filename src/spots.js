@@ -1,4 +1,5 @@
 import {additions} from './destinations.js'
+import {entranceLane,floorHeight,towerHeight} from './library/layout.js'
 import {bloomSpot} from './promenade.js'
 import lib from './assets/photos/lib3.jpg'
 import gate from './assets/photos/gate1.jpg'
@@ -18,9 +19,9 @@ const attribution=[
 export const photos=attribution.map(([src,author,file,l])=>({src,author,url:'https://commons.wikimedia.org/wiki/File:'+file,license:cc+l+'/',licenseText:'CC '+l.replace('/',' ').toUpperCase()}))
 // view: camera coordinates and focal point. walk: feet x,z, followed by the gaze target.
 export const spots=[
- {name:'犀湖 · 图书馆',short:'图书馆',pin:[0,33,0],view:[17,19,105,1,8.5,3],walk:[0,-55,0,7,-20],photo:0,
+ {name:'犀湖 · 图书馆',short:'图书馆',pin:[0,towerHeight,0],view:[9,18,115,-1,12,5],walk:[entranceLane,-55,entranceLane,11.1,-20],photo:0,
   note:'从犀湖对岸看图书馆，弧形立面向水面展开。切换到步行，从广场沿大台阶直行，可穿过阅览厅到临湖露台。',
-  inside:[0,-18,0,5.82,-4],room:'阅览厅',indoor:(x,z)=>Math.abs(x)<13.5&&z>-22&&z<.28},
+  inside:[0,-18,0,floorHeight+1.62,-4],room:'阅览厅',indoor:(x,z)=>Math.abs(x)<13.5&&z>-22&&z<.28},
  {name:'南门',short:'南门',pin:[514,14,-113],view:[530.4,6.2,-106.8,514,5.1,-113],walk:[526.1,-113,514,5.4,-113],photo:1,
   note:'面向校外的一侧写着「交通大学」。穿过三拱门再回头，可看到照片中「唐山路礦學堂」的匾额。'},
  {name:'机车博物园',short:'机车博物园',pin:[439,6,-137],view:[456,6.6,-125.3,443,2,-139.3],walk:[449,-133,442,2,-137],photo:5,
