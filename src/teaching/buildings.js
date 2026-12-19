@@ -1,7 +1,7 @@
-import {buildMuseum} from './museum.js'
-import {registration} from './survey.js'
-import {classroomPlan,museumPlan} from './teaching-sites.js'
-import {fitParts,METRES} from './scale.js'
+import {buildMuseum} from '../museum.js'
+import {registration} from '../survey.js'
+import {classroomPlan,museumPlan} from './sites.js'
+import {fitParts,METRES} from '../scale.js'
 import * as THREE from 'three'
 
 // Teaching 1–9 plans follow registered satellite roof outlines. End walls,

@@ -2,9 +2,10 @@ import {walkX,lawnX,walkYaw,longWalks,flagX,flagZ} from './promenade.js'
 import {edges,sportsAnnex} from './edges.js'
 import {buildSouth} from './south.js'
 import {zhixingZ,zhixing,westRoad,stadiumRoad,southFootbridge} from './plan.js'
-import {teachingSites} from './teaching-sites.js'
+import {teachingSites} from './teaching/sites.js'
 import {groundMaterials,groundTools,band,pavingClearance} from './ground.js'
 import {streetNetwork} from './streets.js'
+import {avenueGarden} from './avenue/garden.js'
 import {joinPaving} from './paving.js'
 import {gateSite,trainSite,monumentSite,bellSite,bridgeSite} from './survey.js'
 import * as T from 'three'
@@ -13,7 +14,7 @@ import {buildLibrary} from './library.js'
 import {promenade,lakeRoad,reservedGround,mallZ as axis} from './library/site.js'
 import {libraryPoint,libraryYaw,libraryScale} from './library/placement.js'
 import {libraryGrounds} from './library/grounds.js'
-import {buildTeaching} from './teaching.js'
+import {buildTeaching} from './teaching/buildings.js'
 import {buildDistricts} from './districts.js'
 import {buildSports} from './sports.js'
 import {rng, surface, canvasMap} from './kit.js'
@@ -39,7 +40,7 @@ function footprint(outline){
   }
 }
 export function campus(scene,world,tex,replaceTree){
-  const materials=groundMaterials(tex)
+  const materials=groundMaterials()
   world.setGround(materials.district)
   const trees=forest(scene,world,tex,replaceTree)
   function plant(x,z,...args){if(!reservedGround(x,z))trees.plant(x,z,...args)}
@@ -53,7 +54,7 @@ export function campus(scene,world,tex,replaceTree){
   library.finish()
   model(buildGate,...gates[0],PI/2+gateSite.yaw,'南门',undefined,gateSite.scale)
   model(buildTrains,...gates[1],trainSite.yaw,'机车博物园')
-  model(buildMonument,...gates[2],PI/2+monumentSite.yaw,'竢实扬华碑')
+  model(buildMonument,...gates[2],PI/2+monumentSite.yaw,'竢实扬华碑',undefined,monumentSite.scale)
   model(buildBell,...gates[3],0,'唐山钟')
   teachingSites.forEach(([x,z,yaw],n)=>model(buildTeaching,x,z,yaw,n+' 教',n))
   buildSports(world)
@@ -91,6 +92,7 @@ export function campus(scene,world,tex,replaceTree){
     block(x,z,2.21,.53,r)
   }
   streetNetwork(ground)
+  avenueGarden(k,trees,world)
   // The central lawn is uninterrupted. Access and shade run down its two flanks.
   for(const path of longWalks){
     const {side,start,end}=path
@@ -118,11 +120,8 @@ export function campus(scene,world,tex,replaceTree){
     if(world.height(x,z)<=0)trees.plant(x,z,...args)
   }})
   for(let s of [-1,1]){
-    for(let i=0;i<7;i++){
-      const x=408+i*13.5,z=-97.5-(x-411)*.072
-      light(x,z+s*7.86)
-      plant(x+4,z+s*(i===6?8.84:6.25),9+random()*2,i%2?0:3)
-    }
+    // Advance the seed for the seven gate trees now supplied by avenueGarden.
+    for(let i=0;i<7;i++)random()
     for(let i=0;i<12;i++){
       const x=496+random()*7
       plant(x,-104+s*(14+random()*36),10+random()*5,i%3?0:2)
@@ -142,6 +141,8 @@ export function campus(scene,world,tex,replaceTree){
     for(const s of [-1,1]){
       const z=axis(x)+s*8.9
       if([-66,138,370].some(u=>Math.abs(x-u)<4))continue
+      // The old square pits project into the new building-side footway.
+      if(x>0){random();random();random();continue}
       if(world.blocked(x,z))continue
       box(x,.052,z,3.4,.14,3.4,'#bcb8a7',A)
       box(x,.13,z,3,.035,3,'#5b762b',A)
@@ -290,13 +291,6 @@ export function campus(scene,world,tex,replaceTree){
     if(Math.abs(x-112)<10)continue
     plant(x,336,9+random()*5,i%4?3:0)
     plant(x,-495,10+random()*6,i%2?0:2)
-  }
-  // An edge of trees along the south side of the spine, away from door axes.
-  for(let i=0;i<55;i++){
-    const x=51+i*6
-    if([97,125,195,210,259,293,351,380].some(u=>Math.abs(x-u)<12))continue
-    const z=axis(x)
-    for(let s of [-1,1])plant(x,z+14*s,7+random()*5,i%4?0:2)
   }
   waterside(world,trees,onDeck)
   edges(world,{plant},{roadLine,stone,pave,light,bench})

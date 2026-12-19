@@ -1,6 +1,6 @@
 import * as T from 'three'
 import {canvasMap,rng} from './kit.js'
-import {facade} from './teaching.js'
+import {facade} from './teaching/buildings.js'
 import {band,groundTools} from './ground.js'
 import {estates,campusBuildings,buildingWings} from './north-buildings.js'
 import {northRoads,labPoint,labYaw,labDrive} from './north-roads.js'

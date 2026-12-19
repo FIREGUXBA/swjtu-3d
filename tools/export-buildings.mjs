@@ -14,8 +14,8 @@ import {METRES,localUnits} from '../src/scale.js'
 import {floorHeight} from '../src/library/layout.js'
 import { batch, makeWorld } from '../src/kit.js'
 import {observationDeck} from '../src/library/site.js'
-import {diningSite,dormSite,gateSite,trainSite,bridgeSite} from '../src/survey.js'
-import {teachingSites,classroomPlan,museumPlan} from '../src/teaching-sites.js'
+import {diningSite,dormSite,gateSite,trainSite,bridgeSite,engineLabels} from '../src/survey.js'
+import {teachingSites,classroomPlan,museumPlan} from '../src/teaching/sites.js'
 
 // Resolve Vite image imports on Node.js.
 registerHooks({
@@ -90,7 +90,6 @@ function keep(name,o) {
   if (districts.test(name) && y<.03) return false
   if (name.startsWith('东大门') && z>-230) return false
   if (name==='天佑斋北区' && z>120 && z<150 && y<.24 && o.position.x>-210) return false
-  if (name==='竢实扬华碑' && o.material.color.getHex()===0x719d9b) return false
   return true
 }
 
@@ -132,9 +131,9 @@ function partition(name) {
   if (name.startsWith('东区')) return o=>o.userData.east
   if (/^天佑斋[南北]区$/.test(name)) return o=>o.userData.housing||'庭院与车棚'
   if (name==='机车博物园') return o=>{
-    const {x,y,z}=o.position
-    if(y<.32 || Math.abs(x)>35) return '轨道'
-    return z>3 ? '建设 B 型 8328' : z< -3 ? '韶山 1 型 0818' : '东风 4 型 7019'
+    if(o.userData.track) return '轨道'
+    const {z}=o.position
+    return z>2.3 ? '建设 B 型 8328' : z< -3 ? '韶山 1 型 0818' : '东风 4 型 7019'
   }
   if (name==='图书馆') return o=>{
     const {x,y,z}=o.position
@@ -288,7 +287,7 @@ function groupBuilding(root) {
       const [u,v]=gateSite.local(x,z)
       return y>0 && ((x>495 && Math.abs(z+113)<11) || (u>495 && Math.abs(v+113)<11))
     }])
-    for(const [id,x,z] of [['建设 B 型 8328',439,-135.2],['东风 4 型 7019',453.45,-139.3],['韶山 1 型 0818',441,-143.1]]) {
+    for(const [x,z,,id] of engineLabels) {
       const [u,v]=trainSite.point(x,z)
       pendingDetails.push([root,'机车博物园 · '+id,'说明牌',p=>
         Math.hypot(p.position.x-x,p.position.z-z)<.25 || Math.hypot(p.position.x-u,p.position.z-v)<.25])

@@ -1,5 +1,5 @@
 import {walkX} from './promenade.js'
-import {museumSite} from './teaching-sites.js'
+import {museumSite} from './teaching/sites.js'
 import {dormSite} from './survey.js'
 import {libraryXYZ} from './library/placement.js'
 // Dev-only. Same material, lighting, room state and geometry as the viewer.

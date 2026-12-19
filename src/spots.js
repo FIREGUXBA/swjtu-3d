@@ -1,6 +1,6 @@
 import {additions} from './destinations.js'
 import {dormSite,diningSite,gateSite,trainSite,monumentSite,bellSite,bridgeSite,westGateSite} from './survey.js'
-import {classroomSite,museumSite} from './teaching-sites.js'
+import {classroomSite,museumSite} from './teaching/sites.js'
 import {entranceLane,floorHeight,towerHeight} from './library/layout.js'
 import {libraryXYZ,libraryLocal,libraryPose,libraryScale} from './library/placement.js'
 import {bloomSpot} from './promenade.js'
@@ -30,7 +30,7 @@ export const spots=[
   }},
  {name:'南门',short:'南门',pin:[514,14,-113],view:[530.4,6.2,-106.8,514,5.1,-113],walk:[526.1,-113,514,5.4,-113],photo:1,
   note:'面向校外的一侧写着「交通大学」。穿过三拱门再回头，可看到照片中「唐山路礦學堂」的匾额。'},
- {name:'机车博物园',short:'机车博物园',pin:[439,6,-137],view:[456,6.6,-125.3,443,2,-139.3],walk:[449,-133,442,2,-137],photo:5,
+ {name:'机车博物园',short:'机车博物园',pin:[439,6,-137],view:[456,6.6,-125.3,443,2,-139.3],walk:[452.85,-137.69,449.14,2.2,-143.87],photo:5,
   note:'从南门沿大道往前，右侧能看到三辆机车。照片是从大道上回望南门的视角。'},
  {name:'竢实扬华碑',short:'竢实扬华碑',pin:[380,7,-100],view:[393,3.9,-97,380,2.3,-100],walk:[391,-100,380,2.2,-100],
   note:'碑体两侧是透光的玻璃墙。沿步行大道继续向前，穿过银杏树列就能到达中央广场。'},

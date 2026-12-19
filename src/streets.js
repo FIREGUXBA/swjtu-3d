@@ -1,7 +1,8 @@
 import {contextRoads,mainRoad,mapRoutes,gateRoad,westRoad,westApproach,stadiumRoad,dormWalk} from './plan.js'
 import {mall,lakeRoad,promenade} from './library/site.js'
 import {band,soften,roundPaving} from './ground.js'
-import {teachingGrounds} from './teaching-grounds.js'
+import {teachingGrounds} from './teaching/grounds.js'
+import {southMarkings,avenuePaving} from './avenue/index.js'
 
 // Coordinates follow the visible pavement edges, including the widened
 // junctions. Vehicle paths reuse the centre lines in plan.js and site.js.
@@ -82,7 +83,7 @@ export function streetNetwork(ground){
   }
   for(const [a,b] of [[-212,-160],[-149.6,-115.6],[-109.4,-88.2],[-74.9,-54.8],[-40,14.9],[59.1,383.25]])paint(section(mainRoad,a,b))
   paint(section(mainRoad,385.6,360.1),0)
-  paint(gateRoad.slice(1,-1),2.16)
+  southMarkings(ground)
   paint(section(lakeRoad,-221.7,-157),0)
   paint(section(lakeRoad,-146.4,85.5),0)
   paint(section(lakeRoad,115,239),2.18)
@@ -197,7 +198,7 @@ export function streetNetwork(ground){
   hatch(-82.1,-242.6,7.1,7.9,.36)
   hatch(-112.5,-216.5,8,7.9,1.09)
   for(const p of [[12.4,-231.9,-.2,4.1],[62.4,-226,Math.PI-.2,4.1],[-36.8,-246.1,Math.PI-.19,4.1],
-    [-57.9,-244.5,-.06,4.1],[413.9,-99.7,Math.PI+.072,4.2],[248.1,104.3,-.02,4.5],[277.1,100.3,Math.PI,4.5]])stopLine(...p)
+    [-57.9,-244.5,-.06,4.1],[248.1,104.3,-.02,4.5],[277.1,100.3,Math.PI,4.5]])stopLine(...p)
   for(const s of [-1,1]){
     roadLine([[-42.3,-244.9],[-17.8,-240.2],[-14.8,-239.6]],3.24,stone,-.013,5.69*s)
     roadLine([[-42.3,-244.9],[-17.8,-240.2],[-14.8,-239.6]],.27,concrete,.006,7.26*s)
@@ -223,7 +224,7 @@ export function streetNetwork(ground){
   for(const args of [[-224,-51,.4,10],[-222,-33,-1.3,9.3],[-158,-104,.87,8.1],[-151.5,-112,.88,8.1],
     [-115,-211,1.16,8.2],[-109.8,-221.6,1.02,8.2],[-87.2,-241,.42,8],[-77.5,-244.5,.22,8],
     [-55,-246.2,-.08,8],[-39.3,-244.4,-.19,8],[15,-233.4,-.2,9],[59.4,-224.3,-.2,9],
-    [383.25,-117.5,-1.54,10],[385.6,-78.2,-1.48,8.3],[411.3,-97.4,.072,9.3],[-213,47.8,-1.26,9.1],
+    [383.25,-117.5,-1.54,10],[385.6,-78.2,-1.48,8.3],[-213,47.8,-1.26,9.1],
     [-203,67,-1,9.4],[-153.7,100.8,-.22,9.4],[-138,103,-.05,9.4],[-49.7,96.7,.13,9.3],[-13,91.8,.13,9.4],
     [85.6,85.2,0,9.5],[118.4,86.8,-.11,9.4],[184,96.7,-.15,9.4],[250.8,102.1,0,9.8],[274.4,102.4,0,9.8],
     [333.7,98,.18,8.3],[103.3,106,Math.PI/2,15.1],[103,238,Math.PI/2,15.6],[103,256.2,Math.PI/2,15.5],[93.05,247.3,0,13.1],
@@ -242,7 +243,6 @@ export function streetNetwork(ground){
     [515,-92.6],[510,-96.5],[507.5,-98.3],[503,-99],[497,-98.7],[485,-98.4]],road,-.01)
   for(const s of [-1,1]){
     roadLine(gateRoad.slice(1,-1),1.88,stone,-.015,s*5.34)
-    roadLine(gateRoad.slice(1,-1),.115,stripe,.002,s*4.07)
   }
   pad(507.7,-104.5,7.4,9.1,pave,.072,-.005)
   bend([[384,-119],[389,-119],[390.5,-114],[393,-110.1],[397.7,-107.8],[406,-106.6],[416,-107.5],
@@ -285,8 +285,9 @@ export function streetNetwork(ground){
   area(band(mall,w=>w/2,w=>-w/2),pave,-.0115)
   for(const s of [-1,1]){
     area(band(mall,w=>s*w/2,w=>s*(w/2+.45)),stone,-.011)
-    area(band(mall.slice(9),w=>s*(w/2+.45),w=>s*(w/2+2.7)),concrete,-.022)
+    if(s>0)area(band(mall.slice(9),w=>w/2+.45,w=>w/2+2.7),concrete,-.022)
   }
+  avenuePaving(ground)
   teachingGrounds(ground)
   const outer=edge(mall,1,.45)
   // Continuous brick walk past the library, with a flush granite crossover.

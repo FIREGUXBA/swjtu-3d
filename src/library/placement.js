@@ -1,5 +1,5 @@
 import {Matrix4} from 'three'
-import {teachingSites} from '../teaching-sites.js'
+import {teachingSites} from '../teaching/sites.js'
 
 // The tower-to-tower line and the parking aisles are on two different grids.
 export const libraryScale=.85,libraryYaw=-.16

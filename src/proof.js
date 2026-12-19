@@ -1,6 +1,6 @@
 import {walkX} from './promenade.js'
 import {dormSite,diningSite,gateSite,bridgeSite} from './survey.js'
-import {classroomSite} from './teaching-sites.js'
+import {classroomSite} from './teaching/sites.js'
 import {spots} from './spots.js'
 import {wet} from './nature.js'
 import {entranceLane as lane} from './library/layout.js'

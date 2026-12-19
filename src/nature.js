@@ -8,22 +8,18 @@ import {libraryPoint} from './library/placement.js'
 import skyURL from './assets/sky.jpg'
 import treeURL from './assets/trees.webp'
 import soilURL from './assets/aerial_grass_rock.webp'
-import paveURL from './assets/pavement_03.webp'
-import roadURL from './assets/asphalt_02.webp'
 
 const wind={value:0}
 const PI=Math.PI
 export const sunDir=new T.Vector3(.57,.78,.72).normalize()
 export async function assets(){
   const loader = new T.TextureLoader()
-  const [sky,trees,soil,pave,road]=await Promise.all([skyURL,treeURL,soilURL,paveURL,roadURL].map(url=>loader.loadAsync(url)))
+  const [sky,trees,soil]=await Promise.all([skyURL,treeURL,soilURL].map(url=>loader.loadAsync(url)))
   sky.mapping=T.EquirectangularReflectionMapping
-  for(const tex of [sky,trees,soil,pave,road]) tex.colorSpace=T.SRGBColorSpace
-  for(const tex of [soil,pave,road]){
-    tex.wrapS=tex.wrapT=T.RepeatWrapping
-    tex.anisotropy=8
-  }
-  return {sky,trees,soil,pave,road}
+  for(const tex of [sky,trees,soil])tex.colorSpace=T.SRGBColorSpace
+  soil.wrapS=soil.wrapT=T.RepeatWrapping
+  soil.anisotropy=8
+  return {sky,trees,soil}
 }
 const bank=[
  [-344,4],[-337,-3],[-325,-12],[-314,-18],[-305,-21],[-298,-25.5],[-285,-25],[-279,-22.6],[-276,-14],

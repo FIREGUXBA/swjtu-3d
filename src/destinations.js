@@ -2,7 +2,7 @@ import {eastLabels,eastSpots} from './east.js'
 import {housingLabels,housingSpots,housingViews} from './housing.js'
 import {diningLocations} from './dining.js'
 import {southSpots,hongzheSite,hongzheApproach} from './south.js'
-import {teachingSites} from './teaching-sites.js'
+import {teachingSites} from './teaching/sites.js'
 import {thirdApproach} from './library/placement.js'
 import {observationDeck} from './library/site.js'
 

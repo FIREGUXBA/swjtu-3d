@@ -2,7 +2,7 @@ import * as T from 'three'
 import {canvasMap} from './kit.js'
 import {METRES} from './scale.js'
 import {torso,looks,pants,skin,model} from './life.js'
-import {facade} from './teaching.js'
+import {facade} from './teaching/buildings.js'
 import {ribbon,roundPaving} from './ground.js'
 
 const m=1/METRES,pi=Math.PI,courtYaw=-.586
@@ -457,11 +457,98 @@ function surveyedWings(world,name,parts){
   }
 }
 
+// The aerial footprint includes the deep platform eaves. Only the recessed
+// yellow waiting room and the piers occupy the platform at walking height.
+function stationBuilding(world){
+  const k=metric(world,423.94,-129.46,.04,'机车博物园旁红顶建筑')
+  const {box,solid,shape}=k,wood='#71462e',trim='#b49b82',tile='#b65d38'
+  wing(k,-36.65,3.48,22.8,6.2,1,'brick',3.95,'#ad7059')
+  box(-.25,.38,0,37.3,.8,17.82,'#afa697')
+  box(-.25,.79,0,37.58,.22,18.12,'#b57850')
+  box(-.25,.749,8.89,37.66,.31,.38,'#d7d1c6')
+  box(-.25,.914,8.31,37.5,.023,.14,'#edc25a')
+  k.q.floor((x,z)=>Math.abs(x/m+.25)<18.79&&Math.abs(z/m)<9.06?.9:null)
+  for(const s of sides)for(let i=0;i<4;i++){
+    const x=-.25+s*(18.99+i*.4),h=.72-i*.18
+    box(x,h/2,5.22,.4,h,3.48,stone)
+    k.q.floor((u,v)=>Math.abs(u/m-x)<.201&&Math.abs(v/m-5.22)<1.74?h:null)
+  }
+  solid(0,2.92,-1.77,32.6,4.04,12.12,'#efd49a')
+  box(0,1.08,-1.77,32.75,.36,12.24,trim)
+  for(const s of sides){
+    const z=-1.77+s*6.06
+    for(let i=-3;i<=3;i++){
+      const x=i*4.46,door=i===0||i===-2,y=door?2.32:2.72,h=door?2.84:1.95
+      box(x,y,z+s*.064,2.35,h+.17,.18,wood)
+      box(x,y,z+s*.164,2.15,h-.08,.055,door?'#834032':'#485859')
+      box(x,y+h/2+.13,z+s*.14,2.59,.135,.31,trim)
+      box(x,y-h/2,z+s*.14,2.49,.123,.3,trim)
+      for(const u of [-.57,0,.57])box(x+u,y,z+s*.21,.062,h,.064,honey)
+      box(x,y+h/2-.44,z+s*.21,2.22,.078,.07,honey)
+    }
+    for(const z of [-5.7,-2.1,1.5]){
+      box(s*16.33,2.64,z,.14,2.14,2.07,wood)
+      box(s*16.42,2.64,z,.08,1.93,1.89,glass)
+      box(s*16.48,2.64,z,.07,1.98,.073,honey)
+      box(s*16.48,3.15,z,.07,.07,1.92,honey)
+    }
+  }
+  for(let i=0;i<8;i++){
+    const x=(i-3.5)*4.74
+    solid(x,2.84,7.48,.56,3.88,.56,'#a58d78')
+    box(x,1.21,7.48,.78,.62,.78,'#887160')
+    box(x,4.33,7.48,.73,.26,.73,trim)
+    box(x,4.68,6.27,.31,.32,4.22,wood)
+    for(let j=-2;j<=2;j++)box(x+j*.091,2.87,7.77,.032,2.68,.035,trim)
+  }
+  box(0,4.73,7.48,35.9,.28,.37,wood)
+  box(0,4.96,0,36.74,.26,18.2,'#985c39')
+  for(let i=0;i<18;i++)box(0,4.825,4.34+i*.214,36.47,.019,.019,wood)
+  for(const s of sides)box(0,5.036,s*9.09,36.82,.24,.135,'#795039')
+
+  // Four hip planes, two tiled triangular dormers on each long slope.
+  const a=18.4,b=9.14,r=10.8,rise=3.52
+  const roof=new T.BufferGeometry()
+  roof.setAttribute('position',new T.Float32BufferAttribute([
+    -a,0,-b,a,0,-b,a,0,b,-a,0,b,-r,rise,0,r,rise,0
+  ],3))
+  roof.setIndex([0,4,5,0,5,1,1,5,2,2,5,4,2,4,3,3,4,0])
+  const planes=roof.toNonIndexed()
+  planes.computeVertexNormals()
+  shape(planes,tile,0,5.105)
+  function batten(p,q,width,color){
+    const v=new T.Vector3(...p),d=new T.Vector3(...q).sub(v)
+    const g=new T.BoxGeometry(width,width,d.length())
+    g.applyQuaternion(new T.Quaternion().setFromUnitVectors(new T.Vector3(0,0,1),d.normalize()))
+    shape(g,color,...v.lerp(new T.Vector3(...q),.5).toArray())
+  }
+  box(0,8.65,0,2*r+.17,.2,.23,'#955034')
+  for(const s of sides){
+    for(const t of sides)batten([a*t,5.13,b*s],[r*t,8.64,0],.17,'#9a4e31')
+    for(let j=-65;j<=65;j++){
+      const x=j*.28,f=Math.min(1,(a-Math.abs(x))/(a-r))
+      batten([x,5.12,b*s],[x,5.12+rise*f,b*s*(1-f)],.059,'#d17b4d')
+    }
+    for(const x of [-7.46,1.36]){
+      const z=s*7.38
+      const g=new T.ExtrudeGeometry(new T.Shape([new T.Vector2(-2.22,0),new T.Vector2(2.22,0),new T.Vector2(0,2.13)]),{depth:5.64,bevelEnabled:false})
+      shape(g,'#543d34',x,5.77,z,s>0?pi:0)
+      box(x,6.59,z,.094,2.15,.14,trim)
+      box(x,6.39,z,3.08,.094,.14,trim)
+      for(const t of sides){
+        const e=[x+t*2.34,5.73,z],top=[x,7.99,z]
+        batten(e,top,.157,trim)
+        const panel=new T.BoxGeometry(3.29,.145,5.95).rotateZ(-t*.768)
+        shape(panel,tile,x+t*1.17,6.89,z-s*2.89)
+        for(let j=0;j<14;j++)batten([e[0],5.84,z-s*j*.29],[x,8.1,z-s*j*.29],.055,'#d17b4d')
+      }
+    }
+  }
+  k.finish()
+}
+
 function otherBuildings(world){
-  const station=metric(world,423.94,-129.46,.04,'机车博物园旁红顶建筑')
-  wing(station,0,0,36.3,17.74,2,'cream',3.84,'#bd7656')
-  wing(station,-36.65,3.48,22.8,6.2,1,'brick',4.25,'#ad7059')
-  station.finish()
+  stationBuilding(world)
   const hall=metric(world,432,-63,.066,'承唐路南侧建筑')
   wing(hall,1.4,-1.1,50.41,75.4,3,'cream',4.519)
   wing(hall,-25.34,0,5.3,68.4,3,'brick',4.422)

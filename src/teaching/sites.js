@@ -1,4 +1,4 @@
-import {registration} from './survey.js'
+import {registration} from '../survey.js'
 // Building origins in campus coordinates, followed by absolute Three.js yaw.
 export const teachingSites = [
   [352, -39, Math.PI],

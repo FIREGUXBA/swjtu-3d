@@ -1,19 +1,19 @@
-import {band,roundPaving} from './ground.js'
-import {mall} from './library/site.js'
-import {zhixing} from './plan.js'
+import {band,roundPaving} from '../ground.js'
+import {mall} from '../library/site.js'
+import {zhixing} from '../plan.js'
 
 // Independent paving boundaries in campus coordinates. The tree-lined walks
 // between buildings have short visible stretches at either end of the canopy.
 export function teachingGrounds({area,roadLine,pad,mouth,road,pave,stone,granite,brick,concrete,lawn,earth,stripe}){
-  function grid(x,z,w,d,yaw,nx,nz,thickness=.17){
+  function grid(x,z,w,d,yaw,nx,nz,thickness=.17,material=granite){
     const c=Math.cos(yaw),s=Math.sin(yaw)
     for(let i=0;i<=nx;i++){
       const a=w*(i/nx-.5)
-      pad(x+a*c,z-a*s,thickness,d,granite,yaw,-.002)
+      pad(x+a*c,z-a*s,thickness,d,material,yaw,-.002)
     }
     for(let i=0;i<=nz;i++){
       const b=d*(i/nz-.5)
-      pad(x+b*s,z+b*c,w,thickness,granite,yaw,-.002)
+      pad(x+b*s,z+b*c,w,thickness,material,yaw,-.002)
     }
   }
   function parking(x,z,yaw,n,depth=3.2){
@@ -154,12 +154,18 @@ export function teachingGrounds({area,roadLine,pad,mouth,road,pave,stone,granite
     for(let j=-11;j<=11;j++)pad(x+3.86+j*.154,z+j*1.72,3.1,.072,stripe,.093,-.002)
   }
   for(const [x,z,w,d] of [[110,-68,22,19],[194,-78,22,17],[217,-80,14,16],[278,-87,28,15],[299,-86,17,14]])pad(x,z,w,d,stone,.104,-.009)
-  grid(194,-78,16,15,.11,6,5,.22)
+  // Light granite joints frame the darker slab panels between Teaching 2
+  // and 5. Stop the courses at the square around the standing figure.
+  pad(194,-78,16,14.3,pave,.11,-.005)
+  grid(194,-78,16,14.3,.11,6,5,.18,stone)
   // Paired dark inlays in the court facing the central mall.
   roadLine([[280,-89.4],[281.9,-90],[284,-90.2],[286,-89.7],[288,-88.4],[289,-87.3]],1.53,granite,-.004)
   roadLine([[278.8,-88],[280.3,-86.8],[282,-86.1],[284,-85.8],[286.2,-86.15]],1.42,granite,-.004)
   pad(206,-78.8,10.7,16,stone,.11,-.009)
-  grid(206,-78.8,9,14,.11,3,4,.19)
+  pad(206,-78.8,9,13.56,pave,.11,-.005)
+  grid(206,-78.8,9,13.56,.11,3,4,.18,stone)
+  pad(200.18,-78.22,4.38,4.52,granite,.103,-.0014)
+  pad(200.18,-78.22,4.14,4.29,stone,.103,-.0011)
   // Carry the slab field to the two building ends along the north edge.
   area([[232,6.5],[238,7],[243,8],[250,7],[257,8.5],[261,10],
     [260.8,12.5],[233,15.5]],stone,-.0145)
@@ -220,15 +226,22 @@ export function teachingGrounds({area,roadLine,pad,mouth,road,pave,stone,granite
   area([[192,-99],[199.9,-99.85],[200.6,-93.5],[202.6,-92.2],
     [203.2,-86.55],[193.4,-85.5]],concrete,-.008)
   for(const [x,z,w,d] of [[106,-78,13,18],[276,-98,9,15],[356,-106,10,14]])pad(x,z,w,d,stone,.108,-.008)
-  area([[329,-97.1],[329.2,-98],[329.9,-98.8],[331,-99.3],[347,-101],[364,-103],[378,-105],
-    ...mallLotEdge.slice().reverse(),[332.4,-84.8],[331.4,-85.5],[330.9,-86.6]],road,-.009)
-  // Keep the dark through aisle open between the slab walk and the bays.
-  area(roundPaving(band([[335.1,-96.2],[368.9,-99.6]],2.05,-2.05),1.35),stone,-.005)
+  // Dark herringbone brick around the inscription wall. The white strips in
+  // the aerial are stone joints through the court, visible on both faces.
+  const apron=[[329,-97.1],[329.2,-98],[329.9,-98.8],[331,-99.3],[347,-101],[364,-103],[378,-105],
+    ...mallLotEdge.slice().reverse(),[332.4,-84.8],[331.4,-85.5],[330.9,-86.6]]
+  area(apron,brick,-.009).userData.walkway=true
+  const joint=(x,d,w,h,finish=stone,level=-.003)=>pad(x,-94.88-(x-340.43)*.103+d,w,h,finish,.103,level)
+  joint(340.74,0,21,.39)
+  for(const x of [331.68,335.05,341.16,344.42,347.65])joint(x,0,.31,9.18)
+  joint(362.3,-.33,22.7,6.8,stone,-.005)
+  joint(357.02,-.13,10.42,4.26,brick,-.0041)
+  for(const x of [351.22,362.88,373.14])joint(x,-.3,.39,6.94,pave)
   area(roundPaving([[346,-103.6],[351,-104.4],[374,-106.4],[378,-105.2],
     [375,-101.3],[351,-99.45],[346,-99.1]],1.9),pave,-.004)
-  for(const [x,z,n] of [[332.2,-88.3,9],[351,-90.3,12]])parking(x,z,.106,n,3.7)
-  parking(340,-99.2,.106,7,1.9)
-  parking(362,-101.55,.106,8,1.9)
+  joint(340,-5.26,21.94,3.88,pave,-.0038)
+  for(const x of [331.68,335.05,341.16,344.42,347.65])joint(x,-4.68,.31,1.15)
+  joint(362.72,-4.69,22,.42,concrete,-.0025)
   // The worn track has two ruts and a pale fan just above the bend.
   area(roundPaving([[375.2,-167],[378.1,-174],[380.2,-184],[381.5,-195],[381,-209],
     [380.8,-221],[384.3,-221],[385.8,-208],[386.7,-196],[387.5,-188],[386.7,-187],

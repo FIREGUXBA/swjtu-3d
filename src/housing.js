@@ -1,7 +1,7 @@
 import * as T from 'three'
 import {buildDorm,balconies} from './dorm.js'
 import {buildDining,diningLocations} from './dining.js'
-import {facade} from './teaching.js'
+import {facade} from './teaching/buildings.js'
 import {canvasMap,rng} from './kit.js'
 import {METRES} from './scale.js'
 import {diningSite,dormSite} from './survey.js'

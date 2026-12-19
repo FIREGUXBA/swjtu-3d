@@ -1,4 +1,4 @@
-import {facade} from './teaching.js'
+import {facade} from './teaching/buildings.js'
 import {eastYaw as angle,eastPoint as pos,eastSurface,teachingGround,laboratoriesGround,parkGround,researchGround} from './east-ground.js'
 
 const focus=(u,y,v)=>{

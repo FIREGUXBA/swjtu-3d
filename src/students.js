@@ -4,7 +4,7 @@ import { floorHeight } from './library/layout.js'
 import {libraryPoint,libraryYaw,libraryScale} from './library/placement.js'
 import { torso,looks,pants,skin,sneaker,loft,model } from './life.js'
 import {diningSite} from './survey.js'
-import {classroomSite} from './teaching-sites.js'
+import {classroomSite} from './teaching/sites.js'
 
 const u=1/METRES, pi=Math.PI, sides=[-1,1]
 const {sin,cos}=Math

@@ -3,7 +3,7 @@
 // decoding, canvas painting and the browser event targets are substituted.
 import {METRES,metresBetween,localUnits} from '../src/scale.js'
 import {bridgeSite,gateSite,dormSite,diningSite} from '../src/survey.js'
-import {classroomSite,museumSite} from '../src/teaching-sites.js'
+import {classroomSite,museumSite} from '../src/teaching/sites.js'
 import {trackStraight,trackKerb} from '../src/sports-layout.js'
 import {floorHeight as deck,towerPoint,towerTurn,towerHeight,sideCurve,wingPlan,arcPoint,canopy,floors,podiumCorner,podiumEdge,podiumEnd,westShift} from '../src/library/layout.js'
 import {shorePath,podiumPath,promenade,landingPath,northWalk,lakeRoad} from '../src/library/site.js'
@@ -155,6 +155,7 @@ console.log('PASS geometry:',meshes,'meshes,',triangles,'triangles,',plants,'pla
   }
   console.log('PASS single pavement at',joints.length,'junction samples')
   for(const [x,z,finish] of [[305,302,'road'],[322,309,'lawn'],[322,315,'brick'],[300,314,'stone'],
+    [48,-61,'lawn'],[35.8,-59.54,'granite'],[48,-66.3,'stone'],[120,-78,'brick'],[343,-97,'brick'],
     [98,272,'road'],[104,269,'lawn'],[108,273,'road'],[-215,309,'concrete'],[150,313,'concrete'],
     [531,76,'road'],[501,38,'concrete'],[499,115.75,'brick'],[420,-107,'stone'],[424,-105,'lawn'],
     [218,-345,'concrete'],[385,-195,'earth'],[476,-76,'earth'],[434.9,-60,'earth'],[476,-94.6,'granite'],
@@ -693,6 +694,10 @@ galleryWalk(97,-121)
 galleryWalk(97,-91)
 console.log('PASS gallery: 4th teaching building > truss exhibit > plaza')
 const teaching=visit('二教')
+assert(world.blocked(200.18,-78.22),'Missing Sun Yat-sen pedestal')
+classWalk(207.8,-69)
+classWalk(207.8,-65)
+classWalk(210,-64)
 classWalk(210,-41)
 assert(teaching.indoor(p.x,p.z))
 bump(0,1,'classroom wall')
@@ -706,6 +711,10 @@ for(const x of [200.9,219.1]) {
   classWalk(x,-56)
   classWalk(210,-56)
 }
+classWalk(210,-64)
+classWalk(212.5,-65)
+classWalk(212.5,-69)
+classWalk(212.5,-81.6)
 classWalk(210,-82)
 console.log('PASS teaching building: classroom, wall, desks and both courtyard routes')
 
@@ -740,12 +749,46 @@ walk(348,-94)
 walk(346,-85)
 walk(334,-85)
 walk(325,-91)
+walk(302,-88.1)
+walk(299.9,-89.1)
+walk(299.9,-94.4)
+walk(264,-90.2)
+walk(264.6,-83.3)
+walk(224,-79.35)
 walk(210,-79)
+walk(210,-82.45)
+walk(204,-81.6)
+walk(195,-80.7)
+walk(173,-79.1)
+walk(168,-78.6)
+walk(165.5,-73.4)
+walk(99.38,-66.7)
+walk(99.38,-75)
+walk(66,-68.1)
+walk(32,-64.9)
 walk(0,-58)
 walk(-217,-38)
 visit('体育场')
 walk(-30,239)
 console.log('PASS outdoors: three south gate arches, railway garden, monument bypass, central avenue, stadium')
+
+// The video follows the opposite side of the monument from the main route
+// above, then the narrow aisle past the teaching entrances to the forecourt.
+for(const [name,x,z] of [['东风',467.7,-122.29],['韶山',448.05,-125.13],['建设',408.64,-117],
+  ['站房',423.94,-129.46],['竢实扬华墙',340.44,-94.87],['林同炎纪念像',60.55,-62.13],['蓝色剪影',35.78,-59.54]]){
+  assert(world.blocked(x,z),'Missing landmark at '+name)
+}
+const southWalk=[[495,-103],[467,-103.2],[442,-102.2],[413,-100.6],[386,-98.7],
+  [372,-100.7],[350,-101.4],[341,-101.5],[333,-100.4],[316,-98.4],[292,-96],
+  [268,-93.5],[247,-91.35],[215,-87.96],[194,-85.7],[166,-82.75],[142,-80.4],
+  [110,-77],[80,-73.8],[69,-72.5],[61,-67.87],[48,-66.35],[35,-64.86],[29,-64.2],[13,-60]]
+visit('南门')
+tour(gateSite)(508,-113)
+for(const point of southWalk)walk(...point)
+walkLibrary(lane,-55)
+for(const point of southWalk.slice().reverse())walk(...point)
+tour(gateSite)(526,-113)
+console.log('PASS south gate > east aisle of monument > teaching courts > library and return')
 const {longWalks,byLibrary,onLane,walkX}=await import('../src/promenade.js')
 for(const path of longWalks){
   const {length,start,end,side}=path

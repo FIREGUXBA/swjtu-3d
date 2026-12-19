@@ -2,7 +2,7 @@ import {residence} from './housing.js'
 import {engineering} from './east.js'
 import {eastOrigin,eastYaw,eastSurface} from './east-ground.js'
 import {soften} from './ground.js'
-import { facade } from './teaching.js'
+import { facade } from './teaching/buildings.js'
 import { rng } from './kit.js'
 
 // The surrounding blocks follow the university's campus plan. Repeated

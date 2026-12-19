@@ -1,73 +1,17 @@
 import * as T from 'three'
-import {canvasMap,rng,surface} from './kit.js'
+import {surface} from './kit.js'
+import {groundSurfaces} from './ground-surfaces.js'
 import {METRES} from './scale.js'
 
 // One period is in metres. Use the same grain and joint widths on long
 // streets, triangular corners and the small slabs of the residential courts.
-export function groundMaterials(tex){
-  const random=rng(473)
-  function aggregate(base,rows,columns,grain,earth=false){
-    const size=512
-    const map=canvasMap(size,size,c=>{
-      const w=size/columns,h=size/rows
-      for(let i=0;i<columns;i++)for(let j=0;j<rows;j++){
-        const v=(random()-.5)*12
-        c.fillStyle=`rgb(${base.map(x=>Math.round(x+v)).join(',')})`
-        c.fillRect(i*w,j*h,w+1,h+1)
-        if(earth)continue
-        c.fillStyle='#39373283';c.fillRect(i*w,j*h,w,1);c.fillRect(i*w,j*h,1,h)
-        c.fillStyle='#ffffff48';c.fillRect(i*w+1,j*h+1,w-1,.7)
-      }
-      const image=c.getImageData(0,0,size,size),pixels=image.data
-      // Seamless value noise avoids repeating diagonal bands on the dirt lots.
-      function field(n){
-        const samples=Float32Array.from({length:n*n},()=>random()-.5)
-        return (x,y)=>{
-          const u=x*n/size,v=y*n/size,a=Math.floor(u),b=Math.floor(v),s=u-a,t=v-b
-          const row=j=>samples[j*n+a]*(1-s)+samples[j*n+(a+1)%n]*s
-          return row(b)*(1-t)+row((b+1)%n)*t
-        }
-      }
-      const coarse=field(5),fine=field(27),grit=field(96)
-      for(let j=0;j<size;j++)for(let i=0;i<size;i++){
-        const value=(random()+random()-1)*grain+(earth?29:5)*(coarse(i,j)+.73*fine(i,j)+.61*grit(i,j))
-        const p=(j*size+i)*4
-        for(let k=0;k<3;k++)pixels[p+k]+=value
-      }
-      c.putImageData(image,0,0)
-    })
-    map.wrapS=map.wrapT=T.RepeatWrapping
-    map.anisotropy=8
-    return map
-  }
+export function groundMaterials(){
   function finish(kind,name,map,period,color=0xffffff){
     const m=surface(color,map)
     m.name=name;m.userData.ground=kind;m.userData.tile=METRES/period
     return m
   }
-  const road=finish('road','沥青车道',tex.road,5.4,new T.Color(.97,1.04,1.22))
-  const pave=finish('pave','人行道铺砖',tex.pave,4.1,new T.Color(1.27,1.44,1.6))
-  const brick=finish('brick','红色透水砖',tex.pave,3.2,new T.Color(1.62,.79,.61))
-  const stone=finish('stone','浅色花岗岩',aggregate([178,174,163],8,4,23),4.8)
-  const granite=finish('granite','深灰花岗岩',stone.map,4.8,new T.Color(.37,.39,.41))
-  const concrete=finish('concrete','水泥路面',aggregate([146,147,143],2,2,26),6)
-  const earth=finish('earth','裸土与土路',aggregate([145,116,84],1,1,62,true),6.8)
-  const grass=tex.soil.clone()
-  grass.repeat.set(1,1)
-  const lawn=finish('lawn','修剪草坪',grass,13,new T.Color(.65,1.51,1.46))
-  // Break up repeated seams in asphalt and repeated tufts in large open areas.
-  for(const m of [road,earth,lawn]){
-    m.customProgramCacheKey=()=>m.name
-    m.onBeforeCompile=shader=>{
-      shader.fragmentShader=shader.fragmentShader.replace('#include <map_fragment>',`
-        vec2 q=mat2(.39,.27,-.27,.39)*vMapUv;
-        vec3 groundTint=mix(texture2D(map,vMapUv).rgb,texture2D(map,q).rgb,.36);
-        ${m===road?'groundTint+=.78*max(vec3(.072)-groundTint,vec3(0.));':''}
-        ${m===lawn?'groundTint=mix(groundTint,vec3(.145,.172,.078),.58);':''}
-        diffuseColor.rgb*=groundTint;
-      `)
-    }
-  }
+  const {road,pave,brick,stone,granite,concrete,earth,lawn}=groundSurfaces(finish)
   const stripe=finish('stripe','交通标线',null,1,0xdad8cc)
   const yellow=finish('stripe','道路分界线',null,1,0xe5b44e)
   for(const paint of [stripe,yellow]){

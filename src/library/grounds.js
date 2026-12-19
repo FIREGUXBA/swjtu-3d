@@ -96,12 +96,13 @@ export function libraryGrounds(k,{road,stone,pave,plant,light,bench}){
     const shrub=cylinder(cx+3.36*r*Math.sin(a),.8,cz+2.44*r*Math.cos(a),.61,.96,.83+random()*.6,j%3?'#647a41':'#445f37',8)
     shrub.rotation.y=a
   }
-  for(const [x,z] of [[40,-53],[44,-52],[48,-54],[54,-55],[63,-58],[55,-48],[47,-47],
+  // The trees flank the parking aisle, clear of the stone path behind the arch.
+  for(const [x,z] of [[40,-51.72],[44,-52],[48,-52.6],[54,-53.5],[63,-54.08],[55,-48],[47,-47],
     [56,-26],[60,-19],[63,-12],[65,-6],[65,0],[70,5],[76,8]]){
     plant(x,z,7.5+random()*3,3)
     for(let i=-1;i<=1;i++)plant(x+i*.73,z+i*1.15,1.6,0,true)
   }
-  for(const [u,v] of [[-8,-32],[10,-58],[27,-57],[39,-46],[39,12],[48,-55],[83,-55],[95,32]])light(...sitePoint(u,v))
+  for(const [u,v] of [[-8,-32],[10,-56.95],[27,-57],[39,-46],[39,12],[48,-55],[83,-55],[95,32]])light(...sitePoint(u,v))
   // Footpaths pass inland of the wooded points. Keep the narrowest part
   // behind the tower clear and leave breaks for views across the inlet.
   for(const [x,z,w,d,n] of [[52,12,5,3,9],[61,10,3,2,4],[71,18,5,4,8],[82,33,4,3,7],
