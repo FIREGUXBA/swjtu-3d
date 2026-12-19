@@ -119,10 +119,11 @@ export function makeWorld(scene) {
     for(const f of floors) h=Math.max(h, f(x,z)??0)
     return h
   }
-  function kit(ox=0,oz=0,yaw=0,name=''){
+  function kit(ox=0,oz=0,yaw=0,name='',scale=1){
     const group=new T.Group()
     group.name=name
-    const step=localUnits(name)
+    const step=localUnits(name)*scale
+    if(scale!==1)group.userData.modelScale=scale
     group.position.set(ox,0,oz)
     group.rotation.y=yaw
     const c=Math.cos(yaw),s=Math.sin(yaw)
@@ -146,7 +147,10 @@ export function makeWorld(scene) {
         return add(pipes.get(id),x,y,z,m,0)
       },
       block(x,z,w,d,r=0){obstruct(ox+(x*c+z*s)*step,oz+(z*c-x*s)*step,w*step,d*step,r+yaw)},
-      floor(f){floors.push((x,z)=>f(((x-ox)*c-(z-oz)*s)/step,((z-oz)*c+(x-ox)*s)/step))},
+      floor(f){floors.push((x,z)=>{
+        const h=f(((x-ox)*c-(z-oz)*s)/step,((z-oz)*c+(x-ox)*s)/step)
+        return h==null?null:h*scale
+      })},
       sign(text,x,y,z,w,h,color,background=null,r=0){
         const map=canvasMap(Math.min(2048,Math.ceil(w/h*196)),196,(ctx,W,H)=>{
           if(background){ctx.fillStyle=background;ctx.fillRect(0,0,W,H)}
@@ -157,7 +161,7 @@ export function makeWorld(scene) {
         })
         return add(new T.PlaneGeometry(w,h),x,y,z,new T.MeshStandardMaterial({map,alphaTest:.42,roughness:.85,emissiveMap:map,emissive:0x444444}),r)
       },
-      finish(){scene.add(batch(group));group.scale.set(step,1/METRES,step);group.updateMatrix();return group}
+      finish(){scene.add(batch(group));group.scale.set(step,scale/METRES,step);group.updateMatrix();return group}
     }
   }
   return {kit,blocked,height,obstruct}

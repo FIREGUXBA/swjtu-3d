@@ -1,5 +1,7 @@
 import {walkX} from './promenade.js'
 import {zhixing} from './plan.js'
+import {promenade,lakeRoad,mall} from './library/site.js'
+import {libraryPoint} from './library/placement.js'
 import * as T from 'three'
 import {canvasMap,rng} from './kit.js'
 import {sunDir,wet} from './nature.js'
@@ -171,7 +173,7 @@ function tires(m,wheelbase,track,r) {
     for(let i=0;i<4;i++)m.box(0xc3c7cc,(track+.125)*s,r,z,.014,r*1.27,.049,pi*i/4)
   }
 }
-function car(col) {
+export function car(col) {
   const m=model()
   const {add,box,ball}=m
   add(loft([[.195,.81,1.99],[.323,.9,2.15],[.793,.918,2.17],[.959,.854,2.01]],20,.37),col)
@@ -302,14 +304,17 @@ function population(world) {
   const walk=(name,n,points,r=1.2,group=true)=>flow(name,'walk',n,1.23+rng0()*.27,points,r,group)
   const across=(a,b,z,r)=>[[a,z-r],[b,z-r],[b,z+r],[a,z+r]]
   const along=(x,a,b,r)=>[[x+r,a],[x+r,b],[x-r,b],[x-r,a]]
-  const avenue=(a,b,r)=>[[a,-62-a*.1-r],[b,-62-b*.1-r],[b,-62-b*.1+r],[a,-62-a*.1+r]]
+  const avenue=(a,b,r)=>{
+    const points=a< -100?[[a,-62-a*.1],[b,-62-b*.1]]:[[a,-67],...mall.slice(3,-1),[b,-62-b*.1]]
+    return [...points.map(([x,z])=>[x,z-r]),...points.reverse().map(([x,z])=>[x,z+r])]
+  }
   // North-south pedestrian mall, the library plaza and entrances to teaching.
   walk('银杏道',63,avenue(-34,364,3.9),4)
   walk('银杏道西段',14,avenue(-217,-124,1.5),2)
   flow('林荫道单车','bike',24,3.97,avenue(-28,361,2.12),3.3)
   flow('教学区小白龙','cart',6,4.45,avenue(-21,358,.87),2.6)
-  walk('图书馆台阶',10,along(0,-47,-23.6,4.8),3.4)
-  walk('图书馆广场',9,across(-19,19,-53,2),2)
+  walk('图书馆台阶',10,along(0,-47,-23.6,4.8).map(p=>libraryPoint(...p)),3.4)
+  walk('图书馆广场',9,across(-17,17,-53,2).map(p=>libraryPoint(...p)),2)
   walk('二教门廊',8,along(210,-78,-55.77,1.73))
   walk('机车博物园',8,across(419,480,-126.9,1.22))
   walk('南门北侧',8,across(500,531,-113-8.36*unit,.267),.6,false)
@@ -327,9 +332,9 @@ function population(world) {
   flow('虹桥骑行','bike',9,3.53,along(250,-1,91,1.47),2)
   walk('二号湖桥',7,along(184,26,76,1.18))
   walk('北湖桥',6,along(-206,51,87,1.11))
-  walk('图书馆对岸',24,[[-110,89.8],[-37,90.8],[5,83.8],[39,72.8],[86,64.8],[142,69.8],
-    [142,71],[86,66],[39,74],[5,85],[-37,92],[-110,91]],3)
-  walk('湖边',14,[[146,70],[201,69],[267,67],[310,72.6],[310,74],[267,68.1],[201,70],[146,71]],2)
+  const bankRoute=points=>[...points.map(([x,z])=>[x,z-.56]),...points.slice().reverse().map(([x,z])=>[x,z+.56])]
+  walk('图书馆对岸',24,bankRoute(promenade.filter(([x])=>x>=-110&&x<=142)),3)
+  walk('湖边',14,bankRoute(promenade.filter(([x])=>x>=142&&x<=312)),2)
   // Residential courtyards and cafeteria frontage.
   walk('三食堂',17,across(155,231,265,1.65))
   walk('天佑斋六栋',16,across(174,269,153.8,2.15))
@@ -350,8 +355,8 @@ function population(world) {
   flow('南门车道','car',4,5.93,[[544,-111.97],[511,-111.97],[405,-100.5],
     [405,-104.4],[515,-114.03],[544,-114.03]],3)
   flow('东门车道','car',6,7.33,[[53,-487.2],[380,-428.3],[380,-423.1],[53,-482.4]],5.3)
-  flow('扬华大道','car',10,6.8,[[-151,110.5],[-141,110],[140,108],[352,104],
-    [352,100],[140,104],[-141,106],[-151,106.5]],4.8)
+  const drive=lakeRoad.slice(1,-1)
+  flow('扬华大道','car',10,6.8,[...drive.map(([x,z])=>[x,z+2]),...drive.reverse().map(([x,z])=>[x,z-2])],4.8)
   flow('生活区摆渡车','cart',4,4.23,across(155,380,154,.85),2.4)
   const stops=[[-94,-222],...zhixing.slice(1,-2)]
   flow('东区校车','cart',6,5.27,[...stops.map(([x,z])=>[x,z-1.7]),...stops.slice().reverse().map(([x,z])=>[x,z+1.7])],4)

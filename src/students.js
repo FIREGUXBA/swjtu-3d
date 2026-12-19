@@ -1,6 +1,7 @@
 import * as T from 'three'
 import { METRES } from './scale.js'
 import { floorHeight } from './library/layout.js'
+import {libraryPoint,libraryYaw,libraryScale} from './library/placement.js'
 import { torso,looks,pants,skin,sneaker,loft,model } from './life.js'
 
 const u=1/METRES, pi=Math.PI, sides=[-1,1]
@@ -47,9 +48,10 @@ function jointed(index) {
 }
 
 function seating(){
+  const [lx,lz]=libraryPoint(0,-11)
   const rooms=[
     {x:186,z:285,floor:.10,actors:[]},
-    {x:0,z:-11,floor:floorHeight,actors:[]},
+    {x:lx,z:lz,floor:floorHeight*libraryScale,actors:[]},
     {x:210,z:-46,floor:.08,actors:[]}
   ]
   let n=0
@@ -58,10 +60,11 @@ function seating(){
     const work=task==='serve'
     const look=work?(n%2?1:5):styles[n%styles.length]
     const base=rooms[room].floor
+    if(room===1)[x,z]=libraryPoint(x,z)
     rooms[room].actors.push({
       x,z,base,task,look,accessory,phase:n*2.375,speed:.793+.071*(n%7),
       center:new T.Vector3(x,(base+.89)*u,z),
-      yaw:dir===1?0:pi,hip:work?.907:seat+.081,
+      yaw:(dir===1?0:pi)+(room===1?libraryYaw:0),hip:work?.907:seat+.081,
       trouser:pants[(3*n+2)%pants.length]
     })
     n++
@@ -182,7 +185,7 @@ export function addStudents(scene) {
     const tilt=nod+(work?.124:read?.291:eat?.236-.193*bite:.095+.17*sin(t*.623))
     const {head,body}=styles.get(look)
     facing.setFromAxisAngle(up,yaw)
-    transform.compose(point.set(x,base*u,z),facing,extent.setScalar(u))
+    transform.compose(point.set(x,base*u,z),facing,extent.setScalar(read?u*libraryScale:u))
     rot.setFromAxisAngle(delta.set(1,0,0),lean)
     hipFrame.compose(point.set(0,hip,0),rot,one).premultiply(transform)
     put(body,hipFrame)

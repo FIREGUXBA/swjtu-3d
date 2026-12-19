@@ -1,6 +1,8 @@
 import {eastLabels,eastSpots} from './east.js'
 import {housingLabels,housingSpots,housingViews} from './housing.js'
 import {southSpots} from './south.js'
+import {thirdCentre,thirdApproach} from './library/placement.js'
+import {observationDeck} from './library/site.js'
 
 const source=['校方总平面图','https://www.swjtu.edu.cn/xxgk/xydt.htm']
 const outside=(short,name,x,z,wx,wz,note,h=21,d=42)=>({
@@ -11,7 +13,7 @@ const outside=(short,name,x,z,wx,wz,note,h=21,d=42)=>({
 const teaching=[
  [0,'零',352,-39,352,-66,'从南门进入后，沿承唐路就能看到零教。再往湖边走是七号食堂。'],
  [1,'一',293,-23,293,-71,'两翼向湖边收拢，南侧临水，教学楼之间的小径通往虹桥。'],
- [3,'三',125,-13,125,-57,'前部是低层门厅，靠近湖的一面是高楼。沿步行道可到图书馆。'],
+ [3,'三',...thirdCentre,...thirdApproach,'前部是低层门厅，靠近湖的一面是高楼。沿停车场旁的临湖步道可到图书馆。'],
  [5,'五',195,-148,195,-101,'红砖外墙围合出狭长内院，南侧步道与四教校史博物馆相连。'],
  [6,'六',278,-144,278,-105,'沿知行路一侧可以看到东区实验楼，穿过步行大道对面是一教。'],
  [7,'七',351,-145,351,-110,'体量较小的方形院落，靠近机车博物园和竢实扬华碑。'],
@@ -20,7 +22,7 @@ const teaching=[
 ].map(([,label,...p])=>outside(label+'教',label+'号教学楼',...p,label==='三'?40:23,66))
 const publicPlaces=[
   outside('北湖','北湖 · 湖心岛',-305,46,-282,8,'在唐山钟旁的湖岸看北湖，沿岸向西可到北区生活街。',4,65),
-  outside('临湖观景台','犀湖 · 临湖观景台',-48,85,-48,87,'面向图书馆，沿着临湖栈道可以一路走到虹桥。',3,14),
+  outside('临湖观景台','犀湖 · 临湖观景台',...observationDeck,observationDeck[0],observationDeck[1]+2,'面向图书馆，沿着临湖栈道可以一路走到虹桥。',3,14),
   outside('体育馆','体育馆',36,153,30,122,'从临湖路朝体育馆走，可以看见椭圆屋面和门前台阶。',27,65),
   outside('双创中心','大学生创新创业教育中心',-88,149,-68,109,'沿主体育场边缘行走，能看到折线形屋顶和院落。',23,66),
   outside('六食堂','第六食堂',-157,-79,-157,-47,'扇形屋面紧挨九教与北湖之间的步道。',14,43),

@@ -2,7 +2,10 @@
 // Real Three.js, campus generation, collision grid and navigation. Only texture
 // decoding, canvas painting and the browser event targets are substituted.
 import {METRES,metresBetween,localUnits} from '../src/scale.js'
-import {floorHeight as deck,towerPoint,towerTurn,towerHeight} from '../src/library/layout.js'
+import {floorHeight as deck,towerPoint,towerTurn,towerHeight,sideCurve,wingPlan,arcPoint,canopy,floors,podiumCorner,podiumEdge,podiumEnd} from '../src/library/layout.js'
+import {shorePath,podiumPath,promenade,landingPath,northWalk} from '../src/library/site.js'
+import {sitePoint,thirdApproach,libraryPoint as lp,libraryPose,libraryXYZ,libraryLocal,libraryScale as scale,libraryYaw} from '../src/library/placement.js'
+import {stairPoint} from '../src/library/flank.js'
 import assert from 'node:assert/strict'
 import { statSync } from 'node:fs'
 import { registerHooks } from 'node:module'
@@ -92,12 +95,12 @@ console.log('PASS geometry:',meshes,'meshes,',triangles,'triangles,',plants,'pla
   bay.lighting(false)
   const visible=()=>{const shown=[];scene.traverseVisible(o=>{if(o.isMesh)shown.push(o.id)});return shown}
   const before=visible()
-  view.position.set(-18,4.8,20)
+  view.position.set(...libraryXYZ(-18,4.8,20))
   occlusion.hide(view.position)
   assert(visible().length<before.length,'Far campus should be occluded behind the wings')
   occlusion.restore()
   assert.deepEqual(visible(),before)
-  view.position.set(3,15,102);view.lookAt(0,7,0);view.updateMatrixWorld()
+  view.position.set(...libraryXYZ(3,15,115));view.lookAt(...libraryXYZ(0,7,0));view.updateMatrixWorld()
   const leaves=scene.children.filter(m=>m.isInstancedMesh&&m.material.map===maps.leaves&&!m.castShadow)
   const count=()=>leaves.reduce((n,m)=>n+m.count,0)
   bay.update(view,1,false)
@@ -130,20 +133,26 @@ console.log('PASS geometry:',meshes,'meshes,',triangles,'triangles,',plants,'pla
   assert.equal(maps.entranceLight.colorSpace,T.NoColorSpace)
   assert.equal(maps.plaza.colorSpace,T.SRGBColorSpace)
   assert.notEqual(maps.plaza,maps.bank)
+  assert.equal(maps.flank.colorSpace,T.SRGBColorSpace)
+  assert.notEqual(maps.flank,maps.plaza)
+  const facadeShader={uniforms:{},vertexShader:'#include <begin_vertex>',fragmentShader:'#include <opaque_fragment>'}
+  library.children.find(m=>m.material.name==='幕墙').material.onBeforeCompile(facadeShader)
+  assert.equal(facadeShader.uniforms.flank.value,maps.flank)
+  assert.match(facadeShader.fragmentShader,/textureLod\(flank,/)
   assert.equal(wall.material===roads.children.find(m=>m.material.vertexColors).material,false)
   const shader={uniforms:{},vertexShader:'#include <begin_vertex>',fragmentShader:'#include <opaque_fragment>'}
   wall.material.onBeforeCompile(shader)
   assert.equal(shader.uniforms.entranceLight.value,maps.entranceLight)
   assert.match(shader.fragmentShader,/visibilityAt\(p\+n/)
-  view.position.set(1.28,1,-43);view.lookAt(1.28,3,-22);view.updateMatrixWorld()
+  view.position.set(...libraryXYZ(1.28,1,-43));view.lookAt(...libraryXYZ(1.28,3,-22));view.updateMatrixWorld()
   assert(lakeBehindEntrance(view))
   bay.update(view,4,false);assert(hedge.visible)
   bay.setLow(true);bay.update(view,5,true);assert(!hedge.visible)
   names.forEach((m,i)=>assert.notEqual(m.material,materials[i]))
   bay.setLow(false);bay.update(view,6,false)
   names.forEach((m,i)=>assert.equal(m.material,materials[i]))
-  view.lookAt(57,1,-33);view.updateMatrixWorld();assert(!lakeBehindEntrance(view))
-  view.position.set(1.28,4.51,-29);view.lookAt(0,3,8);view.updateMatrixWorld();assert(!lakeBehindEntrance(view))
+  view.lookAt(...libraryXYZ(57,1,-33));view.updateMatrixWorld();assert(!lakeBehindEntrance(view))
+  view.position.set(...libraryXYZ(1.28,4.51,-29));view.lookAt(...libraryXYZ(0,3,8));view.updateMatrixWorld();assert(!lakeBehindEntrance(view))
   view.position.set(0,2,70);view.updateMatrixWorld();assert(!lakeBehindEntrance(view))
   bay.update(view,7,false);assert(!hedge.visible)
   console.log('PASS library entrance: scoped stone, glass and letters, hedge LOD and clear views past the wings')
@@ -180,7 +189,7 @@ console.log('PASS geometry:',meshes,'meshes,',triangles,'triangles,',plants,'pla
   assert(mirror.width*mirror.height<pixels&&passes===4)
   view.rotation.y+=.1;draw(80);assert.equal(passes,5)
   draw(96,false);assert.equal(mirror.width,1024);assert.equal(mirror.height,768)
-  view.rotation.y+=.08;draw(112,false);assert.equal(passes,6,'Preserve the original cache outside the pilot')
+  view.rotation.y+=.08;draw(112,false);assert.equal(passes,6,'Preserve the original cache outside the library bay')
   water.refresh();draw(128,false);assert.equal(passes,7)
   water.setLow(true);draw(144)
   const compact=mirror.width
@@ -275,56 +284,81 @@ function bump(dx,dz,reason) {
 }
 nav.tick(now+=25)
 const library=visit('图书馆')
-const [lane,,towards]=library.walk
-assert(lane>0&&lane===towards,'Start facing straight up the stairs beside the hedge')
-walk(lane,-36.45)
-assert(Math.abs(p.y*METRES-1.68-deck/2)<.07,'Halfway up the library steps')
-walk(lane,-18)
-assert(library.indoor(p.x,p.z) && Math.abs(p.y*METRES-1.68-deck)<.01)
-walk(lane,8);walk(0,10.3)
+const [lane]=libraryLocal(...library.walk),[towards]=libraryLocal(library.walk[2],library.walk[4])
+const walkLibrary=(x,z)=>walk(...lp(x,z)),libBlocked=(x,z)=>world.blocked(...lp(x,z))
+assert(lane>0&&Math.abs(lane-towards)<1e-6,'Start facing straight up the stairs beside the hedge')
+walkLibrary(lane,-36.45)
+assert(Math.abs(p.y*METRES-1.68-scale*deck/2)<.07,'Halfway up the library steps')
+walkLibrary(lane,-18)
+assert(library.indoor(p.x,p.z) && Math.abs(p.y*METRES-1.68-scale*deck)<.01)
+walkLibrary(lane,8);walkLibrary(0,10.3)
 assert(wet(p.x,p.z) && !library.indoor(p.x,p.z),'Terrace over lake')
-bump(0,1,'terrace railing')
+bump(Math.sin(libraryYaw),Math.cos(libraryYaw),'terrace railing')
 // Follow both flights around the landing, then walk under the same viewpoint.
 const terraceRoute=[[-6,6.5],[-9.575,6.5],[-11.85,6.5],[-11.85,7.9],[-9.575,7.9],[-7.35,7.9],[-7.35,4.55],[0,4.55]]
-walk(0,6.5)
+walkLibrary(0,6.5)
 for(const [i,point] of terraceRoute.entries()){
-  walk(...point)
+  walkLibrary(...point)
   const expected=[6.32,4.845,3.37,3.37,1.895,.42,.42,.42][i]
-  assert(Math.abs(p.y*METRES-1.68-expected)<.12,'Wrong terrace level at '+at())
+  assert(Math.abs(p.y*METRES-1.68-scale*expected)<.12,'Wrong terrace level at '+at())
 }
-assert(walkingWorld.height(0,4.55)===deck&&walkingWorld.height(0,4.55,.42)===.42)
-assert(walkingWorld.blocked(0,2.97,.42)&&!walkingWorld.blocked(0,2.97,deck),'Lower support obstructs upper terrace')
-assert(walkingWorld.blocked(0,6.15,.42)&&!walkingWorld.blocked(0,6.15,deck),'Lower rail obstructs upper terrace')
+assert(walkingWorld.height(...lp(0,4.55))===deck*scale&&walkingWorld.height(...lp(0,4.55),.42*scale)===.42*scale)
+assert(walkingWorld.blocked(...lp(0,2.97),.42*scale)&&!walkingWorld.blocked(...lp(0,2.97),deck*scale),'Lower support obstructs upper terrace')
+assert(walkingWorld.blocked(...lp(0,6.15),.42*scale)&&!walkingWorld.blocked(...lp(0,6.15),deck*scale),'Lower rail obstructs upper terrace')
 for(const s of [-1,1]){
   const curve=s<0?[[17.1,7.36],[20.9,9],[24.5,11],[28,13.45],[31.15,16.16],[34,19.2],[36.6,22.5],[38.9,26]]:
     [[16.55,9.02],[20.2,11.06],[23.63,13.45],[26.81,16.16],[29.71,19.17],[32.29,22.46],[34.54,25.99]]
   const walkToTower=[[0,4.55],[13.5,4.67],...curve,...[[39.6,28.4],[43,29.9],[47,30],[53.5,29],
     [63.1,25.6],[63.47,24.9],[59.9,14.8]].map(([x,z])=>[x-2.17*s,z])]
   for(const [x,z] of [...walkToTower,...walkToTower.slice().reverse()]){
-    walk(s*x,z)
-    assert(Math.abs(p.y*METRES-2.1)<.01,'Left the ground-floor promenade at '+at())
+    walkLibrary(s*x,z)
+    assert(Math.abs(p.y*METRES-1.68-.42*scale)<.01,'Left the ground-floor promenade at '+at())
   }
 }
-for(const point of terraceRoute.reverse())walk(...point)
-walk(0,6.5)
-assert(Math.abs(p.y*METRES-1.68-deck)<.01,'Did not return to the upper terrace')
+for(const point of terraceRoute.reverse())walkLibrary(...point)
+walkLibrary(0,6.5)
+assert(Math.abs(p.y*METRES-1.68-deck*scale)<.01,'Did not return to the upper terrace')
 console.log('PASS library: both flights, lower promenade beneath upper deck, return upstairs')
-walk(-lane,6.5);walk(-lane,-55)
+walkLibrary(-lane,6.5);walkLibrary(-lane,-55)
 assert(Math.abs(p.y*METRES-1.68)<.01,'Did not descend to the plaza')
 for(const z of [-41,-36,-31]){
-  assert(world.blocked(0,z)&&world.blocked(-12.25,z)&&world.blocked(12.25,z),'Stair planter and parapets')
-  assert(!world.blocked(-lane,z)&&!world.blocked(lane,z),'Clear routes on both sides of the planter')
+  assert(libBlocked(0,z)&&libBlocked(-12.25,z)&&libBlocked(12.25,z),'Stair planter and parapets')
+  assert(!libBlocked(-lane,z)&&!libBlocked(lane,z),'Clear routes on both sides of the planter')
 }
 for(const [z,y] of [[-39.025,deck/3],[-33.875,2*deck/3]]){
-  assert(!world.blocked(0,z),'Crossing between two planters')
-  for(const offset of [-.25,0,.25])assert(Math.abs(world.height(lane,z+offset)-y)<1e-5,'Flat landing')
+  assert(!libBlocked(0,z),'Crossing between two planters')
+  for(const offset of [-.25,0,.25])assert(Math.abs(world.height(...lp(lane,z+offset))-scale*y)<1e-5,'Flat landing')
 }
 console.log('PASS library: three stair flights, two landings, up one side and down the other via the reading room')
+
+{
+  const [tx,tz]=stairPoint(8.4)
+  assert(nav.pose(libraryPose([...stairPoint(-1.4),tx,7.9,tz]),true),'Clear approach to the side stair')
+  for(const [d,steps] of [[0,0],[2.4,12],[5.45,26],[8.4,38]]){
+    walkLibrary(...stairPoint(d))
+    const h=walkingWorld.height(...lp(...stairPoint(d)))
+    assert(Math.abs(h-scale*deck*steps/38)<.01,'Side stair landing height')
+    assert(Math.abs(p.y*METRES-1.68-h)<.08,'Walk onto each landing')
+  }
+  for(const d of [.15,1,2.4,4.3,5.45,7,8.4,9.12])for(const s of [-1,1]){
+    assert(libBlocked(...stairPoint(d,s*1.04)),'Both handrails must block sideways movement')
+    assert(!libBlocked(...stairPoint(d,s*.65)),'Clear width between handrails')
+  }
+  assert(libBlocked(...stairPoint(9.46)),'Closed upper door')
+  walkLibrary(...stairPoint(-1.4))
+  assert(Math.abs(p.y*METRES-1.68)<.01,'Back at ground level')
+  assert(nav.pose(libraryPose([59,-22.3,29,13.8,-21.5]),true),'Unobstructed view of side gallery')
+  console.log('PASS library: exterior stair to upper landing and back, clear gallery viewpoint')
+}
 
 // Probe the actual merged facade, not the generator's opening table. From the
 // lake the glass must sit behind the stone, with the two windows off axis.
 {
-  const building=scene.getObjectByName('图书馆')
+  // Probe the merged buffers in their authoring frame. The traversal tests
+  // above and the wall separation below use the actual campus transform.
+  const building=scene.getObjectByName('图书馆').clone()
+  building.position.set(0,0,0);building.rotation.set(0,0,0);building.scale.set(1,1/METRES,1)
+  building.updateMatrix();building.updateMatrixWorld(true)
   const ray=new T.Raycaster(new T.Vector3(),new T.Vector3(0,0,-1))
   const shafts=building.children.find(o=>o.material.name==='银灰柱身')
   const columns=[[-17.8,-21.8,-25.7,-29.3,-32.6,-35.7,-38.4],[17.5,21.3,25,28.3,31.3,34]]
@@ -351,7 +385,23 @@ console.log('PASS library: three stair flights, two landings, up one side and do
     const slit=s<0?7.5:6.5
     assert(depth(2.5,7.5)-depth(slit,7.5)>.25,'Recessed upper window')
     assert(depth(slit,12.5)-depth(2.5,12.5)>.25,'Offset vertical opening')
-    assert(world.blocked(...towerPoint(s,59.95,16.3)),'Tower footprint')
+    assert(libBlocked(...towerPoint(s,59.95,16.3)),'Tower footprint')
+    // Only one surface should be visible at the roof, terrace and fascia.
+    const [tx,tz]=towerPoint(s,55.12,19.73)
+    ray.set(new T.Vector3(tx,41/METRES,tz),new T.Vector3(0,-1,0))
+    const topHits=ray.intersectObject(building)
+    assert(topHits.length && topHits[1].distance-topHits[0].distance>.03,'Tower roof clears wall heads')
+    const {front}=wingPlan(s)
+    for(let i=1;i<front.length;i++){
+      const [x,z]=front[i], [u,v]=front[i-1]
+      const w=Math.hypot(x-u,z-v)
+      ray.set(new T.Vector3((x+u)/2+s*(z-v)*.12/w,32/METRES,(z+v)/2-s*(x-u)*.12/w),new T.Vector3(0,-1,0))
+      const hits=ray.intersectObject(building)
+      assert.equal(hits.filter(hit=>Math.abs(hit.point.y*METRES-floors[5])<.01).length,1,'Terrace covers glass heads')
+    }
+    const angle=.714, [ex,ez]=arcPoint(s,angle,44)
+    ray.set(new T.Vector3(ex,(canopy-.22)/METRES,ez),new T.Vector3(s*Math.sin(angle),0,-Math.cos(angle)))
+    assert.equal(ray.intersectObject(building).filter(hit=>hit.distance<1.7).length,1,'Single curved fascia')
     function surfaceZ(y){
       ray.ray.origin.set(s*42-2.17,y/METRES,35)
       ray.ray.direction.set(0,0,-1)
@@ -391,6 +441,15 @@ console.log('PASS library: three stair flights, two landings, up one side and do
     assert(entryDepth(19*s,12)<-27&&entryDepth(19*s,3)>-25,'Glazing recessed below the stone box')
     assert(entryDepth(25.35*s,8.62)>entryDepth(25.72*s,8.62)+.36,'Recessed square vents')
     assert(entryDepth(25.35*s,3)>-25.1,'Ground-floor passage under the stone box')
+    // Check both sides of the former slab joint and the angled window head.
+    const [start,end]=wingPlan(s).back
+    const x=14.43*s,windowZ=start[1]+(end[1]-start[1])*(x-start[0])/(end[0]-start[0])
+    for(const z of [-26.7,windowZ,-22.43,-20.34]){
+      ray.set(new T.Vector3(x,(deck+1)/METRES,z),new T.Vector3(0,-1,0))
+      const landing=ray.intersectObject(building).filter(hit=>Math.abs(hit.point.y*METRES-deck)<.01)
+      assert.equal(landing.length,1,`Single entrance landing surface at ${x},${z}`)
+    }
+    ray.ray.direction.set(0,0,1)
   }
   for(const z of [-23.12,-21.12,-19.12]){
     for(const x of [-4.53,-1.51,1.51,4.53]){
@@ -405,6 +464,97 @@ console.log('PASS library: three stair flights, two landings, up one side and do
   console.log('PASS library: paired portal columns, open slots, two lintels, recessed windows and vents')
   console.log('PASS library: open central gallery and recessed entrance bridge')
   console.log('PASS library: recessed tower windows, projecting balconies and glass rails')
+  // The two narrow stacks face out across the car park, perpendicular to
+  // the independently checked holes in the lake screen.
+  function sideDepth(z,y){
+    const [u,v]=towerPoint(1,72,z)
+    ray.set(new T.Vector3(u,y/METRES,v),new T.Vector3(-Math.cos(towerTurn),0,Math.sin(towerTurn)))
+    return ray.intersectObject(building)[0]
+  }
+  // Look straight into the tower return above and below the curved eave.
+  for(const y of [33,38])for(const x of [61.93,62.31]){
+    const [u,v]=towerPoint(1,x,5.62)
+    ray.set(new T.Vector3(u,y/METRES,v),new T.Vector3(Math.sin(towerTurn),0,Math.cos(towerTurn)))
+    const hits=ray.intersectObject(building)
+    assert.equal(hits.filter(hit=>Math.abs(hit.distance-1)<.01).length,1,'Single stone face at tower return')
+  }
+  for(const y of [36.5,32.3,28.1,21]){
+    const wall=sideDepth(14.4,y)
+    for(const z of [15.82,11.69]){
+      const pane=sideDepth(z,y)
+      assert.equal(pane.object.material.name,'幕墙')
+      assert(pane.distance>wall.distance+.25,'Recessed side light')
+    }
+  }
+  // Sample the centre of three bays along the new bow, below the tower slots.
+  for(const t of [.1925,.4675,.7975]){
+    const [x,z]=podiumEdge(t),[u,v]=podiumEdge(t+.001)
+    const normal=new T.Vector3(v-z,0,x-u).normalize()
+    const hit=y=>{
+      ray.set(new T.Vector3(x,y/METRES,z).addScaledVector(normal,-5),normal)
+      return ray.intersectObject(building)[0]
+    }
+    const pane=hit(10.2),wall=hit(16.9)
+    assert.equal(pane.object.material.name,'幕墙')
+    assert(Math.abs(wall.distance-5)<.04&&pane.distance>wall.distance+.21,'Recessed glazing on the podium curve')
+    assert(hit(21).distance>pane.distance+4,'Projecting podium')
+  }
+  function roof(t,offset){
+    const [x,z]=sideCurve(t,offset)
+    ray.set(new T.Vector3(x,40,z),new T.Vector3(0,-1,0))
+    return ray.intersectObject(building)[0].point.y*METRES
+  }
+  assert(roof(.18,-3.45)>36,'Shelter the last glazed bay')
+  for(const t of [.35,.48,.64,.74]){
+    assert(roof(t,1)>36&&roof(t,-8.5)>36,'Both sides of the roof aperture')
+    for(const offset of [-1,-3.45,-6])assert(Math.abs(roof(t,offset)-30.5)<.01,'Open roof bays behind the curved eave')
+  }
+  for(const z of [12.3,13.2,14,16.7,19.95,21.3]){
+    const [x,v]=towerPoint(1,63.19,z)
+    ray.set(new T.Vector3(x,.45/METRES,v),new T.Vector3(0,1,0))
+    const overhead=ray.intersectObject(building)[0]
+    if(z>podiumEnd+2.4)assert(!overhead,'Open sky at the lake end of the passage')
+    else assert(overhead.point.y*METRES>5.5,'Clear promenade beneath the side landing')
+  }
+  function linkX(y){
+    ray.set(new T.Vector3(42,y/METRES,-22),new T.Vector3(-1,0,0))
+    return ray.intersectObject(building)[0].point.x
+  }
+  assert(linkX(3)>28&&linkX(6.2)>29&&linkX(8.45)<19,'Open gallery above ground-floor windows')
+  assert(linkX(11.2)>linkX(14)+.08&&linkX(18.8)>linkX(14)+.08,'Bridge window reveals')
+  assert(linkX(28.31)>29.6,'Canopy reaches the outside of the gallery')
+  for(const x of [23.32,25.44,27.56,29.68]){
+    ray.set(new T.Vector3(x,28.4/METRES,-24),new T.Vector3(0,0,1))
+    const wall=ray.intersectObject(building).find(hit=>hit.object.material.name==='幕墙')
+    ray.set(new T.Vector3(x,26/METRES,wall.point.z-.08),new T.Vector3(0,1,0))
+    assert(Math.abs(ray.intersectObject(building)[0].point.y*METRES-27.96)<.01,'Each canopy beam reaches the curtain wall')
+  }
+  console.log('PASS library: twin window stacks, dark podium, roof apertures and glazed side link')
+}
+
+{
+  const teaching=scene.getObjectByName('3 教'),spot=visit('三教')
+  const across=new T.Vector3(1,0,0).applyQuaternion(teaching.quaternion).negate()
+  const [x,z]=lp(...podiumCorner),[sx,sz]=lp(...stairPoint(0))
+  const ray=new T.Raycaster(new T.Vector3(x,2,z),across)
+  const gap=ray.intersectObject(teaching)[0].distance*METRES
+  assert.deepEqual(teaching.position.toArray(),[125,0,-13])
+  assert.equal(teaching.rotation.y,Math.PI)
+  const wing=scene.getObjectByName('图书馆')
+  assert(gap>71&&gap<76&&wing.rotation.y<-.24&&wing.rotation.y>-.29,'Wall clearance and library angle')
+  assert(Math.abs(wing.scale.x-.85)<.001&&Math.abs(wing.scale.y*METRES-wing.scale.x)<1e-5)
+  assert(Math.hypot(x-sx,z-sz)<1.3,'Side stair starts flush with the podium corner')
+  assert.deepEqual(spot.walk.slice(0,2),thirdApproach)
+  assert(Math.hypot(teaching.position.x-spot.pin[0],teaching.position.z-spot.pin[2])<.01)
+  for(const route of [shorePath,podiumPath,landingPath,northWalk,promenade.filter(([x])=>x>=-141&&x<=201),
+    [sitePoint(34,-59),sitePoint(34,15)]]){
+    const [a,b]=route[0],[u,v]=route[1]
+    assert(nav.pose([a,b,u,1.7,v],true),'Clear start at '+route[0])
+    for(const point of route.slice(1))walk(...point)
+  }
+  assert(wet(-138,69)&&!wet(-138,60)&&wet(80,40)&&!wet(80,58),'Lake narrows towards both bridges')
+  assert(!wet(82,33)&&wet(82,28.5)&&wet(82,39),'Grove separated from the bank')
+  console.log('PASS library site: parking, two shores and side approaches, wall clearance',gap.toFixed(1),'m')
 }
 
 for(const name of ['七号食堂','南区网球场']){
@@ -497,8 +647,8 @@ for(const path of longWalks){
   assert(!byLibrary(nav,p))
   walk(...a)
   assert(byLibrary(nav,p))
-  walk(lane*side,-55)
-  walk(lane*side,-18)
+  walkLibrary(lane*side,-55)
+  walkLibrary(lane*side,-18)
   assert(!byLibrary(nav,p))
   visit('馆前广场','view')
   assert(!byLibrary(nav,p))
@@ -610,8 +760,8 @@ console.log('PASS close/far branches, petal coverage,',spring.group.userData.tre
 spring.set(false)
 assert(!rain.visible)
 for(const sign of [-1,1]){
-  const x=21.72*sign
-  for(let z=-52;z< -26;z+=.075){
+  for(let v=-48;v< -27;v+=.075){
+    const [x,z]=lp(21.72*sign,v)
     assert(!world.blocked(x,z)&&!wet(x,z))
   }
 }

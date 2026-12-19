@@ -1,5 +1,6 @@
 import {fitParts,METRES} from './scale.js'
 import {floorHeight} from './library/layout.js'
+import {libraryXYZ,libraryScale,libraryYaw} from './library/placement.js'
 import * as T from 'three'
 import {rng,canvasMap} from './kit.js'
 
@@ -123,6 +124,10 @@ export function indoorDetails(world){
       for(const dz of [-.61,.61])for(const t of [-.8,0,.8])ao(dx*s+t,floorHeight+.026,z+dz,.77,.63)
     }
     for(let j=0;j<6;j++)ao(12.45*s,floorHeight+.02,-1.8-j*3.85,4.5,7.2)
+  }
+  for(const part of k.group.children){
+    part.position.set(...libraryXYZ(...part.position.toArray()))
+    part.rotation.y+=libraryYaw;part.scale.multiplyScalar(libraryScale)
   }
   for(let row=0;row<9;row++)
     for(const x of [-5.88,-4.18,-2.48,-.96,.96,2.48,4.18,5.88])ao(210+x,.092,-43.55-row*.86,1.99,1.42)

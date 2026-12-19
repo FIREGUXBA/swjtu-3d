@@ -4,6 +4,7 @@ import {rng} from '../kit.js'
 import {METRES} from '../scale.js'
 import {columnOffset,walkHeight,wingPlan} from './layout.js'
 import {stairProfile} from './stairs.js'
+import {libraryMatrix,libraryLocal,libraryScale} from './placement.js'
 
 const {cos,sin,PI}=Math
 const polar=(p,a,r,h)=>new T.Vector3(p.x+r*cos(a),p.y+h,p.z+r*sin(a))
@@ -133,7 +134,7 @@ export function lakeTrees(scene,map){
   const trees=[[],[]],obj=new T.Object3D(),details=[]
   function replace({x,z,w,h,ang,type,bush}){
     const side=Math.abs(x)
-    if(bush||!((side<45&&z>55&&z<99)||(side>63&&side<82&&z>12&&z<24)))return false
+    if(bush||!((side<48&&z>44&&z<73)||(x>41&&x<68&&z>2&&z<21)||(x< -53&&x> -71&&z> -27&&z< -7)))return false
     obj.position.set(x,0,z);obj.scale.set(w,h,w);obj.rotation.y=ang;obj.updateMatrix()
     trees[Number(type===1)].push(obj.matrix.clone())
     return true
@@ -154,14 +155,16 @@ export function lakeTrees(scene,map){
     })
     const beds=new T.Mesh(flowerBeds(),foliage)
     const hedge=new T.Mesh(entranceHedges(),foliage)
+    for(const mesh of [beds,hedge])mesh.applyMatrix4(libraryMatrix)
     hedge.name='馆前花池枝叶'
     scene.add(beds,hedge)
     const frustum=new T.Frustum(),projection=new T.Matrix4(),bound=new T.Sphere()
     return (camera,t,sunset,low)=>{
       time.value=t;dusk.value=sunset
       const {x,y,z}=camera.position
-      beds.visible=y<34&&Math.abs(x)<103&&z<115&&z>-30
-      hedge.visible=!low&&x*x+y*y+(z+36)**2<52**2
+      const [u,v]=libraryLocal(x,z)
+      beds.visible=y<34&&Math.abs(u)<103&&v<115&&v>-30
+      hedge.visible=!low&&u*u+(y/libraryScale)**2+(v+36)**2<52**2
       frustum.setFromProjectionMatrix(projection.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse))
       for(const {mesh,matrices} of details){
         let n=0

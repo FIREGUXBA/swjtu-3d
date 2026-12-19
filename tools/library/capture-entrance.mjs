@@ -6,7 +6,8 @@ import {texturePath} from './output.mjs'
 
 const require=createRequire(import.meta.url)
 const {chromium}=require(process.env.PLAYWRIGHT_PATH||'playwright')
-const url=new URL('?library=entrance&baseline',process.argv[2]||'http://127.0.0.1:5174/')
+const url=new URL('/',process.argv[2]||'http://127.0.0.1:5174/')
+const flank=process.argv.includes('--flank')
 if(!['localhost','127.0.0.1','[::1]'].includes(url.hostname))throw Error('Use the local Vite server')
 const browser=await chromium.launch({channel:process.env.CHROME_CHANNEL||'chrome'})
 try{
@@ -18,13 +19,16 @@ try{
   })
   await page.goto(url.href)
   await page.waitForFunction(()=>window.probe)
-  const image=await page.evaluate(()=>{
+  const image=await page.evaluate(async flank=>{
     const {T,scene,renderer,camera,canvas}=window.probe
-    scene.getObjectByName('图书馆').visible=false
+    const library=scene.getObjectByName('图书馆')
+    library.visible=false
     for(const obj of scene.children)if(obj.isWater||(obj.userData.dynamic&&obj.name!=='图书馆前花径'))obj.visible=false
     const target=new T.WebGLCubeRenderTarget(512,{type:T.HalfFloatType})
     const cube=new T.CubeCamera(.1,1500,target)
-    cube.position.set(0,5,-29)
+    const {libraryXYZ}=await import('/src/library/placement.js')
+    cube.position.set(...libraryXYZ(...(flank?[57,7,-2]:[0,5,-29])))
+    cube.quaternion.copy(library.quaternion)
     cube.update(renderer,scene)
     const mat=new T.ShaderMaterial({
       uniforms:{env:{value:target.texture}},
@@ -41,7 +45,7 @@ try{
     renderer.setPixelRatio(1);renderer.setSize(1536,768,false)
     renderer.render(quad,camera)
     return canvas.toDataURL('image/webp',.9)
-  })
+  },flank)
   if(!image.startsWith('data:image/webp;'))throw Error('Expected a WebP panorama')
-  await writeFile(texturePath('entrance/glass-environment.webp'),Buffer.from(image.split(',')[1],'base64'))
+  await writeFile(texturePath((flank?'flank':'entrance')+'/glass-environment.webp'),Buffer.from(image.split(',')[1],'base64'))
 }finally{await browser.close()}

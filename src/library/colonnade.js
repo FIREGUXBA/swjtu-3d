@@ -147,7 +147,7 @@ function screen({part,w},bottom,top){
 
 function soffit({part,w},{strip,at},stainless){
   const y=floors[5]-.98
-  strip(y+.49,.98,-.04,2.94,'#d6d8d3')
+  strip(y+.49,.98,0,2.94,'#d6d8d3')
   strip(y+.49,.98,2.94,3.015,ivory)
   strip(y+.94,.09,2.94,3.04,stainless)
   for(const n of [1.17,2.27])strip(y-.008,.016,n-.011,n+.011,'#899292')

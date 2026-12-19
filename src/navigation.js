@@ -19,7 +19,6 @@ export function navigation(camera,canvas,world,onChange,scene){
   const ray=new T.Raycaster(), screen=new T.Vector2(), ground=new T.Plane(v(0,1,0),0)
   const desired={yaw:0,pitch:0,zoom:0,x:0,z:0}
   let walking=false,id=0,radius=1,yaw=0,pitch=0,goal=null,tween=null,bookmark=null
-  let preview=null
   let crouch=0,rising=false
   let vx=0,vz=0,previousTime=null,opacity=1,toastTimer,tapTime=-Infinity
   camera.rotation.order='YXZ'
@@ -144,10 +143,6 @@ export function navigation(camera,canvas,world,onChange,scene){
     return true
   }
   function travel(end,instant){
-    if(import.meta.env?.DEV){
-      preview?.()
-      preview=end.onLeavePreview??null
-    }
     const start=snapshot(),a=start.pos,b=end.pos,d=a.distanceTo(b)
     const turn=deltaAngle(start.yaw,end.yaw)
     const angle=hypot(turn,end.pitch-start.pitch)
@@ -191,10 +186,10 @@ export function navigation(camera,canvas,world,onChange,scene){
     bookmark=!instant&&!walk&&current.walk&&index===current.id?current:null
     travel(next,instant)
   }
-  function pose(point,instant=false,from){
+  function pose(point,instant=false){
     if(!point||![5,6].includes(point.length)||!point.every(Number.isFinite))return false
     const [x,z]=point
-    const h=world.height(x,z,from)
+    const h=world.height(x,z)
     if(blocked(x,z,h))return false
     bookmark=null
     travel(preset(id,true,point,h),instant)
@@ -272,7 +267,7 @@ export function navigation(camera,canvas,world,onChange,scene){
     desired.z=clamp(desired.z+dz,-500,355)
   }
   function tilt(delta){
-    desired.pitch=clamp(desired.pitch+delta,-1.54,walking||preview?1.54:-.015)
+    desired.pitch=clamp(desired.pitch+delta,-1.54,walking?1.54:-.015)
   }
   const has=key=>Number(keys.has(key))
   function moving(){
@@ -446,10 +441,5 @@ export function navigation(camera,canvas,world,onChange,scene){
     get walking(){return walking},get id(){return id},
     get flying(){return !!tween},get moving(){return moving()},
     get center(){return walking?p:target},get radius(){return radius}}
-  if(import.meta.env?.DEV)nav.orbit=(index,pos,center,onLeavePreview)=>{
-    const delta=pos.clone().sub(center),r=delta.length()
-    travel({id:index,walk:false,offset:0,pos,center,r,onLeavePreview,
-      yaw:Math.atan2(delta.x,delta.z),pitch:-Math.asin(delta.y/r)},true)
-  }
   return nav
 }

@@ -3,10 +3,11 @@ import {fitParts,METRES} from '../scale.js'
 import {buildTerrace,terracePaving} from './terrace.js'
 import {buildLakeWalk} from './walk.js'
 import {buildColonnadeBay,column} from './colonnade.js'
-import {floorHeight as level,floors,axis,towerHeight,towerPoint,towerScale,towerTurn,wingPlan} from './layout.js'
+import {floorHeight as level,floors,axis,towerHeight,towerPoint,towerScale,towerTurn,wingPlan,signReturnX,signReturnZ} from './layout.js'
 import {buildHall} from './hall.js'
 import {buildRoof} from './roof.js'
 import {buildPlazaStairs} from './stairs.js'
+import {buildFlank,sideTower} from './flank.js'
 import * as THREE from 'three'
 
 // The centre of the lake elevation is (0, 0). The plaza is on the negative Z side.
@@ -146,16 +147,19 @@ function buildTower({box:B,cylinder:C,block,group,mat},s,glass,balustrade){
   }
 
   // Recessed stair core and the two ribs either side of the landings.
-  const height=top-3.75
-  B(58.57*s,height/2,15.3,7.48,height,10.8,shadow)
-  B(59.95*s,height/2,21.36,5.44,height,1.44,'#707c82')
+  const height=top-(s>0?4.15:3.75)
+  // Carry the dark roof finish above the intersecting wall and rib heads.
+  const coreTop=height+.12
+  B(s>0?58.36:-58.57,coreTop/2,15.3,s>0?7.06:7.48,coreTop,10.8,shadow)
+  if(s>0)B(59.2,height/2,21.34,3.94,height,1.48,'#707c82')
+  else B(-59.95,height/2,21.36,5.44,height,1.44,'#707c82')
   const endWall=s<0?17.66:20.58
   const length=endWall-9.9,mid=9.9+length/2
   B(54.75*s,height/2,mid,.4,height,length,pale)
   for(let i=1;i<21;i++)B(54.55*s,height*i/21,mid,.024,.026,length,'#a6a8a5')
   for(let i=1;i<length;i++)B(54.55*s,height/2,9.9+i,.026,height,.014,'#acafaa')
   B(55.32*s,height/2,19.67,1.05,height,1.55,'#c3c6c3')
-  B(55.19*s,height/2,20.58,.82,height,.44,pale)
+  B(55.19*s,(height-.08)/2,20.58,.82,height-.08,.44,pale)
   B(55.38*s,height/2,20.83,.075,height,.09,trim)
   if(s<0)for(let i=0;i<7;i++){
     const y=height*i/7
@@ -175,7 +179,19 @@ function buildTower({box:B,cylinder:C,block,group,mat},s,glass,balustrade){
     B(56.2*s,y+1.91,20.815,1.86,.07,.1,trim)
   }
 
-  // The outside elevation steps back into an uninterrupted strip of side lights.
+  if(s>0)sideTower({B,C,glass,top,height})
+  else oppositeSide({B,C,block,glass,pale,height,top})
+  for(const part of group.children.slice(first)){
+    const [x,z]=towerPoint(s,s*part.position.x,part.position.z)
+    part.position.set(x,part.position.y,z)
+    part.rotation.y=s*towerTurn
+    part.scale.x*=towerScale
+  }
+}
+
+function oppositeSide({B,C,block,glass,pale,height,top}){
+  const s=-1
+  // The opposite tower retains the narrow landing windows.
   for(const [z,d,x] of [[11.78,3.76,62.67],[19.25,5.69,62.75]]){
     B((x-.25)*s,height/2,z,.5,height,d,pale)
     for(let j=1;j<21;j++)B(x*s,height*j/21,z,.025,.027,d,'#9da4a4')
@@ -198,12 +214,6 @@ function buildTower({box:B,cylinder:C,block,group,mat},s,glass,balustrade){
     for(const z of [11,15.5,20.1])C(s*x,height+1.23,z,.17,.17,2.46,silver,12)
     B(x*s,(top-1.3)/2,3.8,.46,top-1.3,.49,trim)
     block(...towerPoint(s,x,3.8),.46*towerScale,.49,s*towerTurn)
-  }
-  for(const part of group.children.slice(first)){
-    const [x,z]=towerPoint(s,s*part.position.x,part.position.z)
-    part.position.set(x,part.position.y,z)
-    part.rotation.y=s*towerTurn
-    part.scale.x*=towerScale
   }
 }
 
@@ -304,8 +314,10 @@ export function buildLibrary(kit) {
   }
   function face(side,bay,lake) {
     const {w,part}=side
+    // Terminate the upper mullions and glass inside the terrace slab.
+    const head=floors[5]-(lake?.15:0)
     for(let f=0; f<5;f++) {
-      const band=floors[f],h=floors[f+1]-band
+      const band=floors[f],h=Math.min(floors[f+1],head)-band
       const glazingIndex=f===4?3:f===0?0:1+(f+bay)%2
       part(band+h/2,h,.32,glass[glazingIndex],-.14,w+.13)
       part(band+.25,.5,.46,porcelain,0,w+.09)
@@ -316,16 +328,17 @@ export function buildLibrary(kit) {
         part(band+h-.19,.38,.48,porcelain,0,w+.09)
       }
     }
-    part(15.25,30.5,.62,silver,0,.19,0)
-    part(15.25,30.5,.48,porcelain,.02,.092)
+    part(head/2,head,.62,silver,0,.19,0)
+    part(head/2,head,.48,porcelain,.02,.092)
   }
-  function plazaBay({part,w},bay){
+  function plazaBay({part,w},bay,count=5){
     // On the convex side the structural columns are behind the glass.
     // Thin vertical mullions cross the windows, leaving continuous spandrels.
-    for(let f=0;f<5;f++){
+    for(let f=0;f<count;f++){
       // The first bay turns inward behind the recessed entrance wing.
       if(!bay&&(f===1||f===2))continue
-      const y=floors[f],h=floors[f+1]-y
+      // The first ground-floor window terminates inside the sign landing.
+      const y=floors[f],h=floors[f+1]-y-(!bay&&!f?.12:0)
       part(y+h/2,h,.28,glass[f?3:0],-.13,w+.11)
       part(y+.37,.74,.38,'#acb7b9',-.075,w+.095)
       part(y+.81,.14,.34,trim,-.025,w+.095)
@@ -346,10 +359,16 @@ export function buildLibrary(kit) {
       const plaza = s>0?ribbon(...e,...d):ribbon(...d,...e)
       face(lake,i,true)
       buildColonnadeBay(kit,{side:lake,bay:i,s,level,stainless,balustrade,offset,last:front.length-2})
-      plazaBay(plaza,i)
+      plazaBay(plaza,i,s>0&&i>=5?3:5)
       lake.barrier(-1.15,2.5,lake.w+.3)
       plaza.barrier(-1.15,2.5,plaza.w+.3)
-      slab([a,b,e,d],level,.25,porcelain)
+      // Cut the landing out of the first bay along the sloping facade.
+      const plan=[a,b,e]
+      if(i===0){
+        const x=s*signReturnX,z=d[1]+(e[1]-d[1])*(x-d[0])/(e[0]-d[0])
+        plan.push([x,z],[x,signReturnZ],[d[0],signReturnZ])
+      }else plan.push(d)
+      slab(plan,level,.25,porcelain)
       slab([a,b,e,d],.1,.64,granite)
     }
     buildLakeWalk(kit,{s,front,offset,ribbon,slab,stainless,balustrade,paving})
@@ -360,10 +379,11 @@ export function buildLibrary(kit) {
     for(let i=1;i<end.length;i++){
       const edge=s>0?ribbon(...end[i-1],...end[i]):ribbon(...end[i],...end[i-1])
       edge.barrier(-.35,.84)
-      face(edge,i,i===3)
+      if(s<0||i!==1)face(edge,i,i===3)
     }
   }
   buildRoof(kit,{ribbon,slab,glass,stainless})
+  buildFlank(kit,{ribbon,slab,glass,stainless})
 
   buildPlazaStairs(kit,stainless)
   const TAU = Math.PI*2

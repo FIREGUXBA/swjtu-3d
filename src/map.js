@@ -1,6 +1,7 @@
 import {longWalks,walkX} from './promenade.js'
 import {mainRoad,perimeter,zhixingZ,contextRoads} from './plan.js'
-import {lakeLine,island,inlet,streams} from './nature.js'
+import {lakeLine,islands,inlet,streams} from './nature.js'
+import {promenade,lakeRoad,mall,parking,sitePaths,thirdForecourt,sideCourt,rearSteps,plazaOutline} from './library/site.js'
 import {spots} from './spots.js'
 import {northRoads} from './north.js'
 import {METRES,localUnits} from './scale.js'
@@ -65,14 +66,14 @@ export function chart(canvas,camera,nav,full,viewport){
   c.fillStyle='#c6dfbe';c.fill()
   line(perimeter,'#8bb191',2.25)
   for(const road of contextRoads)line(road,'#f6f5ed',8)
-  for(const shape of [lakeLine,inlet,...streams,island]){
+  for(const shape of [lakeLine,inlet,...streams,...islands]){
     c.beginPath();shape.forEach(p=>c.lineTo(p.x,p.z));c.closePath()
-    c.fillStyle=shape===island?'#95b589':'#86c4d2';c.fill()
+    c.fillStyle=islands.includes(shape)?'#95b589':'#86c4d2';c.fill()
   }
   const r='#fffdf6'
   for(const [points,width] of northRoads)line(points,r,width)
   line([[-370,325],[566,325]],r,11)
-  line([[-375,116],[-141,108],[140,106],[369,102]],r,10)
+  line(lakeRoad,r,10)
   line(mainRoad,r,9)
   line([[334,104],[334,37],[350,30],[350,21]],r,6)
   line([[397,-19],[424,1],[461,25]],r,5)
@@ -83,7 +84,7 @@ export function chart(canvas,camera,nav,full,viewport){
     line([[walkX(side,start),start],[walkX(side,end),end]],'#91b775',10)
     line([[walkX(side,start),start],[walkX(side,end),end]],r,4)
   }
-  line([[-262,-36],[515,-113],[554,-113]],r,15)
+  line([...mall,[515,-113],[554,-113]],r,15)
   line([[-244,-38],[-285,-34],[-346,-44],[-394,-64]],r,6)
   line([[90,-452],[95,-478],[387,-425]],r,14)
   const a=Math.atan2(43,235)
@@ -96,9 +97,15 @@ export function chart(canvas,camera,nav,full,viewport){
   line([[407,325],[412,260],[416,203],[405,145],[355,101]],r,7)
   line([[411,178],[444,149],[568,145],[575,201],[568,314]],r,7)
   line([[137,304],[128,315],[114,318],[111,354]],r,11)
-  for(const x of [70,158,170,251,330,-117,-195])line([[x,x<0?-119:zhixingZ(x)],[x,19]],r,6)
-  for(const x of [184,259,-206])line([[x,x===-206?-37:-76],[x,125]],r,x===259?19:6)
-  for(const x of [-140,137])line([[x,105],[x,325]],r,9)
+  for(const x of [70,158,170,251,330,-117,-195])line([[x,x<0?-119:zhixingZ(x)],[x,[70,158,170].includes(x)?-62-.1*x:19]],r,6)
+  for(const x of [184,259,-206])line([[x,x===-206?-37:x===184?31:-76],[x,125]],r,x===259?19:6)
+  for(const area of [thirdForecourt,sideCourt,rearSteps,parking,plazaOutline]){
+    c.beginPath();area.forEach(([x,z])=>c.lineTo(x,z));c.closePath()
+    c.fillStyle=area===parking?'#a2aaa7':'#e5dfd1';c.fill()
+  }
+  for(const [path,width] of sitePaths)line(path,r,width)
+  line(promenade,r,4.5)
+  for(const x of [-140,137])line([[x,x<0?105:92],[x,325]],r,9)
   for(const [a,b] of [[-358,-148],[147,397]]){
     for(const z of [154,219,265,303])line([[a,z],[b,z]],r,6)
   }
@@ -114,7 +121,6 @@ export function chart(canvas,camera,nav,full,viewport){
     c.restore()
   }
   for(const [x,z,a,b] of [[92,244,61,77],[-111,258,30,57],[526,186,61,38]])rect(x,z,a,b,'#83ac93')
-  rect(0,-55,93,46,'#e5dfd1')
   c.drawImage(roofs(),-720,-530,1400,950)
   c.restore()
   const xy=(x,z)=>[w/2+(x-ctr.x)*s,h/2+(z-ctr.z)*s]

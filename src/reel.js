@@ -1,4 +1,5 @@
 import {walkX} from './promenade.js'
+import {libraryXYZ} from './library/placement.js'
 // Dev-only. Same material, lighting, room state and geometry as the viewer.
 import * as T from 'three'
 import {METRES as m} from './scale.js'
@@ -24,7 +25,7 @@ export async function reel({renderer,camera,nav,frame,lighting,home,room,changeS
     [16,60,[99.45,eye,-117.9],[95.97,eye,-119.7],[97,1.25,-125],[97,1.26,-124]],
     [15,72,[walkX(1,-78),h,-78],[walkX(1,-85),h,-85],[walkX(1,-96),2.11,-96],[walkX(1,-103),2.77,-103]],
     [9,60,[246.25,eye,180.13],[247.48,eye,180.22],[249.5,.92,179.69],[248.4,.701,179.37]],
-    [0,60,[38,24,108],[6,14,93],[2,3.5,2],[0,4.7,-1]]
+    [0,60,...[[38,24,108],[6,14,93],[2,3.5,2],[0,4.7,-1]].map(p=>libraryXYZ(...p))]
   ]
   const from=new T.Vector3(),to=new T.Vector3(),target=new T.Vector3()
   const mix=(a,b,t)=>from.fromArray(a).lerp(to.fromArray(b),t)

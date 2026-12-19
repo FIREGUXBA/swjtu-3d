@@ -2,6 +2,7 @@ import {creek,branch,perimeter} from './plan.js'
 import * as T from 'three'
 import {Water} from 'three/addons/objects/Water.js'
 import { canvasMap, rng } from './kit.js'
+import {libraryPoint} from './library/placement.js'
 import skyURL from './assets/sky.jpg'
 import treeURL from './assets/trees.webp'
 import soilURL from './assets/aerial_grass_rock.webp'
@@ -23,21 +24,34 @@ export async function assets(){
   return {sky,trees,soil,pave,road}
 }
 const bank=[
- [-357,11],[-325,-9],[-293,-10],[-278,4],[-260,29],[-242,61],[-208,65],[-158,62],[-118,47],[-81,22],[-62,19],
- [-48,10],[-32,3],[-16,-1],[0,-1],[16,-1],[32,3],[48,10],[62,19],[78,24],[114,33],[155,38],[204,39],[245,35],[283,32],[310,40],[334,48],[345,58],[351,78],[339,73],[325,62],[308,58],[270,54],[233,58],[205,57],[170,60],[127,57],[86,54],[58,57],[22,67],[-23,79],[-62,82],[-123,81],[-175,78],[-232,80],[-269,87],[-301,102],[-339,95],[-361,76],[-376,39]
+ [-357,11],[-325,-9],[-293,-10],[-278,4],[-260,29],[-242,61],[-208,65],[-174,65],
+ // Narrow neck beneath the trees, then the sloping edge below Teaching 8.
+ [-156,67],[-140,64],[-122,55],[-111,37],[-99,18],[-84,6],[-69,-4],[-62,-11],
+ // The curved walk and two platforms overhang the water.
+ ...[[-65,20],[-48,10],[-32,3],[-16,-1],[0,-1],[16,-1],[32,3],[48,10],[59,20]].map(p=>libraryPoint(...p)),
+ // Wooded point behind the stair, two coves and the lawn behind Teaching 3.
+ [43,13],[48,18],[54,16.8],[58,12.6],[63,13.7],[67,19.5],[69,26],[75,29],[79,25],
+ [87,26.7],[92,30.5],[98,37],[109,39],[122,43],[137,45],[150,44],[162,42],
+ [175,39],[184,39],[204,39],[245,35],[283,32],[310,40],[334,48],[345,58],[351,78],
+ [339,73],[325,62],[308,58],[270,54],[233,58],[205,57],[184,59],[167,60],[146,59],
+ [126,57],[108,53],[96,50],[81,47],[65,43],[48,42],[33,44],[16,48],[3,50],[-18,52],
+ [-36,53],[-54,53.4],[-73,54],[-97,59],[-114,65],[-141,75],[-175,78],[-232,80],[-269,87],[-301,102],[-339,95],[-361,76],[-376,39]
 ]
 const rim=new T.CatmullRomCurve3(bank.map(([x,z])=>new T.Vector3(x,0,z)),true).getPoints(440).slice(0,-1)
 const loop=p=>new T.CatmullRomCurve3(p.map(([x,z])=>new T.Vector3(x,0,z)),true).getPoints(96).slice(0,-1)
 export const inlet=loop([[-114,-130],[-111,-150],[-105,-184],[-92,-208],[-65,-214],[-34,-215],[-45,-205],[-60,-202],[-70,-194],[-73,-180],[-90,-166],[-97,-146]])
 export const island=loop([[-319,40],[-307,36],[-296,26],[-293,35],[-298,43],[-309,46]])
+const groveIsland=loop([[77,32],[80,30],[84,30.4],[87,33],[85,36],[81,37.2],[78,35.3]])
+export const islands=[island,groveIsland]
 const xy=points=>points.map(p=>new T.Vector2(p.x,-p.z))
 const outline=xy(rim)
 export const streams=[creek,branch].map(path=>path.map(([x,z])=>new T.Vector3(x,0,z)))
 export function wet(x,z) {
   if(x>=-116&&x<=-32&&z>=-218&&z<=-127)return contains(inlet,x,z)
   if(x>185&&z>57&&streams.some(shape=>contains(shape,x,z)))return true
-  if(z>104||z< -13||x< -378||x>353)return false
+  if(z>104||z< -30||x< -378||x>353)return false
   if(x>-323&&x< -291&&z>23&&z<49&&contains(island,x,z))return false
+  if(x>76&&x<88&&z>28&&z<39&&contains(groveIsland,x,z))return false
   return contains(rim,x,z)
 }
 function contains(poly,x,z){
@@ -72,7 +86,7 @@ export function landscape(scene,textures){
   const ground=new T.Shape([[-4200,-4000],[4200,-4000],[4200,4000],[-4200,4000]].map(p=>new T.Vector2(...p)))
   ground.holes.push(new T.Path(outline))
   for(const ring of [inlet,...streams])ground.holes.push(new T.Path(xy(ring)))
-  const grass=new T.ShapeGeometry([ground,new T.Shape(xy(island))])
+  const grass=new T.ShapeGeometry([ground,...islands.map(ring=>new T.Shape(xy(ring)))])
   textures.soil.repeat.set(.058,.058)
   const lawn=new T.Mesh(grass,new T.MeshLambertMaterial({map:textures.soil,color:new T.Color(.87,1.59,1.34)}))
   // Use the plan outline to mute the surrounding land at survey altitude.
@@ -106,7 +120,7 @@ export function landscape(scene,textures){
   lawn.receiveShadow=true
   scene.add(lawn)
   const edges=[], faces=[]
-  for(const poly of [rim,inlet,island,...streams]) for(let i=0;i<poly.length;i++){
+  for(const poly of [rim,inlet,...islands,...streams]) for(let i=0;i<poly.length;i++){
     const {x,z}=poly[i]
     const a=edges.length/3,b=i+1===poly.length?a-i*2:a+2
     edges.push(x,-.78,z,x,-.035,z)
@@ -116,7 +130,7 @@ export function landscape(scene,textures){
   geo.setAttribute('position',new T.Float32BufferAttribute(edges,3));geo.setIndex(faces);geo.computeVertexNormals()
   scene.add(new T.Mesh(geo,new T.MeshStandardMaterial({color:0x776e54,side:T.DoubleSide})))
   const lake=new T.Shape(outline)
-  lake.holes.push(new T.Path(xy(island)))
+  for(const ring of islands)lake.holes.push(new T.Path(xy(ring)))
   const water=new Water(new T.ShapeGeometry([lake,...[inlet,...streams].map(ring=>new T.Shape(xy(ring)))]),{
     waterNormals:ripple(),textureWidth:1024,textureHeight:768,
     sunDirection:sunDir,waterColor:0x155049,sunColor:0xffefd3,distortionScale:1.03,fog:true,
@@ -201,12 +215,13 @@ export function atmosphere(scene,sky,fog,bayMix={value:0}){
         float y=clamp(dir.y,0.,1.);
         float h=asin(y);
         vec2 uv=vec2(fract(atan(dir.z,dir.x)*.159155+.53+wind*.00019),.513+h*.314);
-        vec3 col=texture2D(sky,uv).rgb;
+        // Longitude wraps at the zenith in the overhead reflection. A screen
+        // derivative across that seam selected the last mip and drew a stripe.
+        vec3 col=textureLod(sky,uv,0.).rgb;
         col=mix(col*vec3(.87,1.04,1.28),col*vec3(1.24,.72,.55),sunset);
         col=mix(mist,col,smoothstep(.002,.20,y));
         if(bayMix>0.){
-          // Avoid the longitude seam caused by mip derivatives across atan.
-          vec3 clouds=textureLod(sky,uv,0.).rgb;
+          vec3 clouds=col;
           vec3 zenith=mix(vec3(.66,.91,1.08),vec3(.52,.38,.53),sunset);
           vec3 horizon=mix(vec3(.84,.85,.79),vec3(1.,.39,.16),sunset);
           float glow=max(dot(dir,sun),0.);

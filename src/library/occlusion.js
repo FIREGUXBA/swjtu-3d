@@ -1,4 +1,5 @@
 import {Box3,StaticDrawUsage} from 'three'
+import {libraryInverse,libraryLocal,libraryScale} from './placement.js'
 
 // Below the reading-room floor the lobby base and the opaque ground-floor
 // wings span the section at Z=-8. Only skip the water pass if *all four*
@@ -6,11 +7,12 @@ import {Box3,StaticDrawUsage} from 'three'
 // towards the south pond immediately falls back to normal water visibility.
 export function lakeBehindEntrance(camera){
   const m=camera.matrixWorld.elements,p=camera.projectionMatrix.elements
-  const x=m[12],y=m[13],z=m[14]
+  const [x,z]=libraryLocal(m[12],m[14]),y=m[13]/libraryScale
   if(!camera.isPerspectiveCamera||Math.abs(x)>12||z< -78||z> -28||y>3.38||y<.2||p[8]||p[9])return false
   for(let i=-1;i<=1;i+=2)for(let j=-1;j<=1;j+=2){
     const u=i/p[0],v=j/p[5]
-    const dx=m[0]*u+m[4]*v-m[8],dz=m[2]*u+m[6]*v-m[10]
+    const a=m[0]*u+m[4]*v-m[8],b=m[2]*u+m[6]*v-m[10],inv=libraryInverse.elements
+    const dx=inv[0]*a+inv[8]*b,dz=inv[2]*a+inv[10]*b
     if(dz<=0||Math.abs(x+dx*(-8-z)/dz)>39)return false
   }
   return true
@@ -28,7 +30,10 @@ export function libraryOcclusion(scene){
       if(!mesh.isMesh||mesh.isSkinnedMesh||mesh.isInstancedMesh&&mesh.instanceMatrix.usage!==StaticDrawUsage)continue
       const box=new Box3().setFromObject(mesh),{min,max}=box
       if(box.isEmpty())continue
-      if(!mesh.isInstancedMesh&&max.z< -32)candidates.push({mesh,min,max})
+      if(!mesh.isInstancedMesh){
+        const local=box.clone().applyMatrix4(libraryInverse)
+        if(local.max.z< -32)candidates.push({mesh,min:local.min,max:local.max})
+      }
       // Keep the skyline. Flat tree shadows, narrow trunks and small signs
       // cease to contribute useful detail through the distant ripples.
       const height=max.y-min.y
@@ -36,7 +41,8 @@ export function libraryOcclusion(scene){
       if(Number.isFinite(range))details.push({mesh,box,range})
     }
   }
-  function hide({x,y,z}){
+  function hide(eye){
+    const [x,z]=libraryLocal(eye.x,eye.z),y=eye.y/libraryScale
     if(z<3||z>118||Math.abs(x)>73||y>21)return
     for(const {mesh,min,max} of candidates){
       if(!mesh.visible)continue

@@ -37,9 +37,9 @@ const results=[]
 for(const fps of [24,30,60,144]){
   const {nav,camera,p,tick,key,pointer,settle}=setup(fps)
   key('KeyW');tick(fps)
-  const distance=p.z+55
+  const distance=p.z-spots[0].walk[1]
   key('KeyW',false);settle()
-  const stopped=p.z+55
+  const stopped=p.z-spots[0].walk[1]
   key('ArrowRight');tick(fps)
   const yaw=camera.rotation.y
   key('ArrowRight',false);settle()
@@ -59,7 +59,7 @@ for(const fps of [24,30,60,144]){
   eps(saved.distanceTo(p),0)
   eps(rot.angleTo(camera.quaternion),0)
   nav.go(0);settle()
-  eps(p.z,-55)
+  eps(p.z,spots[0].walk[1])
   results.push([distance,stopped,yaw,heading])
 }
 for(const row of results)row.forEach((value,i)=>eps(value,results[0][i]))
@@ -134,7 +134,7 @@ console.log('PASS dynamic door and mid-flight interruption')
   let hits=0
   nav.onTap=(x,y)=>{hits++;return x===640&&y===360}
   pointer('down');pointer('up');tick(60)
-  eps(p.z,-55);assert.equal(hits,1)
+  eps(p.z,spots[0].walk[1]);assert.equal(hits,1)
   pointer('down',300,400);pointer('down',600,400,2)
   pointer('move',700,400,2);pointer('up',700,400,2);pointer('up',300,400)
   assert.equal(hits,1)

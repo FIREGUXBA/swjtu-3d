@@ -1,5 +1,6 @@
 import * as T from 'three'
 import {axis,radius,floorHeight} from './layout.js'
+import {libraryInverse} from './placement.js'
 import {entranceFunctions,entranceStone,forecourt} from './entrance-light.js'
 import aoURL from '../assets/library/shared/floor-ao.webp'
 import leavesURL from '../assets/library/shared/leaves.webp'
@@ -9,6 +10,7 @@ import reliefURL from '../assets/library/lakeside/paving-normal.webp'
 import lightURL from '../assets/library/entrance/light-volume.webp'
 import plazaURL from '../assets/library/entrance/glass-environment.webp'
 import grainURL from '../assets/library/entrance/stone-grain.webp'
+import flankURL from '../assets/library/flank/glass-environment.webp'
 
 // All library batches keep local Y in metres. The two projections share
 // the atlas produced by tools/library/bake-floors.mjs. Direct sun remains dynamic.
@@ -20,15 +22,23 @@ const contact=`
   outgoingLight *= mix(vec3(.74,.84,.96),vec3(1.),sky)*shade;
 `
 
-// The two facades share a material batch. Classify them by distance to the
-// centre of the curved wings, then project from the matching capture point.
+// The three elevations share a material batch. Keep the parking-side probe
+// off the lake balconies, including the glass behind their outer columns.
 const reflection=`
-  vec3 N = inverseTransformDirection(normal,viewMatrix);
-  vec3 V = inverseTransformDirection(normalize(vViewPosition),viewMatrix);
+  vec3 N = localDirection(normal);
+  vec3 V = localDirection(normalize(vViewPosition));
   vec3 R = reflect(-V,N);
   vec3 reflected;
   bool plazaSide=localPos.z< -9. || (localPos.z<6. && distance(localPos.xz,vec2(${axis},${radius}))>61.);
-  if(plazaSide){
+  bool flankSide=(localPos.x>37. && localPos.z<22. && N.x>.44 && N.z<.1)
+                 || (localPos.x>28.5 && localPos.z< -15. && N.x>.92);
+  if(flankSide){
+    vec3 offset=vec3(localPos.x-57.,localPos.y/1.775-7.,localPos.z+2.);
+    R=normalize(R+offset/52.);
+    vec2 uvSide=vec2(atan(R.x,-R.z)*.159155,asin(R.y)*.31831)+.5;
+    reflected=textureLod(flank,uvSide,1.28).rgb;
+    reflected*=mix(vec3(.92,1.01,1.09),vec3(1.25,.7,.44),golden);
+  }else if(plazaSide){
     vec3 offset=vec3(localPos.x,localPos.y/1.775-5.,localPos.z+29.);
     R=normalize(R+offset/64.);
     vec2 uvPlaza=vec2(atan(R.x,-R.z)*.159155,asin(R.y)*.31831)+.5;
@@ -53,6 +63,12 @@ const finishes={
     vec3 inside=mix(vec3(.34,.42,.46),vec3(.88,.86,.78),blind)*outgoingLight;
     inside += vec3(1.,.45,.13)*golden*blind*(.05+.48*variation);
     float fresnel=.23+.45*grazing*grazing+.075*variation;
+    if(flankSide){
+      float sky=smoothstep(6.,20.,localPos.y);
+      fresnel=.24+.16*sky+.26*grazing*grazing+.055*variation;
+      inside+=vec3(.029,.039,.048)*sky*(1.-golden);
+      eave=.43+.57*eave;
+    }
     outgoingLight=eave*mix(inside,reflected,fresnel*(1.-blind*.44));
   `,
   '门厅玻璃':`if(localPos.z< -17.){
@@ -109,10 +125,10 @@ const finishes={
 
 export async function surfaceMaps(){
   const loader=new T.TextureLoader()
-  const urls=[aoURL,bayURL,stoneURL,reliefURL,leavesURL,lightURL,plazaURL,grainURL]
-  const [ao,bank,stone,relief,leaves,entranceLight,plaza,granite]=await Promise.all(urls.map(url=>loader.loadAsync(url)))
-  leaves.colorSpace=bank.colorSpace=stone.colorSpace=plaza.colorSpace=T.SRGBColorSpace
-  bank.wrapS=plaza.wrapS=T.RepeatWrapping
+  const urls=[aoURL,bayURL,stoneURL,reliefURL,leavesURL,lightURL,plazaURL,grainURL,flankURL]
+  const [ao,bank,stone,relief,leaves,entranceLight,plaza,granite,flank]=await Promise.all(urls.map(url=>loader.loadAsync(url)))
+  leaves.colorSpace=bank.colorSpace=stone.colorSpace=plaza.colorSpace=flank.colorSpace=T.SRGBColorSpace
+  bank.wrapS=plaza.wrapS=flank.wrapS=T.RepeatWrapping
   ao.flipY=entranceLight.flipY=false
   entranceLight.generateMipmaps=false
   entranceLight.minFilter=T.LinearFilter
@@ -120,10 +136,10 @@ export async function surfaceMaps(){
     map.wrapS=map.wrapT=T.RepeatWrapping
     map.anisotropy=4
   }
-  return {ao,bank,stone,relief,leaves,entranceLight,plaza,granite}
+  return {ao,bank,stone,relief,leaves,entranceLight,plaza,granite,flank}
 }
 
-export function shadeLibrary(building,{ao,bank,stone,relief,entranceLight,plaza,granite},golden){
+export function shadeLibrary(building,{ao,bank,stone,relief,entranceLight,plaza,granite,flank},golden){
   const finishesByMesh=[]
   const plazaPad=building.parent.getObjectByName('道路与绿化')?.children.find(o=>o.material?.name==='馆前广场铺装')
   for(const mesh of plazaPad?[...building.children,plazaPad]:building.children){
@@ -148,15 +164,21 @@ export function shadeLibrary(building,{ao,bank,stone,relief,entranceLight,plaza,
       shader.uniforms.cladding={value:stone}
       shader.uniforms.entranceLight={value:entranceLight}
       shader.uniforms.plaza={value:plaza}
+      shader.uniforms.flank={value:flank}
       shader.uniforms.granite={value:granite}
       shader.uniforms.golden=golden
-      shader.vertexShader='varying vec3 localPos;\n'+shader.vertexShader.replace('#include <begin_vertex>',`
+      shader.uniforms.libraryInverse={value:libraryInverse}
+      shader.vertexShader='varying vec3 localPos; uniform mat4 libraryInverse;\n'+shader.vertexShader.replace('#include <begin_vertex>',`
         #include <begin_vertex>
-        localPos=position;
+        localPos=${name==='馆前广场铺装'?'(libraryInverse*vec4(position,1.)).xyz':'position'};
       `)
       shader.fragmentShader=`varying vec3 localPos;
-        uniform sampler2D occlusion, bank, cladding, entranceLight, plaza, granite;
+        uniform sampler2D occlusion, bank, cladding, entranceLight, plaza, granite, flank;
         uniform float golden;
+        uniform mat4 libraryInverse;
+        vec3 localDirection(vec3 direction){
+          return normalize(mat3(libraryInverse)*(direction*mat3(viewMatrix)));
+        }
         ${name==='主体'||name==='馆前广场铺装'?entranceFunctions:''}
       `+shader.fragmentShader.replace('#include <opaque_fragment>',`${finishes[name]}
         #include <opaque_fragment>`)

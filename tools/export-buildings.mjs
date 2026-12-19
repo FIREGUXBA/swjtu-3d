@@ -11,6 +11,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import {METRES,localUnits} from '../src/scale.js'
 import {floorHeight} from '../src/library/layout.js'
 import { batch, makeWorld } from '../src/kit.js'
+import {observationDeck} from '../src/library/site.js'
 
 // Resolve Vite image imports on Node.js.
 registerHooks({
@@ -178,10 +179,11 @@ function localDetails(root,hostName,component,select) {
   // authored in local metres. Convert about the landmark's pivot, not (0,0).
   const factor=1/sourceScale.get(anchor)
   for(const part of root.children.filter(select)) {
-    for(const axis of ['x','z']) {
+    for(const axis of ['x','y','z']) {
       const origin=anchor.position[axis]
-      part.position[axis]=origin+(part.position[axis]-origin)*factor
-      part.scale[axis]*=factor
+      const f=(axis==='y'?1:factor)/(anchor.userData.modelScale??1)
+      part.position[axis]=origin+(part.position[axis]-origin)*f
+      part.scale[axis]*=f
     }
     group.attach(part)
   }
@@ -206,7 +208,8 @@ function districtBuildings(root) {
   }
   if(root.name==='湖岸栈道与西门') {
     detach('西门',111,320,(x,z,p)=>z>310 && z<325 && p.position.y>.03)
-    detach('临湖观景台',-48,85,(x,z,p)=>x>=-57 && x<=-39 && z>82 && z<88 && p.position.y>.022)
+    const [cx,cz]=observationDeck
+    detach('临湖观景台',cx,cz,(x,z,p)=>Math.abs(x-cx)<9 && Math.abs(z-cz)<3 && p.position.y>.022)
     return
   }
   if(root.name==='北门、六食堂与校医院') {
@@ -316,7 +319,7 @@ for(const area of architecture.children){
   const scale=METRES * sourceScale.get(area)
   assert(scale>0 && Number.isFinite(scale),'Invalid unit scale for '+area.name)
   area.position.x*=METRES;area.position.z*=METRES
-  area.scale.set(scale,1,scale);area.updateMatrix()
+  area.scale.set(scale,1,scale).multiplyScalar(area.userData.modelScale??1);area.updateMatrix()
 }
 // Snapshot the default furniture pose. Keep interactive behaviours, hit
 // volumes, illumination and personal data out of the portable building file.

@@ -38,7 +38,7 @@ export const entranceFunctions=`
 // reading the volume. Keep the already baked lobby floor on its own map.
 export const entranceStone=`
   if(localPos.z< -17.2 && side<35.8 && localPos.y<35.){
-    vec3 n=inverseTransformDirection(normal,viewMatrix);
+    vec3 n=localDirection(normal);
     vec3 p=vec3(localPos.x,localPos.y/${METRES},localPos.z);
     vec3 vis=visibilityAt(p+n*.255);
     float sky=vis.r;
@@ -88,7 +88,7 @@ export const entranceStone=`
       lit+=diffuseColor.rgb*vec3(1.,.54,.22)*(.15+.57*golden)*door;
       // The narrow panes above the door are part of the vertex-colour batch.
       if(abs(p.z+21.43)<.008 && localPos.y>13.94 && localPos.y<16.2){
-        vec3 ray=reflect(-inverseTransformDirection(normalize(vViewPosition),viewMatrix),n);
+        vec3 ray=reflect(-localDirection(normalize(vViewPosition)),n);
         ray=normalize(ray+(p-vec3(0.,5.,-29.))/64.);
         vec2 pano=vec2(atan(ray.x,-ray.z)*.159155,asin(ray.y)*.31831)+.5;
         float light=smoothstep(13.94,14.4,localPos.y)*(1.-smoothstep(15.3,16.2,localPos.y));

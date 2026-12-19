@@ -1,15 +1,18 @@
 import * as T from 'three'
 import {shadeLibrary} from './surfaces.js'
 import {axis,radius,walkDepth} from './layout.js'
+import {libraryInverse,libraryLocal,libraryScale} from './placement.js'
 
 // Modify the existing Water shader in the library inlet only. Keep the
 // original planar reflection, including its projective coordinates.
 function bayWater(material,amount,golden){
   material.uniforms.bayMix=amount
   material.uniforms.golden=golden
-  material.fragmentShader='uniform float bayMix, golden;\n'+material.fragmentShader
+  material.uniforms.libraryInverse={value:libraryInverse}
+  material.fragmentShader='uniform float bayMix, golden; uniform mat4 libraryInverse;\n'+material.fragmentShader
     .replace('vec3 surfaceNormal =',`
-      vec2 edge=abs(worldPosition.xz-vec2(0.,36.));
+      vec2 localLake=(libraryInverse*vec4(worldPosition.xyz,1.)).xz;
+      vec2 edge=abs(localLake-vec2(0.,36.));
       float inlet=bayMix*(1.-smoothstep(65.,96.,edge.x))*(1.-smoothstep(42.,59.,edge.y));
       vec2 fine = texture2D(normalSampler,worldPosition.xz*vec2(.29,.73)+time*vec2(.017,-.058)).rg-.5;
       noise.xy+=fine*inlet*.85;
@@ -18,8 +21,8 @@ function bayWater(material,amount,golden){
       distortion*=mix(vec2(1.),vec2(.31,.62),inlet);
       vec3 reflectionSample =`)
     .replace('vec3 outgoingLight = albedo;',`
-      float shore=min(worldPosition.z-${walkDepth},${radius-walkDepth}-length(worldPosition.xz-vec2(${axis},${radius})));
-      shore=max(shore,worldPosition.z-30.);
+      float shore=min(localLake.y-${walkDepth},${radius-walkDepth}-length(localLake-vec2(${axis},${radius})));
+      shore=max(shore,localLake.y-30.);
       float depth=smoothstep(-1.,6.,shore);
       vec3 lake=mix(vec3(.012,.033,.031),vec3(.014,.059,.068),depth);
       float mirror=.18+.65*pow(1.-clamp(theta,0.,1.),3.0);
@@ -42,7 +45,7 @@ export function lakeside(scene,water,maps,sun,ambient,fog,trees,amount){
     baseSun.copy(sun.color);baseSky.copy(ambient.color);baseMist.copy(fog.color)
   }
   function update(camera,t,low){
-    const {x,y,z}=camera.position
+    const [x,z]=libraryLocal(camera.position.x,camera.position.z),y=camera.position.y/libraryScale
     // Ease back to the campus palette during flights and at both lake exits.
     const distance=Math.max(Math.abs(x),Math.abs(z-35)*.91,y*2)
     const a=amount.value=1-T.MathUtils.smoothstep(distance,88,129)

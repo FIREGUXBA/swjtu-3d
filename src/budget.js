@@ -16,7 +16,6 @@ export function renderBudget(renderer,camera,sun){
   function setLow(value){
     low=value
     scale=1;slow=fast=previous=0
-    // Changing quality must not reset the lens of an active library preview.
     resolution()
   }
   function resize(){

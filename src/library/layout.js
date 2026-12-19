@@ -1,6 +1,8 @@
 // Horizontal distances use campus coordinates, vertical dimensions use metres.
 // The terrace and both wings share this section at x = ±hallHalfWidth.
 export const hallHalfWidth=13.5
+// Inner corner of the sign wing where the dark landing meets the glazing.
+export const signReturnX=15.85,signReturnZ=-19.16
 // A straight path between the central hedge and the first row of desks.
 export const entranceLane=1.28
 export const floorHeight=6.32
@@ -38,4 +40,26 @@ export const towerTurn=.34, towerScale=1.4
 export function towerPoint(s,x,z){
   const u=(x-62.75)*towerScale,v=z-22.7,c=Math.cos(towerTurn),t=Math.sin(towerTurn)
   return [axis+s*(62.75+c*u+t*v),24.7-t*u+c*v]
+}
+
+// Use the lakeside corner of the low wing as the common survey point for
+// the stair, the car park and the nearest wall of Teaching Building 3.
+export const podiumFoot=74.35,podiumEnd=11.94
+export const podiumCorner=towerPoint(1,podiumFoot,podiumEnd)
+export function podiumEdge(t){
+  const [x,z]=podiumCorner,u=1-t
+  return [u*u*x+2*u*t*67.75+t*t*57.8,u*u*z-2*u*t*4.56-t*t*15.8]
+}
+
+// Parking-side corner. The outer radius tightens as the curtain wall turns
+// towards the tower. Normal offsets keep the eave and window heads parallel.
+export const bendAngle=.91-2*(.91-Math.asin((hallHalfWidth-axis)/71))/7
+export function sideCurve(t,out=0){
+  const [a,b]=arcPoint(1,bendAngle,71),[c,d]=towerPoint(1,62.45,10.08)
+  const x1=a+7.5*Math.cos(bendAngle),z1=b+7.5*Math.sin(bendAngle)
+  const x2=c-1.62,z2=d-7.56,u=1-t
+  const coord=(p,q,r,s)=>u**3*p+3*t*u*u*q+3*t*t*u*r+t**3*s
+  const slope=(p,q,r,s)=>u*u*(q-p)+2*u*t*(r-q)+t*t*(s-r)
+  const dx=slope(a,x1,x2,c),dz=slope(b,z1,z2,d),k=out/Math.hypot(dx,dz)
+  return [coord(a,x1,x2,c)+k*dz,coord(b,z1,z2,d)-k*dx]
 }

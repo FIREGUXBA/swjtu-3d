@@ -1,5 +1,6 @@
 import {inlet,island,wet,lakeLine} from './nature.js'
 import {rng} from './kit.js'
+import {observationDeck} from './library/site.js'
 import * as T from 'three'
 
 // Fill in the small island, the inlet beside the offices, shoreline paths and the west exit.
@@ -32,7 +33,7 @@ export function waterside(world,trees){
   for(let i=0;i<lakeLine.length;i++){
     const a=lakeLine[i],b=lakeLine[(i+1)%lakeLine.length]
     if((Math.abs(a.x)<65&&a.z<29)||Math.abs(a.x+206)<6||Math.abs(a.x-259)<15||Math.abs(a.x-184)<5)continue
-    if(a.z>60&&a.x>-126&&a.x<52){
+    if(a.z>41&&a.x>-97&&a.x<52){
       line(a.x,a.z,b.x,b.z,-.41,.28,.91,'#968671')
     }
     if(rand()<.62)continue
@@ -45,15 +46,16 @@ export function waterside(world,trees){
     }
   }
   // Wooden observation deck set back from the path along the south shore.
-  for(let j=0;j<80;j++)box(-55.89+j*.2,.062,85.08,.195,.15,5.24,j%3?'#ac8058':'#b78c64')
-  for(const z of [82.61,87.44])line(-56,z,-40,z,.05,.23,.25,trunk)
+  const [cx,cz]=observationDeck,railZ=cz-2.41
+  for(let j=0;j<80;j++)box(cx-7.89+j*.2,.062,cz+.08,.195,.15,5.24,j%3?'#ac8058':'#b78c64')
+  for(const z of [cz-2.39,cz+2.44])line(cx-8,z,cx+8,z,.05,.23,.25,trunk)
   for(let i=0;i<13;i++){
-    const x=-55.91+i*1.31
-    cylinder(x,.64,82.59,.047,.054,1.13,steel,9)
-    if(i<12)for(const y of [.52,.89,1.16])line(x,82.59,x+1.31,82.59,y,.038,.062,steel)
+    const x=cx-7.91+i*1.31
+    cylinder(x,.64,railZ,.047,.054,1.13,steel,9)
+    if(i<12)for(const y of [.52,.89,1.16])line(x,railZ,x+1.31,railZ,y,.038,.062,steel)
   }
-  block(-48,82.59,16,.11)
-  k.floor((x,z)=>x>=-56&&x< -40&&z>82.43&&z<87.72?.13:null)
+  block(cx,railZ,16,.11)
+  k.floor((x,z)=>Math.abs(x-cx)<8&&Math.abs(z-cz-.08)<2.62?.13:null)
   // Shelters beside the western approach. The through street stays open.
   for(const s of [-1,1]){
     const x=111+s*8

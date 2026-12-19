@@ -5,6 +5,9 @@ import {zhixingZ,mainRoad,contextRoads} from './plan.js'
 import * as T from 'three'
 import {buildGate,buildTrains,buildMonument,buildBell} from './heritage.js'
 import {buildLibrary} from './library.js'
+import {promenade,lakeRoad,reservedGround,mall} from './library/site.js'
+import {thirdCentre,libraryPoint,libraryYaw,libraryScale} from './library/placement.js'
+import {libraryGrounds} from './library/grounds.js'
 import {buildTeaching} from './teaching.js'
 import {buildDistricts} from './districts.js'
 import {buildSports} from './sports.js'
@@ -17,17 +20,20 @@ const PI=Math.PI
 const random=rng(3056)
 const axis=x=>-62-.10*x, A=Math.atan(.10)
 export const buildings=[
- [352,-39],[293,-23],[210,-18],[125,-13],[97,-147],[195,-148],[278,-144],[351,-145],[-145,17],[-83,-86]
+ [352,-39],[293,-23],[210,-18],thirdCentre,[97,-147],[195,-148],[278,-144],[351,-145],[-145,17],[-83,-86]
 ]
 export const gates=[[514,-113],[445,-141],[380,-100],[-243,-38]]
 export function campus(scene,world,tex,replaceTree){
-  const trees=forest(scene,world,tex,replaceTree),plant=trees.plant
+  const trees=forest(scene,world,tex,replaceTree)
+  function plant(x,z,...args){if(!reservedGround(x,z))trees.plant(x,z,...args)}
   function model(func,x,z,r,name,n){
     const k=world.kit(x,z,r,name)
     func(k,n)
     k.finish()
   }
-  model(buildLibrary,0,0,0,'图书馆')
+  const library=world.kit(...libraryPoint(0,0),libraryYaw,'图书馆',libraryScale)
+  buildLibrary(library)
+  library.finish()
   model(buildGate,...gates[0],PI/2,'南门')
   model(buildTrains,...gates[1],0,'机车博物园')
   model(buildMonument,...gates[2],PI/2,'竢实扬华碑')
@@ -98,7 +104,7 @@ export function campus(scene,world,tex,replaceTree){
     block(x,z,2.21,.53,r)
   }
   // The two campus axes meet at the broad flight of library stairs.
-  roadLine([[-251,axis(-251)],[385,axis(385)]],21,stone,-.022)
+  roadLine(mall,21,stone,-.022)
   roadLine([[385,axis(385)],[514,-113],[554,-113]],15,road,-.018)
   roadLine(mainRoad,9,road,-.022)
   // The central lawn is uninterrupted. Access and shade run down its two flanks.
@@ -127,29 +133,7 @@ export function campus(scene,world,tex,replaceTree){
     pad(x,z,.83,4.7,stone,walkYaw,-.003)
   }
   roadLine([[-10,-222],[-10,-108],[-21,-63]],7,road,-.021)
-  // Batch just the two entrance pads separately from the rest of the mall.
-  const plazaStone=stone.clone()
-  plazaStone.name='馆前广场铺装'
-  roadLine([[0,-54],[0,-8]],52,plazaStone,-.014)
-  pad(0,-58,96,43,plazaStone,0,-.008)
-  for(const x of [-32,32]){
-    for(let j=0;j<5;j++){
-      const z=-38-j*6
-      if(Math.abs(axis(x)-z)<8)continue
-      box(x,.105,z,6.7,.26,5.62,'#888776')
-      box(x,.273,z,6.35,.12,5.28,'#547342')
-      for(const t of [-1,1])for(let i=-2;i<=2;i++){
-        plant(x+i*1.28,z+t*1.91,1.54,0,true)
-        const cap=cylinder(x+i*1.29,.47,z+t*2.19,.54,.48,.58,i%2?'#698037':'#b36f47',6)
-        cap.rotation.y=i
-      }
-    }
-  }
-  pad(0,-12,132,26,pave,0,-.019)
-  for(let i=-3;i<=3;i++){
-    box(i*6,-.005,-61,.18,.017,38,'#918b78')
-    box(0,-.005,-59+i*5,40,.017,.14,'#918b78')
-  }
+  libraryGrounds(k,{road,stone,pave,plant:trees.plant,light,bench})
   pad(442,-126,90,9,pave,0,-.007)
   pad(445,-141,49,13.2,pave,0,-.006)
   pad(445,-132,16,7,stone,0,-.005)
@@ -184,10 +168,11 @@ export function campus(scene,world,tex,replaceTree){
     }
   }
   for(const x of [70,158,170,251,330,-117,-195]){
-    const end=x< -120?54:Math.abs(x)<80?-8:26
+    const end=x< -120?54:[70,158,170].includes(x)?axis(x):26
     roadLine([[x,x<0?-119:zhixingZ(x)],[x,end]],6,pave,-.027)
   }
   for(const [n,[x,z]] of buildings.entries()){
+    if(n===3)continue // The forecourt shares the parking grid.
     const dir=n<=3||n===8?-1:1
     const end=axis(x)
     const face=z+dir*[20,43,43,38,48,40,27,20,29,36][n]
@@ -201,24 +186,21 @@ export function campus(scene,world,tex,replaceTree){
   }
   // Tree alignment follows the campus pedestrian mall. Clear the approaches to the entrances.
   for(let x=-227;x<375;x+=8.6){
-    if(Math.abs(x)<39 || buildings.some(([u])=>Math.abs(u-x)<8))continue
+    if(Math.abs(x)<62 || Math.abs(x-92.5)<7 || Math.abs(x-154.5)<6 || buildings.some(([u])=>Math.abs(u-x)<8))continue
     for(const s of [-1,1]){
       const z=axis(x)+s*7
       if(x< -220)continue
       if(world.blocked(x,z))continue
       box(x,.052,z,3.4,.14,3.4,'#bcb8a7',A)
       box(x,.13,z,3,.035,3,'#5b762b',A)
-      plant(x,z,10+random()*4,random()<.64?2:0)
+      trees.plant(x,z,10+random()*4,random()<.64?2:0)
       if(random()<.47)light(x+3,axis(x+3)+s*6.5)
       else bench(x+3.8,z-.34,A)
     }
   }
-  for(const x of [-24,24])for(const z of [-49,-40,-29]){
-    // Local cherry trees use their own geometry in spring.js.
-    light(x+Math.sign(x)*3,z)
-  }
+  for(const x of [-27,27])for(const z of [-40,-29])light(...libraryPoint(x,z))
   // Promenade and the crossings between teaching and residential districts.
-  const walk=[[-363,88],[-342,104],[-291,111],[-231,91],[-184,89],[-110,90],[-37,91],[5,84],[39,73],[86,65],[142,70],[201,69],[269,66],[312,72],[353,95]]
+  const walk=promenade
   roadLine(walk,4.5,pave,-.019)
   roadLine([[350,21],[350,30],[334,37],[334,41]],5,stone,-.008)
   roadLine([[334,83],[334,104]],6,stone,-.008)
@@ -228,14 +210,14 @@ export function campus(scene,world,tex,replaceTree){
   for(const [x,z,w,d] of [[431,214,58,8],[379,148,33,28],[444,149,32,16],[516,146,38,13],[430,175,8,33]]){
     k.floor((u,v)=>Math.abs(x-u)<w/2&&Math.abs(z-v)<d/2&&wet(u,v)?.02:null)
   }
-  roadLine([[-375,116],[-141,108],[140,106],[369,102]],10,road,-.026)
+  roadLine(lakeRoad,10,road,-.026)
   for(const x of [259,202,184,-220,-206,0,137]){
-    roadLine([[x,x===259?65:x===184?66:x===-206?85:96],[x,124]],x===259?27:7,stone,-.013)
+    roadLine([[x,x===259?65:x===184?66:x===-206?85:x===0?57:x===137?66:96],[x,124]],x===259?27:7,stone,-.013)
   }
-  for(const x of [259,184,-206]){
-    roadLine([[x,x===259?24:x===184?32:59],[x,x===-206?-37:axis(x)]],x===259?25:7,stone,-.01)
+  for(const x of [259,-206]){
+    roadLine([[x,x===259?24:59],[x,x===-206?-37:axis(x)]],x===259?25:7,stone,-.01)
   }
-  roadLine([[137,102],[137,333]],10,road,-.024)
+  roadLine([[137,92],[137,333]],10,road,-.024)
   roadLine([[-140,110],[-140,322]],8,road,-.024)
   roadLine([[-370,325],[420,325],[566,324]],11,road,-.022)
   roadLine([[407,325],[412,260],[416,203],[405,145],[355,101]],7,road,-.024)
@@ -261,13 +243,16 @@ export function campus(scene,world,tex,replaceTree){
       if([259,184,-206,137].some(a=>Math.abs(px-a)<(a===259?14:5)||Math.abs(px-334)<6))continue
       if(i%24===0){bench(px,pz-2.1,-Math.atan2(Z-z,X-x));light(px+1.9,pz-2.1)}
       plant(px,pz+4.5,9+random()*5,random()<.27?2:0)
-      if(Math.abs(px)>20 && random()<.6) plant(px+2,pz-5.5,8+random()*3,1)
+      if(Math.abs(px)>20 && random()<.6){
+        const h=8+random()*3
+        if(Math.abs(px+2-259)>17)plant(px+2,pz-5.5,h,1)
+      }
       for(let m=0;m<3;m++) plant(px+m*2.3,pz+3.4,1.1+random()*.85,0,true)
     }
   }
   for(let i=0;i<lakeLine.length;i+=2){
     const p=lakeLine[i],x=p.x,z=p.z
-    if((Math.abs(x)<68&&z<28)||Math.abs(x)<15||Math.abs(x-259)<16||Math.abs(x-184)<6||Math.abs(x+206)<5||Math.abs(x-334)<5)continue
+    if((Math.abs(x)<63&&z<24)||Math.abs(x)<15||Math.abs(x-259)<16||Math.abs(x-184)<6||Math.abs(x+206)<5||Math.abs(x-334)<5)continue
     const dir=lakeLine[(i+1)%lakeLine.length].clone().sub(p).normalize()
     const dx=dir.z,dz=-dir.x
     if(i%4===0 && random()<.68)plant(x+dx*4,z+dz*4,7.7+random()*4,i%8?0:1)
@@ -295,12 +280,9 @@ export function campus(scene,world,tex,replaceTree){
       if([490,451,515,416].includes(x)||px>310&&pz> -25||(px< -220&&pz> -53&&pz< -24)||Math.abs(axis(px)-pz)<11 || (px>-70&&px<70&&pz>-78&&pz<42)||Math.abs(px-412)<7||Math.abs(pz-zhixingZ(px))<7||Math.abs(pz-106)<7||Math.abs(px-445)<41&&Math.abs(pz+141)<13)continue
       const h=6+random()*10,type=[0,0,3,0,2][Math.floor(random()*5)]
       if(pz< -73&&pz> -215&&Math.abs(px-lawnX(pz))<25)continue
+      if(px< -320&&Math.abs(pz-154)<4)continue
       plant(px,pz,h,type)
     }
-  }
-  for(let i=0;i<4;i++) {
-    const x=i<2?70:-70
-    plant(x+(i%2)*3,15,12+i,0)
   }
   // Frame the bell with the ginkgo grove seen in the campus autumn walk.
   for(let i=0;i<6;i++){
@@ -321,7 +303,6 @@ export function campus(scene,world,tex,replaceTree){
   }
   for(let i=0;i<18;i++){
     plant(-89+random()*17,random()*6+9,9+random()*6,i%4?0:2)
-    plant(77+random()*12,random()*9+8,8+random()*6,i%2?3:0)
   }
   // Secondary paths connect the lawns and bring the roadway up to both gates.
   roadLine([[554,-113],[558,-60],[556,-210]],12,road,-.024)
@@ -352,8 +333,11 @@ export function campus(scene,world,tex,replaceTree){
     if(x<466||z>89)continue
     plant(x,z,8+random()*11,i%3?0:3)
   }
-  for(const [x,z] of [[-106,25],[-88,34],[88,30],[124,29],[130,25],[-74,20],[71,17],[76,19],[-73,19]]){
-    for(let j=0;j<6;j++)plant(x+random()*7-3,z+random()*5,1.7+random()*2,0,true)
+  for(const [x,z] of [[-106,25],[-88,34],[-74,20],[-73,19]]){
+    for(let j=0;j<6;j++){
+      const u=x+random()*7-3,v=z+random()*5,h=1.7+random()*2
+      plant(u,v,h,0,true)
+    }
   }
   for(let i=0;i<130;i++){
     const x=-348+i*6
@@ -369,7 +353,7 @@ export function campus(scene,world,tex,replaceTree){
     for(let s of [-1,1])plant(x,z+14*s,7+random()*5,i%4?0:2)
   }
   waterside(world,trees)
-  edges(world,trees,{roadLine,stone,pave,light,bench})
+  edges(world,{plant},{roadLine,stone,pave,light,bench})
   k.finish()
   details(world)
   indoorDetails(world)

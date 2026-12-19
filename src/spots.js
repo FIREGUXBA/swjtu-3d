@@ -1,5 +1,6 @@
 import {additions} from './destinations.js'
 import {entranceLane,floorHeight,towerHeight} from './library/layout.js'
+import {libraryXYZ,libraryLocal,libraryPose,libraryScale} from './library/placement.js'
 import {bloomSpot} from './promenade.js'
 import lib from './assets/photos/lib3.jpg'
 import gate from './assets/photos/gate1.jpg'
@@ -19,9 +20,12 @@ const attribution=[
 export const photos=attribution.map(([src,author,file,l])=>({src,author,url:'https://commons.wikimedia.org/wiki/File:'+file,license:cc+l+'/',licenseText:'CC '+l.replace('/',' ').toUpperCase()}))
 // view: camera coordinates and focal point. walk: feet x,z, followed by the gaze target.
 export const spots=[
- {name:'犀湖 · 图书馆',short:'图书馆',pin:[0,towerHeight,0],view:[9,18,115,-1,12,5],walk:[entranceLane,-55,entranceLane,11.1,-20],photo:0,
+ {name:'犀湖 · 图书馆',short:'图书馆',pin:libraryXYZ(0,towerHeight,0),view:[...libraryXYZ(9,18,115),...libraryXYZ(-1,12,5)],walk:libraryPose([entranceLane,-55,entranceLane,11.1,-20]),photo:0,
   note:'从犀湖对岸看图书馆，弧形立面向水面展开。切换到步行，从广场沿大台阶直行，可穿过阅览厅到临湖露台。',
-  inside:[0,-18,0,floorHeight+1.62,-4],room:'阅览厅',indoor:(x,z)=>Math.abs(x)<13.5&&z>-22&&z<.28},
+  inside:libraryPose([0,-18,0,floorHeight+1.62/libraryScale,-4]),room:'阅览厅',indoor:(x,z)=>{
+    const [u,v]=libraryLocal(x,z)
+    return Math.abs(u)<13.5&&v>-22&&v<.28
+  }},
  {name:'南门',short:'南门',pin:[514,14,-113],view:[530.4,6.2,-106.8,514,5.1,-113],walk:[526.1,-113,514,5.4,-113],photo:1,
   note:'面向校外的一侧写着「交通大学」。穿过三拱门再回头，可看到照片中「唐山路礦學堂」的匾额。'},
  {name:'机车博物园',short:'机车博物园',pin:[439,6,-137],view:[456,6.6,-125.3,443,2,-139.3],walk:[449,-133,442,2,-137],photo:5,
@@ -59,6 +63,6 @@ export const spots=[
   note:'由教师住宅区一侧进入，前方可到唐山钟和北湖。北门位置依据总平面图，门楼造型为示意。'},
  bloomSpot,
  ...additions,
- {name:'犀浦校区全景',short:'全景',pin:[54,0,-58],view:[-46,922,86,-46,0,-60],walk:[0,-57,0,8,-20],
+ {name:'犀浦校区全景',short:'全景',pin:[54,0,-58],view:[-46,922,86,-46,0,-60],walk:libraryPose([0,-57,0,8,-20]),
   note:'打开地图可以按楼号查找、筛选可进入的地点，或在任意两点之间测距。左上方路网内为校图所示实验中学，位于本次建模范围之外。校内采用总图比例尺，楼高与道路为估算。'}
 ]
