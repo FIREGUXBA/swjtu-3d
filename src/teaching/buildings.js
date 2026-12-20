@@ -1,5 +1,6 @@
 import {buildMuseum} from '../museum.js'
 import {registration} from '../survey.js'
+import {buildThird} from './third/index.js'
 import {classroomPlan,museumPlan} from './sites.js'
 import {fitParts,METRES} from '../scale.js'
 import * as THREE from 'three'
@@ -451,20 +452,8 @@ export function buildTeaching(kit, number) {
   }
 
   if(number===3) {
-    sideWing([18.95,-35.9],[18.95,-8.8],10.9,5,'tower')
-    sideWing([19.15,-8.8],[20.15,38.5],10.25,5,'tower')
-    sideWing([-15.75,6],[-14.9,38.6],13.15,5,'tower',{stairs:true})
-    between([-21.4,4.75],[-8.8,6.1],2.3,4,'tower')
-    sideWing([-14.2,-36.5],[-13.9,3.6],14.85,5,'tower')
-    sideWing([-14.2,-36.35],[-13.9,3.5],14.7,10,'tower',{base:5*storey,stairs:true})
-    box(-21.7,10*storey,-16,.62,10*storey+.95,34,'#a76249',.03)
-    between([-16.1,33.6],[20.1,33.4],9.95,5,'tower',{trim:'#884c3d'})
-    between([-9,-9],[16,-8.95],.93,2,'tower',{base:storey})
-    between([-9,-36],[17,-36.3],1.15,1,'tower',{base:storey})
-    glassEnd(1,38.6,14,.63,3,false)
-    box(1,storey*3+.05,38.5,14,.36,1.6,charcoal)
-    box(1,5.04,38.95,16.2,.38,1.6,charcoal)
-    nameplate(39.15,6.05)
+    // Dedicated generator: slab tower, podium, lake-side atrium, entrances.
+    buildThird(kit)
     return
   }
 
