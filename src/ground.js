@@ -11,7 +11,7 @@ export function groundMaterials(){
     m.name=name;m.userData.ground=kind;m.userData.tile=METRES/period
     return m
   }
-  const {road,pave,brick,stone,granite,concrete,earth,lawn}=groundSurfaces(finish)
+  const {road,pave,brick,stone,thirdWalk,granite,concrete,earth,lawn}=groundSurfaces(finish)
   const stripe=finish('stripe','交通标线',null,1,0xdad8cc)
   const yellow=finish('stripe','道路分界线',null,1,0xe5b44e)
   for(const paint of [stripe,yellow]){
@@ -40,7 +40,7 @@ export function groundMaterials(){
       if(m)part.material=m
     }
   }
-  return {road,pave,brick,stone,granite,concrete,earth,lawn,stripe,yellow,district}
+  return {road,pave,brick,stone,thirdWalk,granite,concrete,earth,lawn,stripe,yellow,district}
 }
 
 // Neighbouring bands share exactly the same vertices at each bend. Distances

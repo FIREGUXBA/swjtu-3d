@@ -1,6 +1,6 @@
 // Project the actual library from a cosine-weighted sky hemisphere onto
 // the two walking surfaces. Re-run after moving piers, stairs or furniture.
-import {createCanvas} from '@napi-rs/canvas'
+import {createCanvas,Path2D} from '@napi-rs/canvas'
 import sharp from 'sharp'
 import * as T from 'three'
 import {makeWorld,rng} from '../../src/kit.js'
@@ -9,6 +9,7 @@ import {floorHeight,walkHeight} from '../../src/library/layout.js'
 import {METRES} from '../../src/scale.js'
 import {texturePath} from './output.mjs'
 
+globalThis.Path2D=Path2D
 globalThis.document={createElement:()=>createCanvas(1,1)}
 const kit=makeWorld(new T.Scene()).kit(0,0,0,'图书馆')
 buildLibrary(kit)

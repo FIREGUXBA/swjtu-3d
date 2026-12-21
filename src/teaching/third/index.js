@@ -1,4 +1,7 @@
 import * as T from 'three'
+import {canvasMap} from '../../kit.js'
+import {shieldWidth} from '../../identity.js'
+import shieldContours from '../../assets/swjtu-relief.js'
 import {METRES} from '../../scale.js'
 import {thirdFinishes} from './finishes.js'
 import {buildAtrium} from './atrium.js'
@@ -13,7 +16,7 @@ const pi = Math.PI
 
 export function buildThird(kit) {
   const {group, box, cylinder, block, sign, floor} = kit
-  const {clay, roof, windows, glass, frost, clear, crest, lobby, granite, steel:metal, band:spandrel} = thirdFinishes()
+  const {clay, roof, windows, glass, frost, clear, lobby, granite, steel:metal, band:spandrel} = thirdFinishes()
   const quad = new T.PlaneGeometry()
   const panes = windows.map((_, i) => {
     const g = quad.clone(), uv = g.attributes.uv
@@ -196,7 +199,26 @@ export function buildThird(kit) {
   grid(lakeEnd,15.1,12,{blank:[2]})
   grid(court,33.7,32,{cut:[8,12,1]})
   const entry = grid(two,33.7,32,{cut:[9,22,2]})
-  sign('3 号 教 学 楼',-18.88,parapet-.7,-36.73,3.52,1.36,'#fff9e9',null,pi)
+  const lettering = canvasMap(1024,192,c=>{
+    c.font='900 160px Arial, "PingFang SC", "Microsoft YaHei", "Noto Sans CJK SC", sans-serif'
+    c.fillStyle=c.strokeStyle='#fff9e9'
+    c.lineWidth=3
+    // Match the visible height of the numeral and the four Chinese characters.
+    Array.from('3号教学楼').forEach((char,i)=>{
+      const {actualBoundingBoxLeft:l,actualBoundingBoxRight:r,actualBoundingBoxAscent:a,actualBoundingBoxDescent:d}=c.measureText(char)
+      c.save()
+      c.translate([88,266,470,674,878][i],96)
+      c.scale((i===0?108:158)/(l+r),148/(a+d))
+      c.strokeText(char,(l-r)/2,(a-d)/2)
+      c.fillText(char,(l-r)/2,(a-d)/2)
+      c.restore()
+    })
+  })
+  const nameplate = new T.Mesh(quad,new T.MeshStandardMaterial({map:lettering,alphaTest:.42,roughness:.85,emissiveMap:lettering,emissive:0x444444}))
+  nameplate.position.set(-18.88,parapet-.74,-36.73)
+  nameplate.rotation.y=pi
+  nameplate.scale.set(3.52,1.25,1)
+  group.add(nameplate)
   for (const x of [-21.3,-6.7]) for (const z of [-36.1,-2.9]) cylinder(x,top+.38,z,.022,.022,.68,metal,6)
   box(-14,top+.85,-15,5,1.7,7.5,'#935442')
   box(-14,top+1.75,-15,5.3,.14,7.8,roof)
@@ -226,7 +248,15 @@ export function buildThird(kit) {
   body(12,21.6,7.6-r,7.6,0,h)
   library.part(39.75,parapet/2,.17,7.5,parapet,.34)
   library.corner(43.67,.34,0,parapet)
-  library.panel(41.82,19.85,.38,2.28,4.74,crest)
+  // The wall shows through every opening, including the lettering.
+  const points=ring=>ring.map(([x,y])=>new T.Vector2(x/3656-.5,.5-y/4096))
+  const relief=new T.ExtrudeGeometry(shieldContours.map(([outline,...holes])=>{
+    const shape=new T.Shape(points(outline))
+    shape.holes=holes.map(ring=>new T.Path(points(ring)))
+    return shape
+  }),{depth:.06/METRES,bevelEnabled:false})
+  const enamel=new T.MeshStandardMaterial({color:0x0075b8,roughness:.42,metalness:.12})
+  library.panel(41.82,19.85,.339,shieldWidth(4.74),4.74,enamel,relief)
   body(12,23,7.6,12,0,parapet-.85,true)
   body(12,24.6,12,38.5,0,parapet,true)
   grid(face(24.6,38.5,pi/2),26.5,22,{stair:9})

@@ -16,6 +16,8 @@ import assert from 'node:assert/strict'
 import { statSync } from 'node:fs'
 import { registerHooks } from 'node:module'
 import * as T from 'three'
+import {Path2D} from '@napi-rs/canvas'
+globalThis.Path2D=Path2D
 
 registerHooks({
   load(url, context, next) {
@@ -29,10 +31,11 @@ const gradient = () => ({addColorStop:noop})
 function context2d() {
   const ctx = {
     createLinearGradient:gradient, createRadialGradient:gradient,
+    measureText:()=>({actualBoundingBoxLeft:0,actualBoundingBoxRight:150,actualBoundingBoxAscent:130,actualBoundingBoxDescent:20}),
     getImageData:(_x,_y,w,h) => ({data:new Uint8ClampedArray(w*h*4)}),
   }
   for (const key of ('clearRect setTransform drawImage roundRect bezierCurveTo arc beginPath closePath ellipse fill fillRect fillText lineTo moveTo putImageData ' +
-    'quadraticCurveTo restore rotate save scale stroke strokeRect translate').split(' ')) ctx[key] = noop
+    'quadraticCurveTo restore rotate save scale stroke strokeRect strokeText translate').split(' ')) ctx[key] = noop
   return ctx
 }
 globalThis.window = new EventTarget()
@@ -173,6 +176,9 @@ console.log('PASS geometry:',meshes,'meshes,',triangles,'triangles,',plants,'pla
   }
   console.log('PASS single pavement at',joints.length,'junction samples')
   for(const [x,z,finish] of [[305,302,'road'],[322,309,'lawn'],[322,315,'brick'],[300,314,'stone'],
+    [135,24,'thirdWalk'],[146,21,'road'],[150,25,'thirdWalk'],[162,27,'thirdWalk'],[175,25,'thirdWalk'],
+    [130.6,28.1,undefined],[140,30.3,undefined],[149,30.8,'concrete'],[152.9,30,'concrete'],[153.1,30,'stone'],
+    [92,21,undefined],[93.5,21,'stone'],[96,24,'stone'],[85.1,24.95,undefined],
     [48,-61,'lawn'],[35.8,-59.54,'granite'],[48,-66.3,'stone'],[120,-78,'brick'],[343,-97,'brick'],
     [98,272,'road'],[104,269,'lawn'],[108,273,'road'],[-215,309,'concrete'],[150,313,'concrete'],
     [531,76,'road'],[501,38,'concrete'],[499,115.75,'brick'],[420,-107,'stone'],[424,-105,'lawn'],
@@ -181,6 +187,12 @@ console.log('PASS geometry:',meshes,'meshes,',triangles,'triangles,',plants,'pla
     [249,-224,'stone'],[260.33,83.1,'stone'],[256.24,84.9,'granite'],[384,-135,'road']]){
     assert.equal(at(x,z),finish,`Surface at ${x},${z}`)
   }
+  // Sample the cross-joints on both sides of the statue and the return to the drain.
+  for(const u of [-9,-3,4,10])for(const v of [-4.29,-1.43,1.43,4.29]){
+    const c=Math.cos(.103),s=Math.sin(.103)
+    assert.equal(at(198.88+u*c+v*s,-78.35-u*s+v*c),'stone')
+  }
+  assert.equal(at(196.72,-86.17),'stone')
   const aisles=[
     [[98.5,265],[98.5,318],[95,325]],[[108.3,265],[108.3,319],[112,325]],
     [[130,312.6],[184,313],[190,313],[193.7,310.9],[196.3,307]],

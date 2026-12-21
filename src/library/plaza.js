@@ -1,3 +1,4 @@
+import {shieldWidth,universityShield} from '../identity.js'
 import * as T from 'three'
 import {canvasMap} from '../kit.js'
 import {floorHeight as level,hallHalfWidth,signReturnX,signReturnZ,wingPlan} from './layout.js'
@@ -215,37 +216,8 @@ function signWing(kit,s,{glass,stainless,slab}){
   letters.position.set(18.52,7.64,z-.09);letters.rotation.y=Math.PI;kit.group.add(letters)
 }
 
-// Draw the badge as vector line work on a separate, raised shield. No
-// photographs are loaded into the campus or embedded in the building export.
 function shield({group,box:B}){
-  const map=canvasMap(360,440,c=>{
-    const blue='#133566',ivory='#eee9d9'
-    function outline(){
-      c.beginPath();c.moveTo(40,9);c.lineTo(320,9);c.quadraticCurveTo(322,41,355,47)
-      c.lineTo(355,231);c.quadraticCurveTo(355,366,180,433)
-      c.quadraticCurveTo(5,366,5,231);c.lineTo(5,47);c.quadraticCurveTo(38,41,40,9);c.closePath()
-    }
-    outline();c.fillStyle=ivory;c.fill();c.lineWidth=14;c.strokeStyle=blue;c.stroke()
-    c.fillStyle=blue;c.fillRect(9,147,342,51);c.fillRect(158,196,44,221)
-    c.fillRect(180,37,12,114);c.fillRect(190,37,105,55);c.fillRect(190,112,156,16)
-    c.fillStyle=ivory;c.font='bold 32px "STKaiti",serif';c.textAlign='center';c.fillText('西 南 交 通 大 學',180,183,295)
-    c.font='30px serif';c.fillText('山 唐',243,76);c.fillText('交',180,265);c.fillText('大',180,350)
-    c.font='15px serif';c.fillText('1896',220,125)
-    c.strokeStyle=blue;c.lineCap='round'
-    function line(x,y,u,v,w){c.lineWidth=w;c.beginPath();c.moveTo(x,y);c.lineTo(u,v);c.stroke()}
-    line(35,129,144,58,12);c.beginPath();c.moveTo(122,40);c.quadraticCurveTo(157,80,153,123);c.stroke()
-    line(218,221,307,221,9);line(231,241,294,241,7)
-    for(const x of [231,294])line(x,221,x,241,7)
-    for(let i=-1;i<=1;i++)line(264,243,264+i*25,344-Math.abs(i)*14,5)
-    c.beginPath();c.moveTo(91,342);c.bezierCurveTo(114,284,62,259,93,220);c.stroke()
-    for(let i=0;i<4;i++)for(const s of [-1,1]){
-      const y=242+i*26,x=90+s*(26+i*5)
-      c.beginPath();c.moveTo(87,y);c.quadraticCurveTo(x,y-33,x+s*9,y-11);c.stroke()
-      c.beginPath();c.ellipse(x,y-18,5,11,-s*.8,0,2*Math.PI);c.fillStyle=blue;c.fill()
-    }
-  })
-  const mat=new T.MeshStandardMaterial({map,alphaTest:.4,roughness:.65,emissiveMap:map,emissive:0x555555})
-  const emblem=new T.Mesh(new T.PlaneGeometry(1.67,3.47),mat)
+  const emblem=new T.Mesh(new T.PlaneGeometry(shieldWidth(3.47),3.47),universityShield())
   emblem.position.set(0,14.09,-21.62);emblem.rotation.y=Math.PI;group.add(emblem)
   B(0,13.73,-21.53,2.12,5.09,.12,'#856849')
 }

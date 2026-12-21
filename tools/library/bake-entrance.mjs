@@ -3,12 +3,13 @@
 // unwrap, scene lights or shadow renders are needed on the phone.
 import * as T from 'three'
 import sharp from 'sharp'
-import {createCanvas} from '@napi-rs/canvas'
+import {createCanvas,Path2D} from '@napi-rs/canvas'
 import {makeWorld,rng} from '../../src/kit.js'
 import {METRES} from '../../src/scale.js'
 import {buildLibrary} from '../../src/library.js'
 import {texturePath} from './output.mjs'
 
+globalThis.Path2D=Path2D
 globalThis.document={createElement:()=>createCanvas(1,1)}
 const kit=makeWorld(new T.Scene()).kit(0,0,0,'图书馆')
 buildLibrary(kit)

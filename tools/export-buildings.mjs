@@ -6,7 +6,7 @@ import { mkdir, writeFile } from 'node:fs/promises'
 import { registerHooks } from 'node:module'
 import { join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { createCanvas, GlobalFonts, ImageData, loadImage } from '@napi-rs/canvas'
+import { createCanvas, GlobalFonts, ImageData, loadImage, Path2D } from '@napi-rs/canvas'
 import * as T from 'three'
 import { GLTFExporter } from 'three/addons/exporters/GLTFExporter.js'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
@@ -38,6 +38,7 @@ assert(GlobalFonts.families.some(f=>/Kaiti|YaHei|SimSun|Noto.*CJK|PingFang/i.tes
 
 // Supply real 2D drawing and image encoding for all procedural maps and signs.
 globalThis.ImageData = ImageData
+globalThis.Path2D = Path2D
 globalThis.HTMLCanvasElement = createCanvas(1,1).constructor
 globalThis.document = {
   createElement(tag) {

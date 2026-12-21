@@ -284,7 +284,7 @@ export function avenueGarden(k,trees,world){
     palm(x,z,0,h,r)
     block(x,z,.26,.26,pitch)
   }
-  // The two slab grids in teaching-grounds.js flank the Sun Yat-sen statue.
+  // The tree rows flank the Sun Yat-sen statue.
   // Keep two through lanes between tree rows, and stop the last row short
   // of the brick walk. The square stone lip is almost flush (frames 172–184).
   function courtTree(cx,cz,u,v){

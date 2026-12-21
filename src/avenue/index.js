@@ -121,8 +121,6 @@ export function avenuePaving({area,stone,concrete,brick,granite,pave,pad,lawn}){
   section(205.7,219.64,pave,-.0034)
   section(241.06,251.33,concrete,-.0047)
   section(184.13,184.43,stone,-.0021)
-  pad(196.8,-84.62,.297,3.21,stone,.105,-.0018)
-  pad(196.72,-86.17,.31,.53,pave,.105,-.0017)
   // Long warm inlays in the first teaching court and the finer return at
   // the library. Cut into the slab field, never paint over an asphalt mouth.
   for(const x of [273,279.8,290,295.4])pad(x,mallZ(x),.31,12.6,concrete,.103,-.0068)

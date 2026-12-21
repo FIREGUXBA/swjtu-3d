@@ -1,11 +1,12 @@
-import {band,roundPaving} from '../ground.js'
+import * as T from 'three'
+import {band,ribbon,roundPaving,soften} from '../ground.js'
 import {mall} from '../library/site.js'
 import {zhixing} from '../plan.js'
 import {atriumOpening} from './third/layout.js'
 
 // Independent paving boundaries in campus coordinates. The tree-lined walks
 // between buildings have short visible stretches at either end of the canopy.
-export function teachingGrounds({area,roadLine,pad,mouth,road,pave,stone,granite,brick,concrete,lawn,earth,stripe}){
+export function teachingGrounds({area,roadLine,pad,mouth,road,pave,stone,thirdWalk,granite,brick,concrete,lawn,earth,stripe}){
   function grid(x,z,w,d,yaw,nx,nz,thickness=.17,material=granite){
     const c=Math.cos(yaw),s=Math.sin(yaw)
     for(let i=0;i<=nx;i++){
@@ -105,7 +106,11 @@ export function teachingGrounds({area,roadLine,pad,mouth,road,pave,stone,granite
   pad(-138,-34.3,14.5,17.2,stone,.13,-.009)
 
   // Teaching 1–3 and the large stone apron behind the east bridgehead.
-  area([[82,-61.25],[140,-68],[149,20],[98,26],[91,21],[84.2,-55],[82.7,-57.5]],concrete,-.021,atriumOpening)
+  // Round the lawn end tangent to the parking aisle and the inside of the lake walk.
+  const lawnEnd=new T.CubicBezierCurve(new T.Vector2(88.9,22.19),new T.Vector2(94.5,24.26),
+    new T.Vector2(94.5,20.46),new T.Vector2(89,18.71)).getPoints(28).map(p=>p.toArray())
+  area([[82,-61.25],[140,-68],[149,20],[98,26],[94,18],[89,17],[84.2,-55],[82.7,-57.5]],concrete,-.021,atriumOpening)
+  area([[99,18],[99,25],[89,24],...lawnEnd,[89,17]],stone,-.017)
   // The parking aisle flares across the north ends of both rows of bays.
   area([[67,-56.7],[80.6,-58.65],[82.1,-58.63],[83.3,-58.13],[84.7,-57.92],
     [86.1,-57.99],[101.5,-60.05],[102,-55],[92,-54.2],
@@ -118,19 +123,22 @@ export function teachingGrounds({area,roadLine,pad,mouth,road,pave,stone,granite
   roadLine([[136.7,-57.5],[141,-18.5],[144.9,17]],.16,stripe,-.003)
   parking(142.1,-36,-1.461,10,2.6)
   parking(145.3,-7.2,-1.461,14,2.6)
-  // The east half of the landing has narrow brick courses. Keep the
-  // turning head above it and follow the planting bed at the lower edge.
-  area([[125,20.3],[143.68,18.2],[143.91,19.9],[144.2,21.6],[144.8,22.5],
-    [145.8,22.9],[147.5,22.7],[149.6,22.3],[150,25.3],[130.5,27.8],[126,26]],brick,-.006)
-  // Continuous concrete walk below the slab steps, tapering at both ends.
-  area([[91,24.8],[100,25.9],[113,25.9],[126,25.8],[130,28],[130,29.8],
-    [147,30.5],[150,30],[149,32],[132,32.3],[115,32.6],[106,31.4],[98,29.8],[91,27.6]],concrete,-.007)
+  // One stone field from the glass entry around the asphalt turning head to the lake walk.
+  area([[119,20.96],[143.68,18.2],[143.91,19.9],[144.2,21.6],[144.8,22.5],
+    [145.8,22.9],[147.5,22.7],[148.8,22],[149.3,21],[149.29,19.3],
+    [154,20],[164,21],[170,18],[183,20],[185,31],[163,31],[156,28],
+    [150,26.2],[130,27.8],[119.8,28.9]],thirdWalk,-.005)
+  // Both edges follow the same bend. Cut across the straight run by the bench.
+  const seam=[153,29.65]
+  area([[82.64,22],[100,25.9],[113,25.9],[126,25.8],
+    ...soften([[130,27],[130,30.375],[133,30.375]],1.1).slice(0,-1),
+    ...band(soften([[133,31.2],[148,31.2],[151,29.65],seam],1.6),-.825,.825),
+    ...soften([[115,32.6],[106,31.4],[98,29.8],[91,27.1],[82.64,23.718]],3.5)],concrete,-.007)
+  area(ribbon(soften([seam,[155,29.65],[158,31.8],[165,32.1],[171,32.2],[175.4,34.4]],1.6),1.65),stone,-.013)
   area([[168,-61],[221,-68],[229,-23],[230,14],[225,21],[180,28],[168,21]],pave,-.023)
   area([[175,-26],[228,-30],[232,15],[184,21]],concrete,-.018)
   area([[188,-18],[197,-19],[198,-3],[201,7],[190,8]],lawn,-.012)
   roadLine([...mouth(south,166.7,1,4.1,1.65,concrete,-.015),[170,-33],[171,-13],[172,11],[173,18],[174,21],[175.7,22.9],[178,24],[181,24.3]],4.1,concrete,-.015)
-  area([[145,17],[148,17],[154,20],[164,21],[170,18],[183,20],[185,31],[163,31],[156,28],[148,29]],stone,-.013)
-  grid(175,25,14,10,.1,4,3)
   roadLine([...mouth(south,229,1,3.1,1.55,stone,-.013),[230,-57],[232,-29],[234,-8],[236,12],[238,19]],3.1,stone,-.013)
   roadLine([[232,-28],[242,-30],[258,-31],[268,-33]],1.9,pave,-.015)
   area([[262,-68],[305,-75],[316,16],[292,13],[277,9],[258,11],[252,8]],pave,-.021)
@@ -155,16 +163,14 @@ export function teachingGrounds({area,roadLine,pad,mouth,road,pave,stone,granite
     for(let j=-11;j<=11;j++)pad(x+3.86+j*.154,z+j*1.72,3.1,.072,stripe,.093,-.002)
   }
   for(const [x,z,w,d] of [[110,-68,22,19],[194,-78,22,17],[217,-80,14,16],[278,-87,28,15],[299,-86,17,14]])pad(x,z,w,d,stone,.104,-.009)
-  // Light granite joints frame the darker slab panels between Teaching 2
-  // and 5. Stop the courses at the square around the standing figure.
-  pad(194,-78,16,14.3,pave,.11,-.005)
-  grid(194,-78,16,14.3,.11,6,5,.18,stone)
+  // One continuous grid across the statue court, with the fourth joint at the drain.
+  pad(198.88,-78.35,24.75,14.3,pave,.103,-.00205)
+  grid(198.88,-78.35,24.75,14.3,.103,9,5,.18,stone)
+  pad(196.73,-85.77,.18,.9,stone,.103,-.002)
   // Paired dark inlays in the court facing the central mall.
   roadLine([[280,-89.4],[281.9,-90],[284,-90.2],[286,-89.7],[288,-88.4],[289,-87.3]],1.53,granite,-.004)
   roadLine([[278.8,-88],[280.3,-86.8],[282,-86.1],[284,-85.8],[286.2,-86.15]],1.42,granite,-.004)
   pad(206,-78.8,10.7,16,stone,.11,-.009)
-  pad(206,-78.8,9,13.56,pave,.11,-.005)
-  grid(206,-78.8,9,13.56,.11,3,4,.18,stone)
   pad(200.18,-78.22,4.38,4.52,granite,.103,-.0014)
   pad(200.18,-78.22,4.14,4.29,stone,.103,-.0011)
   // Carry the slab field to the two building ends along the north edge.

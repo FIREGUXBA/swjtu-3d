@@ -24,12 +24,6 @@ export function libraryGrounds(k,{road,stone,pave,plant,light,bench}){
   surface(sideCourt,stone,-.017)
   surface([[35.6,-34.2],[39.7,-33.6],[38.92,-30.7],[35,-31.15]],stone,-.022)
   surface(rearSteps,stone,-.018)
-  // The lower apron fans out below the steps. Its narrow outer walk
-  // skirts the planting strip before rejoining the bridge approach.
-  surface([[85,22.8],[98,24],[122,26],[131,27.8],[129,30.7],[115,32.6],
-    [106,31.4],[98,29.8],[91,27.6],[85,25.1]],stone,-.015)
-  surface(ribbon([[124,30.4],[137,31],[149,31.2],[151,29.6],[155,29.8],
-    [158,31.8],[165,32.1],[171,32.2],[175.4,34.4]],1.65),stone,-.013)
   // Offset the whole polyline, with mitred corners, so the paving is a
   // continuous strip even around the two tight turns at the stair foot.
   for(const [path,width] of sitePaths){

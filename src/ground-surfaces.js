@@ -140,11 +140,20 @@ const courses=`
   vec2 axis=vec2(1.,0.);
   bool mall=abs(plan.y-59.-.103*plan.x)<25.;
   if(mall)axis=plan.x>384.?vec2(.99756,.06983):vec2(.99474,.10246);
+  #ifdef THIRD_WALK
+    axis=vec2(.99396,.10978);
+  #endif
   if(herringbone)axis=vec2(axis.x-axis.y,axis.x+axis.y)*.70710678;
   mat2 frame=mat2(axis.x,-axis.y,axis.y,axis.x);
   vec2 groundUv=frame*vMapUv;
+  #ifdef THIRD_WALK
+    // Beyond the turning head the lawn-side courses have a half-slab bond.
+    if(dot(axis,plan)>147.)groundUv.x+=mod(floor(groundUv.y*blocks.y),2.)*.5/blocks.x;
+  #endif
   float across=plan.y-59.-.103*plan.x;
-  bool aisle=mall&&plan.x>25.&&plan.x<379.;
+  // Keep the avenue's smaller, darker pavers outside the statue court.
+  vec2 court=abs(frame*(plan-vec2(198.88,78.35)));
+  bool aisle=mall&&plan.x>25.&&plan.x<379.&&(court.x>12.465||court.y>7.24);
   // Narrow rectangular pavers beside the library, larger transverse
   // courses under the trees, and big panels in the open granite courts.
   if(aisle&&!herringbone&&blocks.y>4.){
@@ -220,6 +229,7 @@ export function groundSurfaces(finish){
   const slabs=bake('stone',512,[174,173,176],716)
   function material(kind,name,maps,period,roughness,strength,variation,color,blocks){
     const m=finish(kind,name,maps.map,period,color)
+    if(kind==='thirdWalk')m.defines.THIRD_WALK=1
     m.normalMap=maps.normalMap
     m.normalScale.setScalar(strength)
     m.roughness=roughness
@@ -267,6 +277,7 @@ export function groundSurfaces(finish){
     road:material('road','沥青车道',bake('road',512,[99,99,104],535),1.536,.86,.86,.33),
     pave:material('pave','人行道铺砖',slabs,2.4,.79,.77,.22,new T.Color(.76,.75,.75),[4,8,.22]),
     stone:material('stone','浅色花岗岩',slabs,3.6,.72,.88,.2,0xffffff,[4,8,.24]),
+    thirdWalk:material('thirdWalk','三教临湖花岗岩',slabs,2.4,.82,.65,.09,0xffffff,[4,8,.045]),
     granite:material('granite','深灰花岗岩',slabs,3.6,.69,.75,.22,new T.Color(.35,.37,.39),[4,8,.2]),
     brick:material('brick','红色透水砖',bake('brick',384,[179,150,147],923),1.6,.88,.94,.24,0xffffff,[16,16,.23]),
     concrete:material('concrete','水泥路面',bake('concrete',384,[151,152,155],310),5.6,.84,.74,.23,0xffffff,[2,2,.1]),

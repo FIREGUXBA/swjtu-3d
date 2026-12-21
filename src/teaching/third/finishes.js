@@ -137,33 +137,11 @@ function granite() {
   return new T.MeshStandardMaterial({map,roughness:.72})
 }
 
-// Quartered shield on the library side, traced from IMG_8577 and IMG_8586.
-function shield() {
-  const map = canvasMap(256, 300, c => {
-    const blue = '#173561', silver = '#d3e2ef'
-    c.beginPath()
-    c.moveTo(40, 10); c.lineTo(216, 10); c.lineTo(246, 43); c.lineTo(246, 151)
-    c.quadraticCurveTo(246, 251, 128, 290); c.quadraticCurveTo(10, 251, 10, 151)
-    c.lineTo(10, 43); c.closePath()
-    c.fillStyle = blue; c.fill(); c.strokeStyle = silver; c.lineWidth = 12; c.stroke()
-    c.fillStyle = silver
-    c.fillRect(113, 12, 30, 271); c.fillRect(10, 104, 236, 32)
-    c.fillRect(143, 25, 63, 38); c.fillRect(143, 76, 80, 9)
-    c.fillRect(154, 152, 67, 8); c.fillRect(163, 163, 49, 8)
-    c.lineWidth = 8
-    for (const [x,y,u,v] of [[33,95,87,40],[64,30,101,87],[188,170,165,226],[188,170,192,226],[188,170,208,204]]) {
-      c.beginPath(); c.moveTo(x,y); c.lineTo(u,v); c.stroke()
-    }
-    c.font = 'bold 68px serif'; c.fillText('交', 39, 211)
-  })
-  return new T.MeshStandardMaterial({map, alphaTest: .45, roughness: .48})
-}
-
 let finishes
 export function thirdFinishes() {
   return finishes ??= {
     clay: tiles(false), roof: tiles(true), windows: [0,1,2,3].map(windowGlass),
-    frost: curtain(true), glass: curtain(false), crest: shield(), lobby: vestibule(), granite: granite(),
+    frost: curtain(true), glass: curtain(false), lobby: vestibule(), granite: granite(),
     opal: new T.MeshStandardMaterial({map:canvasMap(64,128,c=>{
       const tint=c.createLinearGradient(0,0,0,128)
       tint.addColorStop(0,'#9cabae');tint.addColorStop(.2,'#c9d4d3');tint.addColorStop(1,'#b9c6c5')
