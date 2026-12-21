@@ -3,7 +3,7 @@ import {car} from '../life.js'
 import {rng} from '../kit.js'
 import {METRES} from '../scale.js'
 import {sitePaths,parkingEntry,parking,thirdForecourt,sideCourt,rearSteps,shorePath,plazaOutline,lakeRoad} from './site.js'
-import {libraryPoint,sitePoint} from './placement.js'
+import {libraryPoint,parkingYaw,sitePoint} from './placement.js'
 import {ribbon,soften} from '../ground.js'
 
 // The irregular boundary leaves a tree belt between the low wing and the
@@ -57,31 +57,36 @@ export function libraryGrounds(k,{road,stone,pave,plant,light,bench}){
       parked(x+(a-x)*t,z+(b-z)*t,yaw+(flipped?Math.PI:0))
     }
   }
-  row([8,-53.9],[25,-53.9],12,[1,9,11])
-  row([2.9,-46.3],[7.2,-53.4],6,[4])
-  row([1.6,-36.8],[6.35,-24],9,[0,3,4,7])
-  row([6.35,-24],[10.9,-1],16,[3,12])
-  row([11,-1],[21,6.1],8)
+  // Leave clearance between the corners of the angled perimeter bays.
+  row([8.6,-53.9],[25,-53.9],12,[1,9,11])
+  row([2.9,-46.3],[7.05,-53.15],6,[4])
+  row([1.6,-36.8],[6.28,-24.18],9,[0,3,4,7])
+  row([6.39,-23.82],[10.76,-1.72],16,[3,12])
+  row([11.6,-.58],[21,6.1],8)
   for(const side of [-1,1]){
     const x=15.1+side*2.17,u=26.5+side*2.17
     row([x,-45],[x,-12],23,side<0?[2,8,16,19]:[6,13],side>0)
     row([u,-45],[u,-20],17,side<0?[1,11]:[4,5,15],side>0)
     row([u,-17],[u,9],18,side<0?[3,8,13,17]:[5,14],side>0)
-    for(let i=0;i<7;i++){
-      const [a,b]=sitePoint(u,-19.82+.44*i)
-      box(a,.009,b,2.88,.02,.18,stripe)
-    }
+  }
+  for(let i=0;i<7;i++){
+    const [a,b]=sitePoint(26.5,-19.82+.44*i)
+    box(a,.009,b,7.22,.02,.18,stripe,parkingYaw)
   }
   // Low planted noses and slender separators terminate both pairs of rows.
+  for(const [u,from,to] of [[15.1,-45,-12],[26.5,-45,-20],[26.5,-17,9]]){
+    const [x,z]=sitePoint(u,(from+to)/2)
+    box(x,.05,z,1.27,.14,to-from,kerb,parkingYaw)
+    box(x,.13,z,1.03,.065,to-from,'#748052',parkingYaw)
+  }
+  // The round kerb meets the straight section at its half-width.
+  const offset=Math.sqrt(1.86**2-(1.27/2)**2)
   for(const [u,v] of [[15.1,-12],[26.5,9]]){
-    const mid=(v-45)/2,len=v+45,[x,z]=sitePoint(u,mid)
-    box(x,.05,z,1.27,.14,len,kerb)
-    box(x,.13,z,1.03,.065,len,'#748052')
-    for(const end of [-46.1,v+1.1]){
+    for(const end of [-45-offset,v+offset]){
       const [a,b]=sitePoint(u,end)
       cylinder(a,.051,b,1.84,1.86,.14,kerb,18)
       cylinder(a,.123,b,1.65,1.66,.055,'#647c43',18)
-      for(const d of [-1,0,1])plant(a+d,b,1.44,0,true,true)
+      for(const d of [-1,0,1])plant(...sitePoint(u+d,end),1.44,0,true,true)
     }
   }
   // The small oval bed sits off the axis of the stair-to-lot connection.

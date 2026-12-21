@@ -84,9 +84,18 @@ export const roundPaving=(outline,trim)=>soften(outline,trim,true)
 // A short-lived spatial index for street furniture and planting. Include the
 // actual turning aprons and side streets, which have no traffic centreline.
 export function pavingClearance(scene,streets){
-  const cells=new Map(),cell=v=>Math.floor(v/24)
+  const meshes=[]
   function collect(o){
-    if(o.material?.userData?.ground!=='road'&&!o.userData.walkway)return
+    if(o.material?.userData?.ground==='road'||o.userData.walkway)meshes.push(o)
+  }
+  scene.traverse(collect)
+  streets.traverse(collect)
+  return pavingCoverage(meshes)
+}
+
+export function pavingCoverage(meshes){
+  const cells=new Map(),cell=v=>Math.floor(v/24)
+  for(const o of meshes){
     o.updateWorldMatrix(true,false)
     const {index,attributes:{position}}=o.geometry
     const points=Array.from({length:position.count},(_,i)=>new T.Vector3().fromBufferAttribute(position,i).applyMatrix4(o.matrixWorld))
@@ -104,15 +113,14 @@ export function pavingClearance(scene,streets){
       }
     }
   }
-  scene.traverse(collect)
-  streets.traverse(collect)
   const inside=(a,b,x,z)=>(b.x-a.x)*(z-a.z)<=(b.z-a.z)*(x-a.x)
   return (x,z)=>cells.get(cell(x)+1000*cell(z))?.some(([a,b,c])=>inside(a,b,x,z)&&inside(b,c,x,z)&&inside(c,a,x,z))??false
 }
 
 export function groundTools(k,materials){
-  function area(points,m,y){
+  function area(points,m,y,hole){
     const shape=new T.Shape(points.map(([x,z])=>new T.Vector2(x,-z)))
+    if(hole)shape.holes.push(new T.Path(hole.map(([x,z])=>new T.Vector2(x,-z))))
     const o=new T.Mesh(new T.ShapeGeometry(shape).rotateX(-Math.PI/2),m)
     o.position.y=y;k.group.add(o)
     return o

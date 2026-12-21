@@ -1,6 +1,7 @@
 import {band,roundPaving} from '../ground.js'
 import {mall} from '../library/site.js'
 import {zhixing} from '../plan.js'
+import {atriumOpening} from './third/layout.js'
 
 // Independent paving boundaries in campus coordinates. The tree-lined walks
 // between buildings have short visible stretches at either end of the canopy.
@@ -104,7 +105,7 @@ export function teachingGrounds({area,roadLine,pad,mouth,road,pave,stone,granite
   pad(-138,-34.3,14.5,17.2,stone,.13,-.009)
 
   // Teaching 1–3 and the large stone apron behind the east bridgehead.
-  area([[82,-61.25],[140,-68],[149,20],[98,26],[91,21],[84.2,-55],[82.7,-57.5]],concrete,-.021)
+  area([[82,-61.25],[140,-68],[149,20],[98,26],[91,21],[84.2,-55],[82.7,-57.5]],concrete,-.021,atriumOpening)
   // The parking aisle flares across the north ends of both rows of bays.
   area([[67,-56.7],[80.6,-58.65],[82.1,-58.63],[83.3,-58.13],[84.7,-57.92],
     [86.1,-57.99],[101.5,-60.05],[102,-55],[92,-54.2],

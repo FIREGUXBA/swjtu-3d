@@ -23,11 +23,13 @@ export function lakeBehindEntrance(camera){
 // clear for the transparent reading room and views through both doors.
 export function libraryOcclusion(scene){
   scene.updateMatrixWorld(true)
-  const candidates=[],hidden=[],details=[],omitted=[]
+  const candidates=[],hidden=[],details=[],omitted=[],nearEntrance=[]
   for(const area of scene.children){
+    if(area.name==='3 教')nearEntrance.push(area)
     if(area.userData.dynamic||area.name==='图书馆')continue
     for(const mesh of area.isGroup?area.children:[area]){
       if(!mesh.isMesh||mesh.isSkinnedMesh||mesh.isInstancedMesh&&mesh.instanceMatrix.usage!==StaticDrawUsage)continue
+      if(mesh.material.userData.ground)nearEntrance.push(mesh)
       const box=new Box3().setFromObject(mesh),{min,max}=box
       if(box.isEmpty())continue
       if(!mesh.isInstancedMesh){
@@ -63,12 +65,17 @@ export function libraryOcclusion(scene){
     for(const mesh of omitted)mesh.visible=true
     omitted.length=0
   }
-  function filterMirror(eye){
+  function filterMirror(eye,distantLake){
+    // The entrance is behind the reflected sightline. Flat paving faces away
+    // from the submerged mirror camera and cannot contribute to the image.
+    if(distantLake)for(const mesh of nearEntrance){
+      if(mesh.visible){mesh.visible=false;omitted.push(mesh)}
+    }
     for(const {mesh,box,range} of details){
       if(!mesh.visible||box.distanceToPoint(eye)<=range)continue
       mesh.visible=false;omitted.push(mesh)
     }
     return restoreMirror
   }
-  return {hide,restore,filterMirror}
+  return {hide,restore,filterMirror,atriumMirror:eye=>filterMirror(eye,true)}
 }

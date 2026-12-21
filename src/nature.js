@@ -5,6 +5,7 @@ import * as T from 'three'
 import {Water} from 'three/addons/objects/Water.js'
 import { canvasMap, rng } from './kit.js'
 import {libraryPoint} from './library/placement.js'
+import {atriumOpening} from './teaching/third/layout.js'
 import skyURL from './assets/sky.jpg'
 import treeURL from './assets/trees.webp'
 import soilURL from './assets/aerial_grass_rock.webp'
@@ -99,6 +100,7 @@ function ripple(){
 export function landscape(scene,textures){
   const ground=new T.Shape([[-4200,-4000],[4200,-4000],[4200,4000],[-4200,4000]].map(p=>new T.Vector2(...p)))
   ground.holes.push(new T.Path(outline))
+  ground.holes.push(new T.Path(atriumOpening.map(([x,z])=>new T.Vector2(x,-z))))
   for(const ring of [inlet,...streams])ground.holes.push(new T.Path(xy(ring)))
   const grass=new T.ShapeGeometry([ground,...islands.map(ring=>new T.Shape(xy(ring)))])
   textures.soil.repeat.set(.058,.058)

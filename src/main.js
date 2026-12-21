@@ -16,6 +16,7 @@ import {libraryNavigation} from './library.js'
 import {lakeside} from './library/lakeside.js'
 import {surfaceMaps} from './library/surfaces.js'
 import {lakeTrees} from './library/grove.js'
+import {thirdEnvironment,shadeThird,behindAtrium,atriumVisibility} from './teaching/third/quality.js'
 import {libraryOcclusion,lakeBehindEntrance} from './library/occlusion.js'
 import {navigation} from './navigation.js'
 import {drawing} from './drawing.js'
@@ -31,7 +32,7 @@ async function start(){
   renderer.toneMappingExposure=1.0
   const camera=new T.PerspectiveCamera(56,innerWidth/innerHeight,.066,5600)
   const scene=new T.Scene()
-  const [tex,maps]=await Promise.all([assets(),surfaceMaps()])
+  const [tex,maps,thirdViews]=await Promise.all([assets(),surfaceMaps(),thirdEnvironment()])
   scene.background=new T.Color(0xc3dbeb)
   scene.backgroundIntensity=1.24
   scene.backgroundRotation.y=-.28
@@ -50,6 +51,8 @@ async function start(){
   const water=landscape(scene,tex)
   const trees=lakeTrees(scene,maps.leaves)
   const count=campus(scene,world,tex,trees.replace)
+  const thirdBuilding=scene.getObjectByName('3 教')
+  const third=shadeThird(thirdBuilding,thirdViews,maps.leaves)
   const bay=lakeside(scene,water,maps,sun,ambient,fog,trees.finish(),bayMix)
   const occlusion=libraryOcclusion(scene)
   modelPlan(scene)
@@ -63,6 +66,7 @@ async function start(){
   life.group.userData.dynamic=true
   const students=addStudents(scene)
   const breeze=addBreeze(scene)
+  const hall=atriumVisibility(scene,thirdBuilding)
   // A ceiling bounce follows the open interiors.
   const bounce=new T.PointLight(0xffefdb,0,7.6,1.8)
   scene.add(bounce)
@@ -81,6 +85,7 @@ async function start(){
     fog.color.set(sunset?0xf6c6aa:0xc6d9e7)
     sunDir.set(sunset?-.62:.57,sunset?.25:.78,.72).normalize()
     bay.lighting(sunset)
+    third.lighting(sunset)
     water.refresh()
     shadowSpan=0
   }
@@ -108,6 +113,7 @@ async function start(){
   qualityControl(low=>{
     budget.setLow(low)
     bay.setLow(low)
+    third.setLow(low)
     water.setLow(low)
     warmMirror=true
   })
@@ -126,6 +132,7 @@ async function start(){
     water.refresh()
   }
   const interiors=spots.filter(s=>s.indoor)
+  const atrium=interiors.find(s=>s.short==='三教')
   const modal=document.getElementById('modal')
   let last=0,lastMotion=0
   const prev=new T.Matrix4()
@@ -148,10 +155,10 @@ async function start(){
     last=t
     fog.density=.00218/(1+Math.max(0,camera.position.y-48)*.0075)
     bay.update(camera,sim,budget.low||renderer.getPixelRatio()<1)
+    third.update(camera,budget.low)
     shadows()
     sim+=dt
     if(!draft.visible){
-      life.update(dt,camera)
       students.update(dt,camera)
       season.update(sim,camera)
       breeze(sim,camera,spring)
@@ -162,6 +169,9 @@ async function start(){
       cull(x,y,z)
       crowns.visible=y>125&&camera.rotation.x<-.74
       for(const block of surroundings)block.visible=y<270&&!dorm
+      const inward=behindAtrium(camera)
+      const enclosed=hall.hide(camera,renderer.shadowMap.needsUpdate||warmMirror,inward)
+      life.update(dt,camera,enclosed)
       bounce.position.set(x,y+.79,z)
       bounce.intensity=inside?(dorm?2.15:1.16):0
       const exposure=inside?(dorm?1.23:1.15):1
@@ -169,18 +179,28 @@ async function start(){
       renderer.toneMappingExposure+=(exposure-renderer.toneMappingExposure)*mix
       if(sim-reflected>.32){water.refresh();reflected=sim}
       // Portrait framing can place the library orbit beyond the lake lighting zone.
-      const liveMirror=nav.id===0||bayMix.value>0?occlusion.filterMirror:null
+      const inHall=inside&&atrium.indoor(x,z)
+      const liveMirror=nav.id===0||bayMix.value>0||inHall||spots[nav.id]===atrium?occlusion.filterMirror:null
       // Prime reflection shaders under the loading screen or at a quality
       // switch, before the first turn past the edge of the entrance.
-      const hiddenWater=(inside&&(dorm||x>120))||(!warmMirror&&lakeBehindEntrance(camera))
-      water.tick(sim,camera,t,moving&&direct!==true,hiddenWater,liveMirror)
+      const hiddenWater=(inside&&!inHall&&(dorm||x>120))||(!warmMirror&&(enclosed||lakeBehindEntrance(camera)||inward))
+      water.tick(sim,camera,t,moving&&direct!==true,hiddenWater,hall.distantLake?occlusion.atriumMirror:liveMirror)
       warmMirror=false
     }
     if(!draft.visible)occlusion.hide(camera.position)
-    renderer.render(draft.view(camera),camera)
-    occlusion.restore()
+    try{renderer.render(draft.view(camera),camera)}finally{occlusion.restore();hall.restore()}
     home.update()
     ui.update(t,moving)
+  }
+  // Warm both sides too, so the first swipe doesn't upload the campus mid-turn.
+  if(indoors&&spots[dest]===atrium){
+    const facing=camera.quaternion.clone()
+    for(const angle of [Math.PI,Math.PI/2,-Math.PI/2]){
+      camera.quaternion.copy(facing)
+      camera.rotateY(angle);camera.updateMatrixWorld()
+      frame(0,true)
+    }
+    camera.quaternion.copy(facing);camera.updateMatrixWorld()
   }
   frame(performance.now())
   loading.style.opacity='0'

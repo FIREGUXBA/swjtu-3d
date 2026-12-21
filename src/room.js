@@ -88,8 +88,8 @@ export function addRoom(scene,world){
   }
   const blocked=world.blocked
   const smooth=t=>t*t*(3-2*t)
-  world.blocked=(x,z)=>{
-    if(blocked(x,z))return true
+  world.blocked=(x,z,feet)=>{
+    if(blocked(x,z,feet))return true
     const [a,b]=dormSite.local(x,z)
     return Math.abs(a-X(doorX))<.371/METRES &&
       Math.abs(b-Z(travel*smooth(animations.door.phase)))<1.026/METRES

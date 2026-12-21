@@ -10,7 +10,7 @@ const {cos,sin,PI}=Math
 const polar=(p,a,r,h)=>new T.Vector3(p.x+r*cos(a),p.y+h,p.z+r*sin(a))
 
 // Root each spray at a branch or at the soil, not at a camera-facing pivot.
-function sprays(){
+export function sprays(){
   const pos=[],uv=[],colors=[],index=[]
   function add(base,tip,angle,width,tile,brightness){
     const k=pos.length/3,dx=cos(angle)*width*.5,dz=sin(angle)*width*.5

@@ -3,6 +3,7 @@ import {housingLabels,housingSpots,housingViews} from './housing.js'
 import {diningLocations} from './dining.js'
 import {southSpots,hongzheSite,hongzheApproach} from './south.js'
 import {teachingSites} from './teaching/sites.js'
+import {thirdSite,axis,hallWidth,lakeZ,partitionZ} from './teaching/third/layout.js'
 import {thirdApproach} from './library/placement.js'
 import {observationDeck} from './library/site.js'
 
@@ -15,13 +16,20 @@ const outside=(short,name,x,z,wx,wz,note,h=21,d=42)=>({
 const teaching=[
  [0,'零',352,-66,'从南门进入后，沿承唐路就能看到零教。再往湖边走是七号食堂。'],
  [1,'一',290,-74,'两翼在临湖一侧展开，教学楼之间的小径通往虹桥。'],
- [3,'三',...thirdApproach,'前部是低层门厅，靠近湖的一面是高楼。沿停车场旁的临湖步道可到图书馆。'],
+ [3,'三',...thirdApproach,'临湖玻璃门后是通高中庭。正前方的木台阶通向下沉大厅，两侧楼梯连接各层回廊。沿侧廊可以走到咖啡吧。'],
  [5,'五',199,-94,'红砖外墙围合出狭长内院，南侧步道与四教校史博物馆相连。'],
  [6,'六',278,-103,'沿知行路一侧可以看到东区实验楼，步行大道对面是一教。'],
  [7,'七',356,-109,'体量较小的方形院落，靠近机车博物园和竢实扬华碑。'],
  [8,'八',-137,-27,'教学楼随湖岸转折，隔水可见北区游泳场。'],
  [9,'九',-95,-51,'九教和六食堂靠近唐山钟，沿湖湾可以走到综合楼。']
 ].map(([n,label,...p])=>outside(label+'教',label+'号教学楼',...teachingSites[n].slice(0,2),...p,n===3?40:23,66))
+Object.assign(teaching.find(s=>s.short==='三教'),{
+  inside:thirdSite.pose([axis,-34.3,axis,7.8,-17]),room:'三教 · 玻璃中庭',action:'进入玻璃中庭',
+  indoor:(x,z)=>{
+    const [u,v]=thirdSite.local(x,z)
+    return Math.abs(u-axis)<hallWidth/2&&v>lakeZ&&v<partitionZ
+  }
+})
 const publicPlaces=[
   outside('北湖','北湖 · 湖心岛',-305,46,-282,8,'在唐山钟旁的湖岸看北湖，沿岸向西可到北区生活街。',4,65),
   outside('临湖观景台','犀湖 · 临湖观景台',...observationDeck,observationDeck[0],observationDeck[1]+2,'面向图书馆，沿着临湖栈道可以一路走到虹桥。',3,14),

@@ -98,8 +98,8 @@ export function makeWorld(scene) {
   const grids=new Map(), floors=[]
   let finishGround
   const index=(x,z)=>Math.floor(x/12)+Math.floor(z/12)*10000
-  function obstruct(x,z,w,d,r=0) {
-    const b={x,z,w:w/2+.19,d:d/2+.19,c:Math.cos(r),s:Math.sin(r)}
+  function obstruct(x,z,w,d,r=0,top=Infinity) {
+    const b={x,z,w:w/2+.19,d:d/2+.19,c:Math.cos(r),s:Math.sin(r),top}
     const dx=Math.abs(b.c)*b.w+Math.abs(b.s)*b.d,dz=Math.abs(b.c)*b.d+Math.abs(b.s)*b.w
     for(let i=Math.floor((x-dx)/12);i<=Math.floor((x+dx)/12);i++){
       for(let j=Math.floor((z-dz)/12);j<=Math.floor((z+dz)/12);j++){
@@ -109,18 +109,20 @@ export function makeWorld(scene) {
       }
     }
   }
-  function blocked(x,z){
+  function blocked(x,z,feet){
     const candidates=grids.get(index(x,z))
     if(candidates) for(const b of candidates){
+      if(feet>=b.top)continue
       const dx=x-b.x,dz=z-b.z
       if(Math.abs(dx*b.c-dz*b.s)<b.w&&Math.abs(dx*b.s+dz*b.c)<b.d) return true
     }
     return false
   }
-  function height(x,z){
-    let h=0
-    for(const f of floors) h=Math.max(h, f(x,z)??0)
-    return h
+  function height(x,z,from){
+    // A registered floor may be below grade, as in the Teaching 3 auditorium.
+    let h=-Infinity
+    for(const f of floors) h=Math.max(h, f(x,z,from)??-Infinity)
+    return h===-Infinity?0:h
   }
   function kit(ox=0,oz=0,yaw=0,name='',scale=1){
     const group=new T.Group()
@@ -165,13 +167,13 @@ export function makeWorld(scene) {
         if(!pipes.has(id)) pipes.set(id,new T.CylinderGeometry(t,b,h,seg))
         return add(pipes.get(id),x,y,z,m,0)
       },
-      block(x,z,w,d,r=0){
+      block(x,z,w,d,r=0,top=Infinity){
         if(site){[x,z]=site.point(x,z);r+=site.yaw;w*=site.scale;d*=site.scale}
-        obstruct(ox+(x*c+z*s)*step,oz+(z*c-x*s)*step,w*step,d*step,r+yaw)
+        obstruct(ox+(x*c+z*s)*step,oz+(z*c-x*s)*step,w*step,d*step,r+yaw,top*scale)
       },
-      floor(f){const placement=site;floors.push((x,z)=>{
+      floor(f){const placement=site;floors.push((x,z,from)=>{
         const u=((x-ox)*c-(z-oz)*s)/step,v=((z-oz)*c+(x-ox)*s)/step
-        const h=placement?f(...placement.local(u,v)):f(u,v)
+        const h=placement?f(...placement.local(u,v)):f(u,v,from==null?undefined:from/scale)
         return h==null?null:h*scale
       })},
       sign(text,x,y,z,w,h,color,background=null,r=0){

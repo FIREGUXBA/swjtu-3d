@@ -26,7 +26,7 @@ function finish(w, h, draw, fallback, luminous = 0) {
 
 // Glazing has a shadowed head, sky reflections, partly closed blinds and a fine frame.
 // They share a small set of atlases so the whole envelope can be batched.
-function glazing(seed) {
+export function glazing(seed) {
   return finish(512, 384, c => {
     const g = c.createLinearGradient(0, 0, 0, 384)
     g.addColorStop(0, '#31424e')

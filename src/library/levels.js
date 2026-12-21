@@ -20,10 +20,10 @@ export function libraryNavigation(scene,world){
   return {
     height(x,z,from){
       const h=height(...libraryLocal(x,z),from==null?undefined:from/libraryScale)
-      return h==null?world.height(x,z):h*libraryScale
+      return h==null?world.height(x,z,from):h*libraryScale
     },
     blocked(x,z,feet){
-      if(world.blocked(x,z))return true
+      if(world.blocked(x,z,feet))return true
       const [u,v]=libraryLocal(x,z)
       if(Math.abs(u)>hallHalfWidth+.5||v<-.5||v>13)return false
       const grid=(feet??world.height(x,z))<mid*libraryScale?lower:upper

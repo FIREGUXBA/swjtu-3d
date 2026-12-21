@@ -8,7 +8,8 @@ const q=libraryScale,c=Math.cos(libraryYaw),s=Math.sin(libraryYaw)
 const ox=-6.1,oz=-9.25
 export const libraryPoint=(x,z)=>[ox+q*(x*c+z*s),oz+q*(z*c-x*s)]
 export const libraryLocal=(x,z)=>[((x-ox)*c-(z-oz)*s)/q,((z-oz)*c+(x-ox)*s)/q]
-const parkingYaw=teachingSites[3][2]-Math.PI,pc=Math.cos(parkingYaw),ps=Math.sin(parkingYaw)
+export const parkingYaw=teachingSites[3][2]-Math.PI
+const pc=Math.cos(parkingYaw),ps=Math.sin(parkingYaw)
 export const sitePoint=(x,z)=>[52.5+x*pc+z*ps,4+z*pc-x*ps]
 export function libraryXYZ(x,y,z){
   const [a,b]=libraryPoint(x,z)

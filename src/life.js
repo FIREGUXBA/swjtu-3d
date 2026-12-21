@@ -651,8 +651,8 @@ export function addLife(scene,world) {
     part(parts.shade,sin(a)*len*.38,.023,cos(a)*len*.38,
       motor?2.5:1.07,1,motor?depth:len+.92,0,motor?0:a)
   }
-  function update(dt,camera) {
-    if(!group.visible)return
+  function update(dt,camera,enclosed=false) {
+    if(!group.visible&&!enclosed)return
     dt=Number.isFinite(dt)?min(.2,max(0,dt)):0
     clip.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse)
     frustum.setFromProjectionMatrix(clip)
@@ -665,6 +665,7 @@ export function addLife(scene,world) {
       a.d=(a.d+step*unit)%course.length
       a.travel=(a.travel??0)+step
       a.phase+=step/(bike?3.53:(type==='run'?2.08:1.324)*a.height)
+      if(enclosed)continue
       const progress=a.d*course.rate,i=Math.floor(progress),f=progress-i
       const p=course.coords[i],q=course.coords[i+1]
       const u=p.u+f*(q.u-p.u),w=p.v+f*(q.v-p.v)
@@ -672,6 +673,9 @@ export function addLife(scene,world) {
       center.set(x,.52,z)
       const d=center.distanceToSquared(camera.position)
       if(d>(motor?340:240)**2)continue
+      // Reject off-screen traffic before querying every walkable surface.
+      bounds.radius=12
+      if(!frustum.intersectsSphere(bounds))continue
       center.y=(world.height(x,z)+(type==='run'?.035:0))*unit
       bounds.radius=motor?2.4:1.25
       if(!frustum.intersectsSphere(bounds))continue
