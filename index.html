@@ -19,33 +19,39 @@
     </button>
     <nav aria-label="视角与工具">
       <div id="modes" class="glass">
+        <span id="mode-marker" aria-hidden="true"></span>
         <button id="aerial" class="active" title="俯瞰模式 F"><i data-icon="Bird"></i>俯瞰</button>
         <button id="walk" title="步行模式 F"><i data-icon="Footprints"></i>步行</button>
       </div>
-      <div id="quality" class="glass" role="group" aria-label="画质">
-        <span>画质</span>
-        <button data-quality="high" aria-label="高画质" aria-pressed="true" title="高画质 · 精细材质与倒影">高</button>
-        <button data-quality="low" aria-label="低画质" aria-pressed="false" title="低画质 · 优先流畅">低</button>
-      </div>
-      <div class="glass" id="tools">
+      <div id="tools">
+        <span class="glass rail" aria-hidden="true"></span>
         <button id="sun" title="切换日落光照" aria-label="切换光照"><i data-icon="Sun"></i></button>
         <button id="snap" title="拍一张校园照片 · K" aria-label="拍照"><i data-icon="Camera"></i></button>
         <button id="activity" title="暂停校园动态 P" aria-label="校园动态" aria-pressed="true"><i data-icon="Pause"></i></button>
         <button id="draft" title="查看建筑线框" aria-label="建筑线框" aria-pressed="false"><i data-icon="Box"></i></button>
         <button id="labels" title="隐藏地标" aria-label="显示或隐藏地标"><i data-icon="MapPin"></i></button>
+        <div id="quality-picker">
+          <button id="quality-toggle" title="画质设置" aria-label="画质设置" aria-controls="quality" aria-expanded="false"><i data-icon="SlidersHorizontal"></i></button>
+          <div id="quality" class="glass" role="group" aria-label="画质" hidden>
+            <button data-quality="high" aria-pressed="true" title="精细材质与倒影">高画质<i data-icon="Check"></i></button>
+            <button data-quality="low" aria-pressed="false" title="优先流畅">低画质<i data-icon="Check"></i></button>
+          </div>
+        </div>
         <button id="help" title="操作说明" aria-label="操作说明"><i data-icon="CircleHelp"></i></button>
         <button id="full" title="全屏" aria-label="全屏"><i data-icon="Maximize"></i></button>
       </div>
     </nav>
   </header>
-  <div id="visits" class="glass" aria-label="常去地点">
+  <div id="visits" aria-label="常去地点">
+    <span class="glass rail" aria-hidden="true"></span>
     <button id="overview" title="查看全校"><i data-icon="Scan"></i>全景</button>
     <button id="flowers" hidden title="切换春夏 · C"><i data-icon="Flower2"></i>樱花长廊</button>
     <button id="home" title="天佑斋 6 栋 108 · J"><i data-icon="KeyRound"></i>我的宿舍</button>
   </div>
   <div id="targets" hidden></div>
   <section id="objects" class="glass" aria-label="宿舍物品" hidden></section>
-  <aside id="zoom" class="glass">
+  <aside id="zoom">
+    <span class="glass rail" aria-hidden="true"></span>
     <button id="plus" aria-label="拉近" title="拉近"><i data-icon="Plus"></i></button>
     <button id="minus" aria-label="拉远" title="拉远"><i data-icon="Minus"></i></button>
     <button id="reset" aria-label="回到当前地标" title="重置视角 R"><i data-icon="Scan"></i></button>

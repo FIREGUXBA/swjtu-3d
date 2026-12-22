@@ -4,6 +4,7 @@ import {METRES} from './scale.js'
 import {spots} from './spots.js'
 import {photoBoard,printPhoto,takePhoto} from './postcard.js'
 import {dormSite} from './survey.js'
+import {flip,reveal} from './flip.js'
 
 const $=id=>document.getElementById(id)
 const icons={door:DoorOpen,lamp:LampDesk,laptop:Laptop,curtain:Blinds,ac:AirVent,photo:Photo}
@@ -18,6 +19,7 @@ let toastTimeout
 export function say(text){
   const toast=$('toast')
   toast.textContent=text;toast.hidden=false
+  reveal(toast)
   clearTimeout(toastTimeout)
   toastTimeout=setTimeout(()=>toast.hidden=true,1900)
 }
@@ -203,10 +205,12 @@ export function residence({room,nav,camera,draft,canvas,query}){
     const here=bedroom(),near=byDoor()
     const level=draft.visible?'':here?'room':near?'door':''
     if(level!==lastRoom){
+      const play=flip('#place,#mobile-map,#joystick,#mini,#objects,#hint')
       lastRoom=level
       document.body.classList.toggle('at-home',level==='room')
       dock.hidden=level!=='room'
       marks.hidden=!level
+      play()
     }
     target=null
     if(!level)return
