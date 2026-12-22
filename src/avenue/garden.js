@@ -1,15 +1,15 @@
 import * as T from 'three'
-import {rng} from '../kit.js'
+import {canvasMap,rng} from '../kit.js'
 import {pavingClearance} from '../ground.js'
 import {gateRoad} from '../plan.js'
 import {mall,mallZ} from '../library/site.js'
 import {METRES} from '../scale.js'
 import {monumentSite} from '../survey.js'
 import {avenueFoliage} from './foliage.js'
-import {avenueEdges,portraitLawn,avenueBeds} from './index.js'
+import {avenueEdges,portraitLawn,lawnEdge,avenueBeds,grassHeight} from './index.js'
+import {avenuePoint,avenueZ,pitch} from './layout.js'
 
 const {sin,cos,PI}=Math
-const pitch=Math.atan(.104)
 function gateZ(x){
   const i=gateRoad.findIndex(p=>p[0]>x)
   const [u,v]=gateRoad[i-1],[a,b]=gateRoad[i]
@@ -22,10 +22,10 @@ const bronze=[0x984244,0xaa4e43,0x873846,0x76403b]
 const gold=[0xc89330,0xccaa43,0xbda649,0xb79e32]
 
 // South gate to the library forecourt, looking towards decreasing X.
-// The camera follows the right hand path, at about mallZ(x) - 7.2.
+// Every planting stop follows a break in the stone kerb.
 export function avenueGarden(k,trees,world){
   const rand=rng(93148),choose=arr=>arr[Math.floor(rand()*arr.length)]
-  const {tree,shrub,hedge,palm,finish}=avenueFoliage(k)
+  const {tree,shrub,hedge,palm,bedGrass,finish}=avenueFoliage(k)
   const {box,block,cylinder}=k
   const crossing=pavingClearance(k.group,new T.Group())
   // The gate's strip of lawn is a roadLine too. Only use its inner 2 units,
@@ -242,7 +242,7 @@ export function avenueGarden(k,trees,world){
     shrub(x,z,.025,.33,yellow?.62:.418,yellow?0x859939:0x70653d,yellow?4:2)
     block(x,z,1,.94,pitch)
   }
-  row(277.3,287,9.93,3,true,ginkgo,1.09)
+  row(277.3,285.4,12.67,3,true,ginkgo,1.09)
   row(294.3,307,14.74,4)
 
   // Across the display area and two service crossings, the trees stand in
@@ -251,7 +251,7 @@ export function avenueGarden(k,trees,world){
   row(254.6,270.7,-16.04,5,true,shadeGreen)
   row(210,242.5,-13.22,9,false,shadeGreen)
   row(207,241.2,-15.85,9,true,evergreen)
-  row(233,258.2,11.84,7)
+  row(233,258.2,12.77,7)
   row(234.9,256,16.3,6)
   border(259.73,270.86,.1,azalea,3,.73,1.37)
   border(264.16,270.8,1.38,azalea,3,.7,1.42)
@@ -270,8 +270,8 @@ export function avenueGarden(k,trees,world){
   }
   // Teaching 2. A regular ginkgo grid to either side of the entrance, and
   // feather palms behind the path. Keep the statue and stair axis clear.
-  for(const d of [10.93,13.33])row(171,188.1,d,5,true,ginkgo,1.24)
-  for(const d of [10.93,12.83])row(212.6,225.8,d,4,true,ginkgo,1.24)
+  row(171,184.2,13.33,5,true,ginkgo,1.24)
+  row(212.6,225.8,12.83,4,true,ginkgo,1.24)
   // Drooping fronds at 165 s sit immediately beyond the gap in the hedge.
   // The shorter cycads mark the two ends, clear of the passing lane.
   for(const [x,d,h,r] of [[220.96,10.95,3.31,1.92],[217.32,11.2,4.78,2.12],
@@ -301,10 +301,10 @@ export function avenueGarden(k,trees,world){
       ginkgo[Math.floor(courtRand()*ginkgo.length)],true)
     block(x,z,.19,.19,a)
   }
-  for(const u of [-5,-3,-1,1])for(const v of [-6,-.36,5.28])courtTree(194,-78,u*16/12,v)
+  for(const u of [-5,-3,-1,1])for(const v of [-6,-.36,3.44])courtTree(194,-78,u*16/12,v)
   for(const u of [0,3,6,9,12,15]){
     courtTree(206,-78.8,u,-5.84)
-    if(u<=6)for(const v of [-.66,4.91])courtTree(206,-78.8,u,v)
+    if(u<=6)for(const v of [-.66,3.38])courtTree(206,-78.8,u,v)
   }
   // In the reverse views (180 and 127) the red and green hedges stand
   // end-on at Teaching 5 and 6. The two entrance lanes straddle the centre
@@ -341,7 +341,7 @@ export function avenueGarden(k,trees,world){
   row(148.1,164.2,-14.95,5,true,evergreen)
   row(170.5,190.36,-15.45,6,false,shadeGreen)
   row(174.6,190.05,-10.84,5,true,shadeGreen)
-  row(146.1,162.8,11.48,5)
+  row(146.1,162.8,14.17,5)
   row(147.67,162.8,16.02,4,true)
   // Last shaded stretch by the museum. Stop before the car park mouth and
   // the two intersecting paths leading to the flagstaff and library stairs.
@@ -368,17 +368,47 @@ export function avenueGarden(k,trees,world){
   border(63.99,68.92,1.47,shadeGreen,2,.51,1.04)
   // The silver arch and the low blue relief occupy the two ends of the
   // same raised lawn. Leave a cross-path on the Teaching 3 side of the arch.
+  const masonry=canvasMap(256,256,c=>{
+    const random=rng(6636)
+    c.fillStyle='#66645d';c.fillRect(0,0,256,256)
+    for(let y=0;y<256;y+=32)for(let x=0;x<256;x+=32){
+      const v=Math.floor(155+random()*25)
+      c.fillStyle=`rgb(${v+3},${v+2},${v-4})`;c.fillRect(x+1,y+1,31,31)
+    }
+    for(let i=0;i<8400;i++){
+      c.fillStyle=i%2?'#eff1f22b':'#433c342c';c.fillRect(random()*256,random()*256,1,2)
+    }
+  })
+  masonry.wrapS=masonry.wrapT=T.RepeatWrapping
+  const facing=new T.MeshStandardMaterial({map:masonry,roughness:.86})
+  for(let i=1;i<lawnEdge.length;i++){
+    const [a,b,h]=lawnEdge[i-1],[u,v,top]=lawnEdge[i]
+    const w=Math.hypot(u-a,v-b),angle=Math.atan2(b-v,u-a)
+    // Shear only the top of the wall. The coping follows the slope on both faces.
+    for(const cap of [false,true]){
+      const part=box((a+u)/2,0,(b+v)/2,cap?w-.002:w,1,cap?.218:.166,
+        cap?(i%3?'#c4c3bc':'#bcbcb7'):facing,angle)
+      const g=part.geometry=part.geometry.clone(),p=g.attributes.position
+      for(let j=0;j<p.count;j++){
+        const end=p.getX(j)>0,y=end?top:h
+        p.setY(j,cap?y+(p.getY(j)>0?.036:-.021):p.getY(j)>0?y-.02:-.018)
+        if(!cap)g.attributes.uv.setXY(j,(end?u:a)*METRES/1.12,p.getY(j)/1.12)
+      }
+      g.computeVertexNormals()
+    }
+  }
   for(const [i,[a,b]] of portraitLawn.entries()){
     const [u,v]=portraitLawn[(i+1)%portraitLawn.length]
     const x=(a+u)/2,z=(b+v)/2,w=Math.hypot(u-a,v-b),angle=Math.atan2(b-v,u-a)
-    const h=i===0?.46:.14
+    block(x,z,w,.13,angle)
+    if(i===0)continue
+    const h=.16
     const n=Math.ceil(w/1.01)
     for(let j=0;j<n;j++){
       const t=(j+.5)/n
-      box(a+t*(u-a),h/2-.018,b+t*(v-b),w/n-.006,h,.179,j%3?'#ad9d82':'#b3a68f',angle)
-      box(a+t*(u-a),h,b+t*(v-b),w/n-.009,.057,.222,'#bcb29f',angle)
+      box(a+t*(u-a),h/2-.018,b+t*(v-b),w/n-.006,h,.179,j%3?'#96938a':'#a29f96',angle)
+      box(a+t*(u-a),h,b+t*(v-b),w/n-.009,.057,.222,'#c4c3bc',angle)
     }
-    block(x,z,w,.13,angle)
   }
   for(let j=0;j<28;j++){
     const a=j*PI/14
@@ -391,24 +421,48 @@ export function avenueGarden(k,trees,world){
   }
   // The grassy islands are set well back from the screen of whitewashed
   // trunks at the road edge. The wider paved cross-paths separate the rows.
-  for(const [from,to] of avenueBeds){
-    const columns=Math.max(1,Math.round((to-from)/(from>300?4.3:3.23)))
+  for(const [from,to,near,far] of avenueBeds){
+    const columns=Math.max(1,Math.round((to-from)/(from>300?4.3:from<166?2.93:3.23)))
     for(let i=0;i<columns;i++)for(const side of [0,1]){
-      const x=from+(to-from)*(i+.5)/columns+(courtRand()-.5)*.25
-      const innerGrove=x<166&&x>143
-      const d=side?(innerGrove?-3.17:-4.09):-1.17,z=mallZ(x)+d+(courtRand()-.5)*.3
+      const station=from+(to-from)*(i+.5)/columns+(courtRand()-.5)*.12
+      const innerGrove=station<166&&station>143
+      const d=side?near+1.16:far-(station>300?.92:1.16)
+      const [x,center]=station>300?[station,mallZ(station)+d]:avenuePoint(station,d)
+      const z=center+(courtRand()-.5)*.14
       if(side&&x>300||world.blocked(x,z))continue
-      tree(x,z,0,9.95+courtRand()*2.5,(innerGrove?2.19:2.67)+courtRand()*.65,choose(x>300?ginkgo:evergreen),x>300)
+      tree(x,z,from<300?grassHeight:0,9.95+courtRand()*2.5,(innerGrove?2.55:2.67)+courtRand()*.65,choose(x>300?ginkgo:evergreen),x>300)
       block(x,z,.23,.23,pitch)
+      if(from===117.32&&i===0&&side){
+        for(let j=0;j<3;j++){
+          const a=j*2*PI/3
+          const stake=cylinder(x+.49*cos(a),1.16,z+.49*sin(a),.048,.058,2.74,'#776451',7)
+          stake.quaternion.setFromUnitVectors(new T.Vector3(0,1,0),new T.Vector3(-.9*cos(a),2.25,-.9*sin(a)).normalize())
+        }
+      }
     }
-    if(from>210)continue
-    const grassEdge=from>140
-    for(let x=from+.27;x<to-.2;x+=.37){
-      const z=mallZ(x)-(grassEdge?5.63:5.46)+courtRand()*.18
-      shrub(x,z,0,grassEdge?.44:.29,(grassEdge?.26:.095)+courtRand()*.14,choose(grassEdge?undergrowth:ginkgo),5)
+    if(from<140){
+      // Leaf litter gives way to dense strappy grass across the museum walk.
+      const x=(from+to)/2,d=(near+far)/2
+      bedGrass(...avenuePoint(x,d),grassHeight,(to-from)/cos(pitch)-.19,far-near-.26,pitch,from<98?.82:.09)
     }
   }
-  for(const x of [172.35,175.82,179.36,182.89])for(const d of [-4.84,.05,5.28])courtTree(x,mallZ(x),0,d)
+  for(const x of [172.35,175.82,179.36,182.89])courtTree(x,avenueZ(x),0,-4.84)
+  // Match the second line of trunks on the building side of the narrow walk.
+  for(const x of [70.2,73.45,76.65,83.4,86.69,92.82,96,102.27,109.85,113,119.24,122.5,125.83,132.21,146.12,149.46,152.8,156.14,159.48,162.82]){
+    const [u,v]=avenuePoint(x,x>91&&x<97?-4.61:-5.34)
+    if(world.blocked(u,v))continue
+    tree(u,v,grassHeight,10.74,2.94,choose(shadeGreen))
+    block(u,v,.23,.23,pitch)
+  }
+  // The outer row resumes beyond the stair landings, across the side road.
+  for(const [x,d] of [[88.9,13.7],[95.42,13.84],[121.8,13.73],[129.62,13.52],
+    [145.68,12.53],[149.18,12.53],[155.72,12.53],[161.02,12.53],[164.25,12.53],
+    [170.22,12.45],[173.58,12.45],[176.94,12.45],[180.3,12.45],[183.66,12.45]]){
+    const z=avenueZ(x,d)
+    if(world.blocked(x,z))continue
+    tree(x,z,grassHeight,x<140?7.2:10.9,x<140?1.54:2.53,choose(x<140?ginkgo:evergreen),x<140)
+    block(x,z,.23,.23,pitch)
+  }
   // Short planted return facing the striped library plaza. A low ledge
   // frames the red leaves while keeping the stair approach clear.
   const returnYaw=-.195

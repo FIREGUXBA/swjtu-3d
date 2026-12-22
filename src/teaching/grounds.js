@@ -228,7 +228,6 @@ export function teachingGrounds({area,roadLine,pad,mouth,road,pave,stone,thirdWa
   area([[347,-137],[358,-138],[360,-119],[348,-118]],lawn,-.018)
   roadLine(rearWalk,3.75,pave,-.014)
   roadLine([[73,-80],[97,-82],[108,-82.8],[128,-85.5],[147,-87.2],[152.5,-88.1],[155,-89.2],[157,-91.2],[158.6,-93.3]],3.25,brick,-.017)
-  roadLine([[118,-62.5],[136,-63.8],[140,-64.6],[157,-66.2],[171,-68.4],[206,-72],[222,-74],[248,-76.4],[262,-77.6]],2.55,brick,-.014)
   // The vehicle apron ends at the first granite course of the mall plaza.
   area([[192,-99],[199.9,-99.85],[200.6,-93.5],[202.6,-92.2],
     [203.2,-86.55],[193.4,-85.5]],concrete,-.008)

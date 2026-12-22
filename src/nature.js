@@ -9,18 +9,19 @@ import {atriumOpening} from './teaching/third/layout.js'
 import skyURL from './assets/sky.jpg'
 import treeURL from './assets/trees.webp'
 import soilURL from './assets/aerial_grass_rock.webp'
+import plaqueURL from './avenue/plaque.webp'
 
 const wind={value:0}
 const PI=Math.PI
 export const sunDir=new T.Vector3(.57,.78,.72).normalize()
 export async function assets(){
   const loader = new T.TextureLoader()
-  const [sky,trees,soil]=await Promise.all([skyURL,treeURL,soilURL].map(url=>loader.loadAsync(url)))
+  const [sky,trees,soil,plaque]=await Promise.all([skyURL,treeURL,soilURL,plaqueURL].map(url=>loader.loadAsync(url)))
   sky.mapping=T.EquirectangularReflectionMapping
-  for(const tex of [sky,trees,soil])tex.colorSpace=T.SRGBColorSpace
+  for(const tex of [sky,trees,soil,plaque])tex.colorSpace=T.SRGBColorSpace
   soil.wrapS=soil.wrapT=T.RepeatWrapping
   soil.anisotropy=8
-  return {sky,trees,soil}
+  return {sky,trees,soil,plaque}
 }
 const bank=[
  [-344,4],[-337,-3],[-325,-12],[-314,-18],[-305,-21],[-298,-25.5],[-285,-25],[-279,-22.6],[-276,-14],

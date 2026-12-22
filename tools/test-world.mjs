@@ -9,6 +9,7 @@ import {floorHeight as deck,towerPoint,towerTurn,towerHeight,sideCurve,wingPlan,
 import {shorePath,podiumPath,promenade,landingPath,northWalk,lakeRoad} from '../src/library/site.js'
 import {mapRoutes,southFootbridge} from '../src/plan.js'
 import {pavingCoverage} from '../src/ground.js'
+import {avenuePoint,avenueZ} from '../src/avenue/layout.js'
 import {eastPoint} from '../src/east-ground.js'
 import {sitePoint,thirdApproach,libraryPoint as lp,libraryPose,libraryXYZ,libraryLocal,libraryScale as scale,libraryYaw} from '../src/library/placement.js'
 import {stairPoint} from '../src/library/flank.js'
@@ -166,7 +167,7 @@ console.log('PASS geometry:',meshes,'meshes,',triangles,'triangles,',plants,'pla
     else if(kind)assert(paved.includes(o),'uncut pavement in '+o.parent.name)
   })
   const joints=[
-    [248,-85,'pave'],[79,-66,'pave'],[79.7,-59,'stone'],[80,-55,'road'],[83.85,-58.17,'concrete'],[141,-69,'pave'],
+    [248,-85,'pave'],[79,-66,'granite'],[79.7,-59,'brick'],[80,-55,'road'],[83.85,-58.17,'brick'],[141,-69,'pave'],
     [-14,-129,'road'],[-26,-129.8,'road'],[-10,-199,'concrete'],[-14,-200,'road'],[136,-155,'road'],
     [249,106,'road'],[19,90,'road'],[-13,93,'road'],[97,101,'road'],[385,-16,'road'],[389,-16,'concrete'],[371,161.08,'pave']
   ]
@@ -179,7 +180,7 @@ console.log('PASS geometry:',meshes,'meshes,',triangles,'triangles,',plants,'pla
     [135,24,'thirdWalk'],[146,21,'road'],[150,25,'thirdWalk'],[162,27,'thirdWalk'],[175,25,'thirdWalk'],
     [130.6,28.1,undefined],[140,30.3,undefined],[149,30.8,'concrete'],[152.9,30,'concrete'],[153.1,30,'stone'],
     [92,21,undefined],[93.5,21,'stone'],[96,24,'stone'],[85.1,24.95,undefined],
-    [48,-61,'lawn'],[35.8,-59.54,'granite'],[48,-66.3,'stone'],[120,-78,'brick'],[343,-97,'brick'],
+    [48,-61,'lawn'],[35.8,-59.54,'granite'],[48,-66.3,'pave'],[120,-78,'pave'],[343,-97,'brick'],
     [98,272,'road'],[104,269,'lawn'],[108,273,'road'],[-215,309,'concrete'],[150,313,'concrete'],
     [531,76,'road'],[501,38,'concrete'],[499,115.75,'brick'],[420,-107,'stone'],[424,-105,'lawn'],
     [218,-345,'concrete'],[385,-195,'earth'],[476,-76,'earth'],[434.9,-60,'earth'],[476,-94.6,'granite'],
@@ -187,6 +188,53 @@ console.log('PASS geometry:',meshes,'meshes,',triangles,'triangles,',plants,'pla
     [249,-224,'stone'],[260.33,83.1,'stone'],[256.24,84.9,'granite'],[384,-135,'road']]){
     assert.equal(at(x,z),finish,`Surface at ${x},${z}`)
   }
+  for(const [x,d,name] of [[38,8,'灰人字砖'],[60,8,'红灰人字砖'],[74.1,8,'红灰人字砖'],
+    [74.7,8,'红人字砖'],[113,-2.6,'灰人字砖'],[132,8,'红人字砖'],[136.7,8,'红人字砖'],
+    [136.96,8,'浅色分隔带'],[137.2,8,'灰人字砖'],[147,8,'灰人字砖'],[182,8,'灰人字砖'],
+    [126.08,8,'浅色分隔带'],[199,8,'灰人字砖'],[248,8,'灰人字砖'],[288,19,'灰人字砖']]){
+    const [u,v]=avenuePoint(x,d)
+    ray.ray.origin.set(u,1,v)
+    assert.deepEqual(ray.intersectObjects(paved,false).map(hit=>hit.object.material.name),['人文大道·'+name])
+  }
+  for(const x of [70,84,94,111,123,132,175,235,257]){
+    for(const d of [-1.33,2,5.47])assert.equal(at(...avenuePoint(x,d)),'lawn')
+    assert.equal(at(...avenuePoint(x,-2.61)),'brick')
+  }
+  const bricks=paved.filter(o=>o.material.name.startsWith('人文大道·')&&o.material.userData.ground==='brick')
+  const brickLane=pavingCoverage([...bricks,...paved.filter(o=>o.material.name==='人文大道·浅色分隔带')])
+  let sections=0
+  for(let x=29.84;x<294.4;x+=.25){
+    for(const d of [5.56,6.32,7.95,8.41,9.39,10.58,11.25]){
+      const point=avenuePoint(x,d)
+      assert(brickLane(...point),`Break in brick lane ${x},${d}`)
+      if(d>=6.32&&d<=10.58&&d!==8.41)assert(!world.blocked(...point),`Obstacle on brick lane ${x},${d}`)
+    }
+    sections++
+  }
+  const herringbone=pavingCoverage(bricks)
+  for(const x of [39,63,84,106.94,118,140,148,162,181,206.84,234,267,282]){
+    for(const d of [5.49,5.54,11.27,11.32])assert.equal(herringbone(...avenuePoint(x,d)),d>5.52&&d<11.29)
+  }
+  for(const [x,d] of [[88,2],[108,12],[120,13.6],[148,13.4],[110.8,-9.2]]){
+    ray.ray.origin.set(x,1,avenueZ(x,d))
+    const [hit]=ray.intersectObjects(paved,false)
+    assert.equal(hit.object.material.userData.ground,'lawn')
+    assert(Math.abs(hit.point.y*METRES-.065)<.001&&Math.abs(world.height(x,avenueZ(x,d))-.065)<.001)
+    assert.equal(world.height(x,avenueZ(x,8)),0)
+  }
+  for(const x of [94.86,95.36,95.92,96.42,118.99,119.6,120.23,120.83])assert(world.blocked(x,avenueZ(x,12.16)))
+  const heights=[6,5.52,5.31].map(d=>{
+    ray.ray.origin.set(109.7,.09,avenueZ(109.7,d))
+    return ray.intersectObject(lot).find(hit=>!hit.object.material.transparent).point.y*METRES
+  })
+  assert(heights[0]<.01&&heights[1]>.09&&heights[1]<.1&&heights[2]<heights[1]&&heights[2]>.06)
+  console.log('PASS library to Teaching 1:',sections,'brick lane sections, 5 raised lawns, 8 parked bikes, paving / curb / turf (mm)',heights.map(h=>Math.round(1000*h)))
+  for(const x of [90.21,106.35,116,129])for(let d=-1.3;d<5.5;d+=.2){
+    const [u,z]=avenuePoint(x,d)
+    assert.equal(at(u,z),'granite',`Crossing finish at ${u},${z}`)
+    assert(!world.blocked(u,z),`Blocked crossing at ${u},${z}`)
+  }
+  console.log('PASS avenue: square tiles, both herringbone walks, grass beds and four open crossings')
   // Sample the cross-joints on both sides of the statue and the return to the drain.
   for(const u of [-9,-3,4,10])for(const v of [-4.29,-1.43,1.43,4.29]){
     const c=Math.cos(.103),s=Math.sin(.103)
@@ -879,6 +927,26 @@ assert(museum.indoor(p.x,p.z))
 galleryWalk(97,-121)
 galleryWalk(97,-91)
 console.log('PASS gallery: 4th teaching building > truss exhibit > plaza')
+{
+  const fourth=scene.getObjectByName('4 教')
+  assert.deepEqual(fourth.position.toArray(),[99,0,-128])
+  assert.equal(fourth.rotation.y,.14)
+  const point=(x,y,z)=>fourth.localToWorld(new T.Vector3(x,y,z))
+  const ray=new T.Raycaster(point(-10.25,1.68,46),new T.Vector3(0,0,-1).applyQuaternion(fourth.quaternion),0,6)
+  for(const [x,solid] of [[-12.45,true],[-10.25,false],[-8.05,true],[0,false]]){
+    const p=point(x,0,42.96+x*.022)
+    assert.equal(world.blocked(p.x,p.z),solid,'Fourth building pier collision at '+x)
+    for(const y of [1.68,17,19.7]){
+      ray.ray.origin.copy(point(x,y,46))
+      assert.equal(ray.intersectObject(fourth).length>0,solid||y>19,'Fourth building pier or lintel at '+x+','+y)
+    }
+  }
+  ray.ray.set(point(0,30,12),new T.Vector3(0,-1,0))
+  ray.far=Infinity
+  const roof=30-ray.intersectObject(fourth)[0].distance*METRES
+  assert(roof>9&&roof<11,'Museum roof should sit below the colonnade')
+  console.log('PASS Teaching 4: registered pose, open colonnade, piers and low museum roof')
+}
 const teaching=visit('二教')
 assert(world.blocked(200.18,-78.22),'Missing Sun Yat-sen pedestal')
 classWalk(207.8,-69)
@@ -975,6 +1043,16 @@ walkLibrary(lane,-55)
 for(const point of southWalk.slice().reverse())walk(...point)
 tour(gateSite)(526,-113)
 console.log('PASS south gate > east aisle of monument > teaching courts > library and return')
+// Follow the handheld video, switching aisles at the three cross paths.
+visit('馆前广场')
+assert(nav.pose([30,-64.8,37,1.3,-65.4],true))
+for(const [x,z] of [[36,-65.12],[48,-66.35],[61,-67.87]])walk(x,z)
+for(const [x,d] of [[73.18,-2.61],[73.18,7.28],[106.35,7.28],[106.35,-2.61],[116,-2.61],[116,7.28],[186,7.28]])walk(...avenuePoint(x,d))
+console.log('PASS video walk: library > Teaching 3 > museum > Teaching 3 > Teaching 2 approach')
+const redWalk=[29.9,66,106,144,175,201,229,256,288.6].map(x=>avenuePoint(x,7.95))
+assert(nav.pose([...redWalk[0],redWalk[1][0],1.68,redWalk[1][1]],true))
+for(const point of [...redWalk,avenuePoint(288.6,21),[290,-67.75],...redWalk.toReversed()])walk(...point)
+console.log('PASS uninterrupted walk: library > Teaching 3 > Teaching 2 > Teaching 1 portico and back')
 const {longWalks,byLibrary,onLane,walkX}=await import('../src/promenade.js')
 for(const path of longWalks){
   const {length,start,end,side}=path

@@ -6,6 +6,7 @@ import {teachingSites} from './teaching/sites.js'
 import {groundMaterials,groundTools,band,pavingClearance} from './ground.js'
 import {streetNetwork} from './streets.js'
 import {avenueGarden} from './avenue/garden.js'
+import {raiseAvenueLawns} from './avenue/index.js'
 import {joinPaving} from './paving.js'
 import {gateSite,trainSite,monumentSite,bellSite,bridgeSite} from './survey.js'
 import * as T from 'three'
@@ -301,7 +302,8 @@ export function campus(scene,world,tex,replaceTree){
   }
   k.finish()
   joinPaving(scene,k.group)
-  details(world)
+  raiseAvenueLawns(k)
+  details(world,tex.plaque)
   indoorDetails(world)
   skyline(world)
   return trees.finish(onPaving)

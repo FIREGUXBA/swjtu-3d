@@ -95,8 +95,8 @@ export function libraryGrounds(k,{road,stone,pave,plant,light,bench}){
     const shrub=cylinder(cx+3.36*r*Math.sin(a),.8,cz+2.44*r*Math.cos(a),.61,.96,.83+random()*.6,j%3?'#647a41':'#445f37',8)
     shrub.rotation.y=a
   }
-  // The trees flank the parking aisle, clear of the stone path behind the arch.
-  for(const [x,z] of [[40,-51.72],[44,-52],[48,-52.6],[54,-53.5],[63,-54.08],[55,-48],[47,-47],
+  // Leave the full red walk and its granite edging clear behind the arch.
+  for(const [x,z] of [[40,-49.34],[44,-49.76],[48,-50.18],[54,-50.8],[63,-51.74],[55,-48],[47,-47],
     [56,-26],[60,-19],[63,-12],[65,-6],[65,0],[70,5],[76,8]]){
     plant(x,z,7.5+random()*3,3)
     for(let i=-1;i<=1;i++)plant(x+i*.73,z+i*1.15,1.6,0,true)

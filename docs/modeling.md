@@ -11,7 +11,8 @@
 | 想改的内容 | 从哪里开始 | 修改时注意 |
 | --- | --- | --- |
 | 南门、机车博物园、校训碑、唐山钟 | `campus.js` 的 `gates` 和 `heritage.js` | 前者提供场景锚点，后者在局部坐标内创建拱券、檐口、机车等构件。 |
-| 图书馆、教学楼和校史馆 | `library.js`、`teaching.js`、`museum.js` | 教学楼由 `campus.js` 的 `buildings` 数组定位。修改共享立面时，检查其他楼栋的效果。 |
+| 图书馆和教学楼 | `library.js`、`teaching/buildings.js` | 教学楼的位置和朝向集中在 `teaching/sites.js`。修改共享立面时，检查其他楼栋的效果。 |
+| 四教和校史馆 | `teaching/fourth/` | `index.js` 生成楼体和校史馆外立面，`finishes.js` 定义砖墙、玻璃和屋面材质，`museum.js` 生成展厅内部。 |
 | 生活区、宿舍和食堂 | `housing.js`、`dorm.js`、`dining.js`、`south.js` | 天佑斋 6 栋的固定陈设在 `dorm.js`，虚拟 108 室可动部件在 `room.js`，操作和本机存档在 `residence.js`。 |
 | 其他片区和运动设施 | `districts.js`、`east.js`、`north.js`、`sports.js`、`south.js` | 七号食堂和南区网球风雨棚在 `south.js`。 |
 | 道路、湖岸、树木和春景 | `plan.js`、`campus.js`、`nature.js`、`promenade.js`、`spring.js` | 道路与车辆路线共用部分控制点。花径、树阵和地图共用步道中心线。 |

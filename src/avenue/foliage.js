@@ -82,6 +82,35 @@ function atlas(){
   })
 }
 
+// Teaching walk, 183–194 s. Narrow leaves arch out from shared crowns.
+// The yellow fans lie across the blades, especially in the 122 s view.
+function bedAtlas(){
+  const random=rng(190183)
+  return canvasMap(512,256,c=>{
+    for(let i=0;i<4;i++){
+      c.save();c.translate(i*128,0)
+      for(let j=0;j<4;j++){
+        const x=21+j*28+random()*2,y=125-random()*5,height=86+random()*20
+        for(let k=0;k<58;k++){
+          const bend=(random()-.5)*38,h=height*(.53+random()*.47),u=x+(random()-.5)*16
+          const arch=x+bend*(.05+random()*.53),tip=y-h*(.92+random()*.13-Math.abs(bend)*.036)
+          c.fillStyle=['#97b184','#c0cc8e','#e6edba','#819c72','#afc99d'][k%5]
+          c.beginPath();c.moveTo(u-1,y)
+          c.quadraticCurveTo(arch-1,y-h*1.21,x+bend,tip)
+          c.quadraticCurveTo(arch+1,y-h*1.13,u+1,y);c.fill()
+        }
+      }
+      for(let j=0;j<[4,9,43,117][i];j++){
+        c.save();c.translate(13+102*random(),141+102*random());c.rotate(random()*tau)
+        c.fillStyle=['#eac152','#eede90','#ca993d','#f4d774','#bc9b56'][j%5]
+        c.beginPath();c.moveTo(0,6);c.lineTo(-7,-4);c.quadraticCurveTo(-4,-8,-1,-7)
+        c.lineTo(0,-4);c.lineTo(1,-7);c.quadraticCurveTo(4,-8,7,-4);c.fill();c.restore()
+      }
+      c.restore()
+    }
+  })
+}
+
 function materials(){
   const foliage=new T.MeshBasicMaterial({map:atlas(),alphaTest:.33,side:T.DoubleSide,vertexColors:true,alphaToCoverage:true})
   foliage.shadowSide=T.DoubleSide
@@ -133,9 +162,9 @@ function buffer(){
     }
     quad(j,j+1,j+3,j+2)
   }
-  function shadow(x,z,w,d){
+  function shadow(x,z,w,d,y=0){
     const j=pos.length/3
-    for(const s of [-1,1])for(const t of [-1,1])vertex(x+w*s,.013,z+d*t,(s+1)/2,(t+1)/2)
+    for(const s of [-1,1])for(const t of [-1,1])vertex(x+w*s,y+.013,z+d*t,(s+1)/2,(t+1)/2)
     quad(j,j+1,j+3,j+2)
   }
   function mesh(mat,name){
@@ -169,7 +198,7 @@ export function avenueFoliage(k){
     trunks.branch(foot,white,r*1.08,r,lime,9)
     trunks.branch(white,fork,r,r*.86,trunk,9)
     trunks.branch(fork,top,r*.86,r*.15,trunk,6)
-    shade.shadow(x,z,radius*1.22,radius*1.18);shade.shadow(x,z,.71,.69)
+    shade.shadow(x,z,radius*1.22,radius*1.18);shade.shadow(x,z,.71,.69,y<.1?y:0)
     const count=slender?13:11
     for(let i=0;i<count;i++){
       const t=i/count,az=a+i*2.4+rand()*.37,span=radius*(.78+.21*rand())*(1-t*(slender?.69:.37))
@@ -245,6 +274,28 @@ export function avenueFoliage(k){
     far.spray(at(-.1,0,0),at(.15,0,h*1.24),a+PI/2,d,2,leaf)
     shade.shadow(x,z,.63,d*.86)
   }
+  function bedGrass(x,z,y,w,d,yaw,litter=.1){
+    const c=cos(yaw),s=sin(yaw),random=rng(Math.round(x*1137+z*319))
+    const cols=Math.ceil(w/.36),rows=Math.ceil(d/.36),step=Math.min(w/cols,d/rows)
+    const shade=new T.Color(0x486344),light=new T.Color(0x9eb355),fallen=new T.Color(0xf9eecb)
+    for(let i=0;i<cols;i++)for(let j=0;j<rows;j++){
+      const u=(i+.41+.18*random())*w/cols-w/2,v=(j+.41+.18*random())*d/rows-d/2
+      // Even the outer corner of a leaning spray must stay inside the kerb.
+      const size=Math.min(step,1.2*(w/2-Math.abs(u)),1.2*(d/2-Math.abs(v)))
+      const p=[x+c*u+s*v,y-.014,z-s*u+c*v],chunk=section(p[0])
+      const grass=chunk.grass??=buffer()
+      const a=random()*tau,h=.16+random()*.106
+      const sun=.5+.25*sin(p[0]*1.78+p[2])+.25*cos(p[2]*2.52-p[0])
+      const color=shade.clone().lerp(light,sun)
+      for(const angle of [a,a+tau/3,a-tau/3]){
+        grass.spray(offset(p,angle,-size*.19,0),offset(p,angle,size*.37,h),angle+PI/2,size*1.47,Math.floor(random()*4),color,.34)
+      }
+      if(random()<litter){
+        const tile=4+Math.floor(random()*2)+(random()<litter?2:0)
+        grass.spray(offset(p,a,-size*.49,h*.4),offset(p,a,size*.49,h*.64),a+PI/2,size,tile,fallen,.8)
+      }
+    }
+  }
   function palm(x,z,y,h,r){
     const {near,far,trunks,shade}=section(x),angle=rand()*tau,p=[x,y+h,z]
     trunks.branch([x,y-.04,z],p,.16,.23,new T.Color(0x705635),9)
@@ -262,19 +313,27 @@ export function avenueFoliage(k){
     }
   }
   function finish(){
-    for(const {shade,trunks,twigs,near,far} of chunks.values()){
+    for(const {shade,trunks,twigs,near,far,grass} of chunks.values()){
       const root=shade.mesh(mats.shade,'林下阴影'),lod=new T.LOD()
-      root.geometry.computeBoundingSphere()
-      lod.position.copy(root.geometry.boundingSphere.center)
       const close=new T.Group(),distant=new T.Group()
-      for(const group of [close,distant])group.position.copy(lod.position).negate()
+      let bounds=root.geometry
       if(trunks.idx.length)root.add(trunks.mesh(mats.bark,'行道树 · 白干'))
       if(twigs.idx.length)close.add(twigs.mesh(mats.bark,'行道树 · 分枝'))
+      if(grass){
+        if(!mats.grass){mats.grass=mats.foliage.clone();mats.grass.map=bedAtlas()}
+        const cover=grass.mesh(mats.grass,'教学区 · 细叶地被与落叶')
+        cover.castShadow=false
+        if(!shade.idx.length)bounds=cover.geometry
+        close.add(cover)
+      }
+      bounds.computeBoundingSphere()
+      lod.position.copy(bounds.boundingSphere.center)
+      for(const group of [close,distant])group.position.copy(lod.position).negate()
       close.add(near.mesh(mats.foliage,'银杏道 · 叶簇与花草'))
       distant.add(far.mesh(mats.foliage,'银杏道 · 远景树冠'))
       lod.addLevel(close,0);lod.addLevel(distant,82,.09)
       root.add(lod);k.group.add(root)
     }
   }
-  return {tree,shrub,hedge,palm,finish}
+  return {tree,shrub,hedge,palm,bedGrass,finish}
 }

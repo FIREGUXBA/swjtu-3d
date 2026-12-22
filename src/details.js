@@ -4,11 +4,12 @@ import {gateSite,trainSite,engineLabels} from './survey.js'
 import {classroomSite} from './teaching/sites.js'
 import {floorHeight} from './library/layout.js'
 import {libraryXYZ,libraryScale,libraryYaw} from './library/placement.js'
+import {avenueZ,brickRight} from './avenue/layout.js'
 import * as T from 'three'
 import {rng,canvasMap} from './kit.js'
 
 // Small-scale landmarks for eye-level walking.
-export function details(world){
+export function details(world,plaque){
   const rnd=rng(862)
   const k=world.kit(0,0,0,'步行设施')
   const {box,cylinder,sign,block}=k
@@ -84,12 +85,21 @@ export function details(world){
     }
     block(x,z,1.65/METRES,.45/METRES,angle)
   }
-  for(const [x,z,n] of [[193,-71,6],[305,-72,5],[34,-39,5],[-41,-43,5]]){
+  for(let i=0;i<6;i++){
+    const x=187.12+i*.56
+    bike(x,avenueZ(x,12.43)+rnd()*.15,i,1.35)
+  }
+  for(const [x,z,n] of [[305,-72,5],[34,-39,5],[-41,-43,5]]){
     for(let i=0;i<n;i++)bike(x+rnd()*.36,z+i*.86,i)
   }
   // Shared bicycles grouped along the sides of the teaching entrances.
   for(const [x,z,n] of [[273.05,-98.7,5],[103.4,-81.6,4]]){
     for(let i=0;i<n;i++)bike(x+i*.56,z-i*.059+rnd()*.19,i+1,1.08+rnd()*.21)
+  }
+  // Two small clusters flank the path to the glass doors (02:07 and 03:06).
+  for(const [x,i,a] of [[94.86,3,1.33],[95.36,0,1.16],[95.92,1,1.26],[96.42,2,1.42],
+    [118.99,3,1.09],[119.6,1,1.36],[120.23,2,1.57],[120.83,1,1.21]]){
+    bike(x,avenueZ(x,brickRight+.87),i,a)
   }
   // The enamel plates face out along the rails on the cab end of each engine.
   k.atSite(trainSite,()=>{for(const [x,z,txt,id,angle] of engineLabels){
@@ -111,7 +121,7 @@ export function details(world){
     panel.rotation.set(tilt,angle,0,'YXZ');k.group.add(panel)
     block(x,z,.426,.229,angle)
   }})
-  avenueFurniture(k,world)
+  avenueFurniture(k,world,plaque)
   k.finish()
 }
 

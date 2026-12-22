@@ -1,149 +1,19 @@
-import {buildMuseum} from '../museum.js'
 import {registration} from '../survey.js'
 import {buildThird} from './third/index.js'
-import {classroomPlan,museumPlan} from './sites.js'
+import {classroomPlan} from './sites.js'
 import {fitParts,METRES} from '../scale.js'
 import * as THREE from 'three'
+import {facade,painted,styles,storey,stone,ivory,alum,charcoal,blue} from './facade.js'
+import {buildFourth} from './fourth/index.js'
+import {buildFifth} from './fifth.js'
+import {buildSixth} from './sixth.js'
+import {buildSeventh} from './seventh.js'
+
+export {facade}
 
 // Teaching 1–9 plans follow registered satellite roof outlines. End walls,
 // roof lights and facade systems also use photos in docs/modeling.md.
 const pi = Math.PI
-const storey = 3.9
-const stone = '#e0d7c3', ivory = '#eee9db', alum = '#bdc1bf'
-const charcoal = '#374449', blue = '#284553', brick = '#934f3f'
-const styles = {
-  ochre:  [3.15, '#d7cfba', '#bb7951'],
-  brick:  [3.7, brick, '#8a4938'],
-  tower:  [1.96, '#834838', '#763d32'],
-  north:  [3.05, '#995041', '#924734'],
-  cream:  [3.4, '#d9cdbc', '#d8c9b6'],
-  glass:  [2.65, '#36596a', '#36596a'],
-  gallery:[4.0, '#e0d9c7', '#cfc8b7']
-}
-const surfaces = new Map()
-
-function painted(key, w, h, paint) {
-  if (surfaces.has(key)) return surfaces.get(key)
-  const canvas = document.createElement('canvas')
-  canvas.width = w
-  canvas.height = h
-  const ctx = canvas.getContext('2d')
-  let seed = 1823
-  const random = () => ((seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296)
-  paint(ctx, random)
-  const map = new THREE.CanvasTexture(canvas)
-  map.wrapS = map.wrapT = THREE.RepeatWrapping
-  map.colorSpace = THREE.SRGBColorSpace
-  map.anisotropy = 4
-  const mat = new THREE.MeshLambertMaterial({map})
-  surfaces.set(key, mat)
-  return mat
-}
-
-// Eight different window bays over three storeys. These continue across
-// adjacent facade panels, keeping the mesh footprint small at aerial scale.
-function wallMaterial(type) {
-  return painted(type, 1536, 576, (ctx, r) => {
-    const [ ,base, accent] = styles[type]
-    const rect = (x,y,w,h,c) => { ctx.fillStyle = c; ctx.fillRect(x,y,w,h) }
-    const darkBrick = ['tower','north','brick'].includes(type)
-    rect(0,0,1536,576,base)
-    if (darkBrick) {
-      for (let j = 0; j < 144; j++) {
-        for (let i = -1; i < 128; i++) {
-          rect(i*12+j%2*6, j*4, 11.5, 3.7, r() < .5 ? '#370c001b' : '#f5ce8c15')
-        }
-        rect(0,j*4,1536,.45,'#f1e2a518')
-      }
-    }
-    for (let row = 0; row < 3; row++) for (let i = 0; i < 8; i++) {
-      ctx.save()
-      ctx.translate(192*i, 192*row)
-      const gallery = type === 'gallery', grid = type === 'tower'
-      const glass = type === 'glass', band = type === 'brick'
-      const w = glass || band ? 192 : grid ? 143 : type === 'north' ? 95 : 129
-      const h = glass ? 192 : grid ? 132 : band ? 99 : 113
-      const x = (192-w)/2, y = glass ? 0 : gallery ? 13 : 26
-      if (!darkBrick) {
-        rect(0,0,192,192,'rgba(26,26,22,' + (r()*.05) + ')')
-        rect(0,0,192,1,'#55574759')
-        rect(0,0,1,192,'#59574726')
-        rect(0,143,192,1,'#59574735')
-      }
-      if (type === 'ochre') rect(x-4,y+h+4,w+8,75,accent)
-      if (gallery) {
-        rect(0,0,192,192,'#33353433')
-        rect(0,0,192,40,'#000d1344')
-        rect(20,56,52,124,'#53443b')
-        rect(24,60,44,117,'#784e34')
-        rect(29,64,34,46,'#273c42')
-        rect(58,119,8,3,'#eff4df')
-        rect(95,57,68,85,stone)
-        rect(98,60,62,79,'#47626b')
-        rect(129,60,2,79,stone)
-      }
-      const hh = gallery ? 25 : h
-      rect(x-6,y-4,w+12,hh+10,'#34291547')
-      rect(x,y,w,hh,'#1a2e39')
-      const grad = ctx.createLinearGradient(0,y,0,y+hh)
-      const variation = r()
-      grad.addColorStop(0, glass ? '#426b7a' : '#263a44')
-      grad.addColorStop(.17, glass ? '#668995' : variation < .4 ? '#486a77' : '#547584')
-      grad.addColorStop(.68, glass ? '#476777' : '#364e58')
-      grad.addColorStop(1,'#263c45')
-      rect(x+2,y+3,w-4,hh-5,grad)
-      const panes = grid ? 1 : band ? 4 : glass ? 2 : 3
-      const frame = grid || glass ? '#233237' : '#d4d0bf'
-      const a = w/panes
-      for (let p = 0; p < panes; p++) {
-        const u = x+p*a
-        if (r() < .45 && !glass && !gallery) {
-          const blind = grid ? 20 + Math.floor(95*r()) : hh-3
-          const width = grid ? a-6 : a*(.2+r()*.7)
-          rect(u+3,y+3,width,blind,'#c7c3b662')
-          for (let k = 0; k < width; k+=5) rect(u+3+k,y+3,2,blind,'#f4f2e517')
-        } else rect(u,y,a,hh,'rgba(5,19,25,' + (r()*.19) + ')')
-        rect(u,y,3,hh,frame)
-        rect(u+3,y,1.5,hh,'#10232799')
-        if (!glass && r()<.085) rect(u+3,y+5,a-4,hh-10,'#152229a8')
-      }
-      rect(x+w-3,y,3,hh,frame)
-      if (!gallery) rect(x,y+hh*(grid?.52:.29),w,3,frame)
-      if (type === 'ochre') rect(x,y+hh*.8,w,2,frame)
-      rect(x,y,w,2,frame)
-      rect(x,y+hh-2,w,2,frame)
-      if (!glass && !gallery) {
-        rect(x-4,y+hh+1,w+8,3,grid ? accent : '#dddbc3')
-        rect(x-4,y+hh+4,w+8,5,'#27251f4d')
-      }
-      if (type === 'north' || (band && r() < .23)) {
-        rect(53,148,92,33,'#331f1c77')
-        for (let j = 0; j < 6; j++) rect(56,148+j*5,86,2,'#ac8871')
-      }
-      ctx.restore()
-    }
-    const data = ctx.getImageData(0,0,1536,576)
-    for (let p=0;p<data.data.length;p+=4) {
-      const grain = r()*8-4
-      for (let j=0;j<3;j++) data.data[p+j] += grain
-    }
-    ctx.putImageData(data,0,0)
-  })
-}
-
-// Reuse the facade textures for the dormitories and engineering buildings.
-export function facade(kit, x, y, z, w, h, d, floors, type, angle=0) {
-  const body = kit.box(x,y,z,w,h,d,wallMaterial(type),angle)
-  body.geometry = body.geometry.clone()
-  const uv=body.geometry.attributes.uv
-  const cols = length => Math.max(1,Math.round(length*METRES/styles[type][0]))/8
-  const u=cols(w), side=cols(d)
-  for (let i=0; i<uv.count; i++) {
-    uv.setXY(i,uv.getX(i)*(i<8 ? side : u),uv.getY(i)*floors/3)
-  }
-  return body
-}
-
 function chalkboard() {
   return painted('chalk',1536,384,ctx=>{
     const paint = ctx.createLinearGradient(0,0,0,384)
@@ -196,8 +66,9 @@ export function buildTeaching(kit, number) {
   function wing(x,z,w,d,n,type,yaw=0,opts={}) {
     const y0 = opts.base ?? 0
     const h=n*storey, top=y0+h
-    const red=['north','brick','tower'].includes(type)
-    const trim = opts.trim ?? (red ? styles[type][1] : stone)
+    const red=['north','lab','tower'].includes(type)
+    const fins=type==='court'
+    const trim = opts.trim ?? (fins ? styles.court[2] : red ? styles[type][1] : stone)
     const c=Math.cos(yaw), s=Math.sin(yaw)
     const X=(a,b)=>x+c*a+s*b, Z=(a,b)=>z-s*a+c*b
     function panel(a,y,b,ww,hh,dd,col) {
@@ -217,15 +88,16 @@ export function buildTeaching(kit, number) {
       for (const j of [-1,1]) panel((w/2-.19)*side,y0+h/2,(d/2-.19)*j,.62,h,.62,trim)
       const step=styles[type][0]
       const facade = (wide,len,depth) => {
-        const reps = Math.max(1, Math.round(len/step))
+        const reps = Math.max(1, Math.round(len*(fins?METRES:1)/step))
         const edge = (u,y,dist,l,height,thick,col)=>{
           if(wide) panel(u,y,dist*side,l,height,thick,col)
           else panel(dist*side,y,u,thick,height,l,col)
         }
-        const repeat=type==='brick'?4:type==='north'?3:1
+        const repeat=type==='lab'?4:type==='north'?3:1
         for(let i=repeat;i<reps;i+=repeat) {
           const u=len*(i/reps-.5)
-          edge(u,y0+h/2,depth/2+.05,red?.32:.44,h,.28,trim)
+          if(fins) edge(u,y0+h/2,depth/2+.17,.095,h,.39,trim)
+          else edge(u,y0+h/2,depth/2+.05,red?.32:.44,h,.28,trim)
         }
         if (type!=='ochre') for(let f=1;f<n;f++) {
           const stripe = type==='tower' ? .57 : type==='north' ? .24 : .17
@@ -364,18 +236,6 @@ export function buildTeaching(kit, number) {
     }
   }
 
-  function sawtoothRoof(left,right,front,back,tip,y,ventX,ventZ) {
-    roofSlab([[left,back],[right,tip],[right,front],[left,front]],y,.52,ivory)
-    for(let i=0;i<15;i++) {
-      const fraction=.19+i*.042
-      const x=left+(right-left)*fraction
-      const rear=back+(tip-back)*fraction+2.2
-      const span=front-rear-2
-      if(span>.5) box(x,y+.61,front-2-span/2,.61,.18,span,charcoal)
-    }
-    if(ventX!==undefined) cylinder(ventX,y+.63,ventZ,1.09,1.09,.22,charcoal,24)
-  }
-
   function gallery(side,edge,z,len,n) {
     const center=side*(edge-1.25)
     skin(side*edge,z,.23,len,n,'gallery')
@@ -457,72 +317,10 @@ export function buildTeaching(kit, number) {
     return
   }
 
-  if (number===4) {
-    sideWing([-9.5,-39],[-16.7,-17],6.85,5,'cream')
-    sideWing([-15.5,-17],[-34.3,37],8.25,5,'cream',{stairs:true})
-    sideWing([28.85,-60.8],[26.25,44.2],8.45,6,'cream',{stairs:true})
-    wing(23.3,-54.6,6.1,11.6,6,'cream')
-    wing(20.1,32.9,6.6,18,3,'cream',.067,{base:storey*2})
-    sideWing([.7,-63],[-7.45,-39],22.45,5,'cream',{stairs:true})
-    roofSlab([[-10.4,-66.6],[-4.9,-64.3],[-5,-66.4],[3.7,-64.1],[10.8,-59.3],
-      [3.3,-35.9],[-10.5,-39.9],[-18.4,-42.9]],storey*5+.45,.22,'#bcbdb4')
-    glassEnd(-34.75,39.2,9.1,9.3,6,false,-.31)
-    glassEnd(24.75,42.5,11.1,9.1,6,false,.01)
-    box(23.7,11,43,.81,22,1.1,'#975137')
-    between([-8,-37.7],[13.8,-29.8],3,2,'cream',{base:storey*2})
-    between([20,-30.3],[28,-30.5],1.9,2,'cream',{base:storey*2})
-    between([-25,12.8],[26,14.4],20.1,4,'cream',{base:storey*2})
-    roofSlab([[-26,2],[23,3.6],[23,25.7],[-32,23.4]],storey*6+.48,.35,'#bcbbb0')
-    for(const x of [-13,13]) box(x,storey*6+1,11,1.15,.62,13.8,alum)
-    between([-32,42.25],[24.5,43.5],1.85,1,'cream',{base:storey*4})
-    // Keep the existing gallery intact under the transverse wing. Its old
-    // position at the end of the approach filled the open front courtyard.
-    kit.atSite(museumPlan,()=>buildMuseum(kit))
-    nameplate(44.2,storey*5+.8,8.2)
-    return
-  }
-
-  if (number===5) {
-    sideWing([-18.3,-36],[-18.6,-18],6.4,4,'brick')
-    sideWing([-21.35,-8.6],[-21,14],8.9,5,'brick')
-    sideWing([-20.2,14],[-19.95,42.35],10.1,5,'brick',{stairs:true})
-    sideWing([12.95,-31.7],[13.2,3],11,5,'brick',{stairs:true})
-    sideWing([14,4],[14,43.5],10.35,5,'brick')
-    glassEnd(15.45,1.2,12.6,7.7,5,false)
-    glassEnd(-19.5,-13.15,5.05,10.8,4,false,-.35)
-    between([-23,-41.45],[13,-30.65],8.1,2,'brick',{base:storey*3})
-    metalRoof(-5,-36.05,37.7,8.5,storey*5+.67,-.291)
-    between([-17.9,18.7],[13.8,18.55],11,2,'brick',{base:storey*3})
-    metalRoof(-2.05,18.625,32.1,11.5,storey*5+.67,.005)
-    between([-21,41.5],[16.5,42.6],2.65,1,'brick',{base:storey*2})
-    nameplate(43.7,storey*2+.8,7.2)
-    return
-  }
-
-  if (number===6) {
-    sideWing([-14.95,-22],[-14.15,24.3],13.35,5,'brick',{stairs:true})
-    sideWing([18.15,-20.45],[17.8,19.5],14.05,5,'brick',{stairs:true})
-    between([-17,-19.55],[18.8,-20.2],6.65,5,'brick')
-    sawtoothRoof(-23.15,25.85,-16.4,-35.65,-20.4,storey*5+.56)
-    between([-13.55,22.9],[16,22.1],9.45,4,'brick',{base:storey})
-    metalRoof(1.225,22.5,29.95,9.95,storey*5+.67,.027)
-    cylinder(-6.3,storey*5+.77,22.5,1.65,1.65,.19,charcoal,24)
-    glassEnd(18.2,21.1,8.6,6.6,5,false)
-    nameplate(27,storey*4+.65,8.2)
-    return
-  }
-
-  if (number===7) {
-    sideWing([-11.9,-9.15],[-11.8,13.45],8.95,5,'brick')
-    sideWing([7.85,-9],[8.3,15.9],6.75,5,'brick')
-    between([-11.5,-8],[10.2,-8.35],8.25,5,'brick')
-    sawtoothRoof(-15.25,13,-9.5,-20.7,-12.3,storey*5+.56,3.3,-12.7)
-    between([-12.85,14.95],[10.9,14.15],6.95,5,'brick')
-    wing(-1.1,10,3.95,6.05,4,'brick')
-    glassEnd(8.5,15.8,6.05,5.1,5,false)
-    nameplate(19,storey*4+.65,6.4)
-    return
-  }
+  if(number===4) return buildFourth(kit,roofSlab)
+  if(number===5) return buildFifth(kit,{sideWing,between,glassEnd})
+  if(number===6) return buildSixth(kit,{sideWing,between,glassEnd,skin,roofSlab})
+  if(number===7) return buildSeventh(kit,{wing,sideWing,between,glassEnd,skin})
 
   if(number===9) {
     sideWing([-15.35,-33],[-15.6,-5],6.25,5,'north')

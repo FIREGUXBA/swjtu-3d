@@ -1,6 +1,7 @@
 import {walkX} from './promenade.js'
 import {zhixing,westRoad,contextRoads,gateRoad} from './plan.js'
 import {promenade,lakeRoad,mall,mallZ} from './library/site.js'
+import {avenueZ,brickLeft,walkLeft,bedLeft} from './avenue/layout.js'
 import {libraryPoint} from './library/placement.js'
 import {eastPoint} from './east-ground.js'
 import {mainTrack,southTrack,sportsPoint,trackStraight} from './sports-layout.js'
@@ -309,15 +310,11 @@ function population(world) {
   const across=(a,b,z,r)=>[[a,z-r],[b,z-r],[b,z+r],[a,z+r]]
   const along=(x,a,b,r)=>[[x+r,a],[x+r,b],[x-r,b],[x-r,a]]
   const avenue=(a,b,r)=>{
-    // Keep opposite flows on separate sides of the lawn, with pedestrians
-    // next to the edging and the shuttle on the outside of each path.
+    // Both shuttle lanes follow the red walk, between the lines of stone balls.
     const lanes=[
-      [12,-.87,.87,1],[19,-3.88,9.03,-.36],[32,-3.66,9.03,-.36],[64.1,-3.92,9.03,-.36],
-      [71.1,2.18,3.62,.54],[164.8,2.18,3.62,.54],
-      [171.5,-1.54,1.56,.58],[183.3,-1.54,1.56,.58],
-      [195,-.96,3.32,.61],[205,-.96,3.32,.61],[216,-1.35,1.56,.58],
-      [224,2.18,3.62,.54],[261,2.18,3.62,.54],[268.2,3.16,4.45,.29],[271.2,3.16,4.45,.29],
-      [274.79,-4.31,5.16,.61],[298.24,-4.31,5.16,.61],[301.73,2.18,3.62,.36],[307,2.18,3.62,.54],[327,2.18,3.62,.54]
+      [12,-.87,.87,1],[19,-3.88,9.03,-.36],[25,-3.66,9.03,-.36],
+      [31,brickLeft+2.43,brickLeft+3.87,.41],[293,brickLeft+2.43,brickLeft+3.87,.41],
+      [301.73,2.18,3.62,.36],[307,2.18,3.62,.54],[327,2.18,3.62,.54]
     ]
     const stations=new Set([a,b,...mall.map(([x])=>x),...lanes.map(([x])=>x)])
     const points=[...stations].filter(x=>x>=a&&x<=b).sort((u,v)=>u-v)
@@ -326,7 +323,8 @@ function population(world) {
       if(index<=0)return [x,mallZ(x)+s*r]
       const p=lanes[index-1],q=lanes[index],t=(x-p[0])/(q[0]-p[0])
       const shift=station=>station[s<0?1:2]+s*(r-.87)*station[3]
-      return [x,mallZ(x)+shift(p)*(1-t)+shift(q)*t]
+      const d=shift(p)*(1-t)+shift(q)*t
+      return [x,x>=31&&x<=293?avenueZ(x,d):mallZ(x)+d]
     })
     return [...lane(-1),...lane(1).reverse()]
   }
@@ -342,7 +340,9 @@ function population(world) {
   for(const s of [-1,1])walk(s<0?'南门北侧':'南门南侧',8,across(500,531,-113+s*8.36*unit,.267).map(p=>gateSite.point(...p)),.6,false)
   walk('竢实扬华碑',8,[[334,-85.9],[334,-100.96],[346,-102.14],[346,-87.18]],1.8)
   walk('钟亭',4,[[-238,-33],[-248,-33],[-248,-43],[-238,-43]].map(p=>bellSite.point(...p)),3,false)
-  for(const [x,z] of [[110,-60],[290,-74],[352,-66],[106,-80],[199,-94],[278,-99],[-137,-27]]) {
+  // Use the stone landing between the Teaching 3 lawn and the bicycle bay.
+  walk('三教入口',3,along(114.8,-62.4,-57.64,1.2).map(([x,z])=>[x+.104*(z+70.46),z]))
+  for(const [x,z] of [[290,-74],[352,-66],[106,-80],[199,-94],[278,-99],[-137,-27]]) {
     const from=mallZ(x)
     walk(x+'教学楼口',3,along(x,from+Math.sign(z-from)*2,z,1.2))
   }
@@ -417,7 +417,7 @@ function population(world) {
   const entry=gateRoad.slice(2,-2)
   flow('南门骑行','bike',5,3.65,lanes([[415,-97.64],...entry,[490,-103]],-3.06),2.6)
   for(const [a,b,n] of [[70,97,2],[125,174,2],[225,264,1],[282,326,1]]){
-    const aisle=[a,...mall.map(p=>p[0]).filter(x=>x>a&&x<b),b].map(x=>[x,mallZ(x)-7.02])
+    const aisle=[a,...mall.map(p=>p[0]).filter(x=>x>a&&x<b),b].map(x=>[x,a<270?avenueZ(x,(walkLeft+bedLeft)/2):mallZ(x)-7.02])
     walk('教学区林下步道 '+a,n,lanes(aisle,.36),.68,false)
   }
   return {members,unresolved}

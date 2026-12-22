@@ -107,7 +107,7 @@ function relief(parent,color,x,y,z,w,h,d){
   return m
 }
 
-function portrait(parent,bust){
+function portrait(parent,bust,glasses=bust){
   const head=new T.Group()
   parent.add(head)
   const skinTone=bust?0x665d53:0x766253,hair=bust?0x47423e:0x443934
@@ -146,7 +146,7 @@ function portrait(parent,bust){
     relief(head,dark,s*.091,.094,0,.004,.017,.009)
     sweep(head,skinTone,[[s*.087,.075,.002,.002],[s*.095,.094,-.012,.004],[s*.095,.11,-.012,.0045],
       [s*.091,.117,.002,.0045],[s*.086,.109,.012,.003],[s*.091,.091,.006,.0028]],6)
-    if(bust){
+    if(glasses){
       const wire=0x302e2b,frame=[]
       for(let j=0;j<=16;j++){
         const t=j*PI/8,x=.036+.028*sin(t)
@@ -156,7 +156,7 @@ function portrait(parent,bust){
       sweep(head,wire,[[s*.062,.12,.093,.004],[s*.079,.123,.074,.004],[s*.088,.121,.003,.0035],[s*.085,.108,-.019,.003]],6)
     }
   }
-  if(bust)sweep(head,dark,[[-.013,.118,.104,.003],[0,.12,.111,.0035],[.013,.118,.104,.003]],6)
+  if(glasses)sweep(head,dark,[[-.013,.118,.104,.003],[0,.12,.111,.0035],[.013,.118,.104,.003]],6)
   for(const b of sides)sweep(head,skinTone,[[-.026,.046,.086,.001],[-.014,.046+.003*b,.093,.0035],
     [0,.046+.0025*b,.095,.0036],[.013,.046+.003*b,.093,.0035],[.026,.046,.086,.001]],6)
   sweep(head,dark,[[-.026,.046,.088,.0008],[0,.045,.097,.0012],[.026,.046,.088,.0008]],5)
@@ -259,6 +259,79 @@ function cast(k,build,y,size,name){
   mesh.name=name
   mesh.userData.keep=true
   k.group.add(mesh)
+}
+
+function lawnPortrait(parent,glasses){
+  const coat=0x443e3b,edge=0x766b60,w=glasses?.143:.177
+  loft(parent,coat,[[0,.104,.078],[.04,w,.092],[.067,w,.086],[.089,.108,.072],[.108,.076,.063]],28,
+    ([x,y,z],a)=>[x,y*(1-.28*cos(a)),z-.008])
+  loft(parent,bronze,[[.064,.074,.063],[.11,.063,.06],[.177,.065,.068,.009]],20)
+  for(const s of sides){
+    sweep(parent,edge,[[s*.068,.114,-.018,.009],[s*.071,.092,.035,.015],
+      [s*.052,.066,.065,.018],[s*.012,.035,.085,.004]],5)
+  }
+  const head=portrait(parent,glasses,true)
+  head.position.set(0,.109,.018)
+  head.rotation.x=glasses?-.04:.018
+  head.scale.set(glasses?1.07:.99,1,glasses?1.04:.97)
+  const skinTone=mat(glasses?0x665d53:0x766253)
+  for(const part of head.children)if(part.material===skinTone)part.material=mat(glasses?0x514942:0x554c45)
+}
+
+export function glassBust(k){
+  const stone=0xc6c1b5,trim=0x8b8980
+  loft(k.group,0x93918b,[[-.025,1.37,1.37],[.089,1.26,1.26],[.206,1.07,1.07],
+    [.287,.85,.85],[.342,.62,.62],[.352,.48,.48]],40)
+  // The cap projects over the glass, leaving both sides of the recess open.
+  k.box(0,1.013,-.184,.64,1.33,.292,stone)
+  k.box(0,1.799,0,.64,.242,.66,stone)
+  for(const y of [.387,1.649])k.box(0,y,.144,.601,.061,.361,trim)
+  const glass=new T.MeshStandardMaterial({color:0x96c6b1,transparent:true,opacity:.42,depthWrite:false,roughness:.16})
+  k.box(0,1.018,.295,.596,1.202,.021,glass)
+  for(const s of sides)k.box(s*.296,1.018,.295,.009,1.202,.023,0x59786e)
+  k.box(0,1.979,0,.51,.118,.48,dark)
+  cast(k,p=>lawnPortrait(p,true),2.038,2.85,'四教草坪 · 玻璃座胸像')
+  k.block(0,0,2.12,2.12)
+
+  // Sloping lens recessed between two wedge-shaped cheeks.
+  const side=new T.Shape().moveTo(-.37,-.012).lineTo(.37,-.012).lineTo(.37,.395).lineTo(-.37,.15)
+  const cheek=new T.ExtrudeGeometry(side,{depth:.035,bevelEnabled:false})
+  for(const x of [-.349,.314])add(k.group,cheek,0x45464a,x,0,1.93).rotation.y=PI/2
+  k.box(0,.183,1.93,.636,.079,.72,0x23262a).rotation.x=.32
+  k.box(0,.226,1.944,.591,.017,.684,0xdce0df).rotation.x=.32
+  k.block(0,1.93,.698,.74)
+}
+
+export function springBust(k,plaque){
+  const stone=0xadaea6,lip=0xceccc1,steel=0x4a4a48
+  // The flared base is open at both ends beneath the spring bearings.
+  const arch=new T.Shape().moveTo(-1.02,-.018).lineTo(-.71,.534).lineTo(.71,.534).lineTo(1.02,-.018)
+    .lineTo(.63,-.018).quadraticCurveTo(0,.72,-.63,-.018)
+  add(k.group,new T.ExtrudeGeometry(arch,{depth:2.04,bevelEnabled:false,curveSegments:16}),0x74757a,-1.02).rotation.y=PI/2
+  k.box(0,.554,0,1.89,.046,1.44,steel)
+  const coil=[]
+  for(let i=0;i<=48;i++){
+    const a=i*PI/6
+    coil.push([.087*sin(a),.586+i*.004,.087*cos(a),.014])
+  }
+  for(const x of [-.8,-.48,-.16,.16,.48,.8])for(const z of [-.57,-.19,.19,.57]){
+    if(abs(z)<.2&&abs(x)<.7)continue
+    sweep(k.group,0xaaa393,coil,5).position.set(x,0,z)
+  }
+  k.box(0,.829,0,1.94,.084,1.51,stone)
+  k.box(0,.891,0,1.58,.04,1.19,lip)
+  k.box(0,1.551,0,1.04,1.28,.796,stone)
+  // Rectified from the vertical face only, at 04:33 in the original video.
+  if(plaque)add(k.group,new T.PlaneGeometry(1.036,1.278),new T.MeshStandardMaterial({map:plaque,roughness:.89}),0,1.551,.401)
+  for(let i=-7;i<=7;i++)k.box(i*.05,2.258,0,.043,.133,.625,lip)
+  k.box(0,2.211,0,1.07,.04,.82,lip)
+  cast(k,p=>lawnPortrait(p,false),2.324,2.55,'三教草坪 · 弹簧座胸像')
+  k.block(0,0,2.04,2.04)
+
+  for(const s of sides)k.box(s*.137,.06,1.74,.024,.14,.032,steel)
+  k.box(0,.151,1.74,.346,.209,.054,0x29282a).rotation.x=.79
+  k.box(0,.174,1.717,.311,.173,.014,0xd4d2c8).rotation.x=.79
+  k.block(0,1.74,.346,.2)
 }
 
 export function standingFigure(k){
