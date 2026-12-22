@@ -1,6 +1,7 @@
 import './style.css'
 import * as T from 'three'
 import {renderBudget,indoorVisibility} from './budget.js'
+import {campusVisibility,entranceView} from './visibility.js'
 import {addSpring} from './spring.js'
 import {addRoom} from './room.js'
 import {residence} from './residence.js'
@@ -55,6 +56,7 @@ async function start(){
   const third=shadeThird(thirdBuilding,thirdViews,maps.leaves)
   const bay=lakeside(scene,water,maps,sun,ambient,fog,trees.finish(),bayMix)
   const occlusion=libraryOcclusion(scene)
+  const visibility=campusVisibility(scene)
   modelPlan(scene)
   const cull=indoorVisibility(scene)
   const surroundings=scene.children.filter(g=>g.name==='远景')
@@ -109,7 +111,7 @@ async function start(){
   const dest=query.has('overview')?spots.length-1:query.has('home')?9:Number.isInteger(first)&&first>0&&first<=spots.length?first-1:query.has('spring')?bloom:0
   const indoors=query.has('room')||query.has('home')
   nav.go(dest,query.has('walk')||indoors||(!first&&query.has('spring')),indoors,true)
-  let warmMirror=true
+  let warmMirror=true,previousShadow=false
   qualityControl(low=>{
     budget.setLow(low)
     bay.setLow(low)
@@ -158,10 +160,20 @@ async function start(){
     third.update(camera,budget.low)
     shadows()
     sim+=dt
+    try{
+      draw(t,direct,moving,delta,dt)
+    }finally{
+      occlusion.restore()
+      visibility.restore()
+      hall.restore()
+    }
+    home.update()
+    ui.update(t,moving)
+  }
+  function draw(t,direct,moving,delta,dt){
     if(!draft.visible){
       students.update(dt,camera)
-      season.update(sim,camera)
-      breeze(sim,camera,spring)
+      const view=entranceView(camera)
       room.update(running?delta:0,camera)
       const {x,y,z}=camera.position
       const inside=y<6.4&&interiors.some(s=>s.indoor?.(x,z))
@@ -170,8 +182,14 @@ async function start(){
       crowns.visible=y>125&&camera.rotation.x<-.74
       for(const block of surroundings)block.visible=y<270&&!dorm
       const inward=behindAtrium(camera)
-      const enclosed=hall.hide(camera,renderer.shadowMap.needsUpdate||warmMirror,inward)
-      life.update(dt,camera,enclosed)
+      const fullScene=renderer.shadowMap.needsUpdate||warmMirror
+      const enclosed=hall.hide(camera,fullScene,inward)
+      // Three may reuse the shadow pass's instance buffers on the following frame.
+      const visible=view&&!fullScene&&!previousShadow?visibility.hide(camera,view):null
+      previousShadow=renderer.shadowMap.needsUpdate
+      season.update(sim,camera,visible)
+      breeze(sim,camera,spring)
+      life.update(dt,camera,enclosed||view==='gallery',visible)
       bounce.position.set(x,y+.79,z)
       bounce.intensity=inside?(dorm?2.15:1.16):0
       const exposure=inside?(dorm?1.23:1.15):1
@@ -183,19 +201,26 @@ async function start(){
       const liveMirror=nav.id===0||bayMix.value>0||inHall||spots[nav.id]===atrium?occlusion.filterMirror:null
       // Prime reflection shaders under the loading screen or at a quality
       // switch, before the first turn past the edge of the entrance.
-      const hiddenWater=(inside&&!inHall&&(dorm||x>120))||(!warmMirror&&(enclosed||lakeBehindEntrance(camera)||inward))
+      const hiddenWater=(inside&&!inHall&&(dorm||x>120))||(!warmMirror&&(view||enclosed||lakeBehindEntrance(camera)||inward))
       water.tick(sim,camera,t,moving&&direct!==true,hiddenWater,hall.distantLake?occlusion.atriumMirror:liveMirror)
       warmMirror=false
+      occlusion.hide(camera.position)
     }
-    if(!draft.visible)occlusion.hide(camera.position)
-    try{renderer.render(draft.view(camera),camera)}finally{occlusion.restore();hall.restore()}
-    home.update()
-    ui.update(t,moving)
+    renderer.render(draft.view(camera),camera)
   }
   // Warm both sides too, so the first swipe doesn't upload the campus mid-turn.
-  if(indoors&&spots[dest]===atrium){
+  const plaza=nav.walking&&entranceView(camera)==='plaza'
+  if(spots[dest]===atrium&&!indoors){
+    // The first sun-map refresh inside the glass doors also draws the lake side.
+    const walking=nav.walking
+    nav.go(dest,true,true,true)
+    frame(0,true)
+    nav.go(dest,walking,false,true)
+    warmMirror=true
+  }else if(plaza||indoors&&spots[dest]===atrium){
     const facing=camera.quaternion.clone()
-    for(const angle of [Math.PI,Math.PI/2,-Math.PI/2]){
+    const turns=plaza?[.93,-.93]:[Math.PI,Math.PI/2,-Math.PI/2]
+    for(const angle of turns){
       camera.quaternion.copy(facing)
       camera.rotateY(angle);camera.updateMatrixWorld()
       frame(0,true)

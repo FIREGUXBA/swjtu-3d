@@ -1,5 +1,6 @@
 import * as T from 'three'
-import {surface} from './kit.js'
+import {surface,planGeometry,spatialGrid} from './kit.js'
+import {topFaces} from './paving.js'
 import {groundSurfaces} from './ground-surfaces.js'
 import {METRES} from './scale.js'
 
@@ -53,7 +54,10 @@ export function band(points,from,to){
     bisector.multiplyScalar(distance/Math.max(.45,bisector.dot(n)))
     return [x+bisector.x,z+bisector.y]
   })
-  return [...edge(from),...edge(to).reverse()]
+  return to===undefined?edge(from):[...edge(from),...edge(to).reverse()]
+}
+export function roadEdge(line,side,extra=0){
+  return band(line,w=>side*(w/2+extra))
 }
 export function ribbon(points,width,offset=0){
   return band(points,offset+width/2,offset-width/2)
@@ -83,55 +87,34 @@ export const roundPaving=(outline,trim)=>soften(outline,trim,true)
 
 // A short-lived spatial index for street furniture and planting. Include the
 // actual turning aprons and side streets, which have no traffic centreline.
-export function pavingClearance(scene,streets){
+export function pavingClearance(...roots){
   const meshes=[]
   function collect(o){
     if(o.material?.userData?.ground==='road'||o.userData.walkway)meshes.push(o)
   }
-  scene.traverse(collect)
-  streets.traverse(collect)
+  for(const root of roots)root.traverse(collect)
   return pavingCoverage(meshes)
 }
 
-export function pavingCoverage(meshes){
-  const cells=new Map(),cell=v=>Math.floor(v/24)
-  for(const o of meshes){
-    o.updateWorldMatrix(true,false)
-    const {index,attributes:{position}}=o.geometry
-    const points=Array.from({length:position.count},(_,i)=>new T.Vector3().fromBufferAttribute(position,i).applyMatrix4(o.matrixWorld))
-    for(let i=0;i<index.count;i+=3){
-      const a=points[index.getX(i)],b=points[index.getX(i+1)],c=points[index.getX(i+2)]
-      // Only the upper face of a slab projects clockwise onto the x,z plane.
-      if((b.x-a.x)*(c.z-a.z)>=(b.z-a.z)*(c.x-a.x))continue
-      const face=[a,b,c]
-      for(let u=cell(Math.min(a.x,b.x,c.x));u<=cell(Math.max(a.x,b.x,c.x));u++){
-        for(let v=cell(Math.min(a.z,b.z,c.z));v<=cell(Math.max(a.z,b.z,c.z));v++){
-          const key=u+1000*v
-          if(!cells.has(key))cells.set(key,[])
-          cells.get(key).push(face)
-        }
-      }
-    }
-  }
+export function pavingCoverage(meshes,cellSize=24){
+  const cells=spatialGrid(cellSize)
+  for(const mesh of meshes)topFaces(mesh,(a,b,c)=>{
+    cells.insert([a,b,c],Math.min(a.x,b.x,c.x),Math.min(a.z,b.z,c.z),Math.max(a.x,b.x,c.x),Math.max(a.z,b.z,c.z))
+  })
   const inside=(a,b,x,z)=>(b.x-a.x)*(z-a.z)<=(b.z-a.z)*(x-a.x)
-  return (x,z)=>cells.get(cell(x)+1000*cell(z))?.some(([a,b,c])=>inside(a,b,x,z)&&inside(b,c,x,z)&&inside(c,a,x,z))??false
+  return (x,z)=>cells.at(x,z)?.some(([a,b,c])=>inside(a,b,x,z)&&inside(b,c,x,z)&&inside(c,a,x,z))??false
 }
 
-export function groundTools(k,materials){
+export function groundTools(k,materials={}){
   function area(points,m,y,hole){
-    const shape=new T.Shape(points.map(([x,z])=>new T.Vector2(x,-z)))
-    if(hole)shape.holes.push(new T.Path(hole.map(([x,z])=>new T.Vector2(x,-z))))
-    const o=new T.Mesh(new T.ShapeGeometry(shape).rotateX(-Math.PI/2),m)
-    o.position.y=y;k.group.add(o)
-    return o
+    return k.mesh(planGeometry(points,0,hole?[hole]:[]),m,0,y)
   }
   function roadLine(points,width,m=materials.pave,y=-.013,offset=0){
     const strip=area(ribbon(points,width,offset),m,y)
     if(width>=1&&m.userData?.ground!=='stripe')strip.userData.walkway=true
   }
   function pad(x,z,w,d,m=materials.pave,r=0,y=-.013){
-    const o=new T.Mesh(new T.PlaneGeometry(w,d).rotateX(-Math.PI/2),m)
-    o.position.set(x,y,z);o.rotation.y=r;k.group.add(o)
+    k.mesh(new T.PlaneGeometry(w,d).rotateX(-Math.PI/2),m,x,y,z,r)
   }
   // The mouth spans the exact edge of the receiving pavement. Paired
   // quarter circles meet the branch tangentially and share its crossfall.

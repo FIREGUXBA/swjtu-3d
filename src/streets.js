@@ -1,6 +1,6 @@
 import {contextRoads,mainRoad,mapRoutes,gateRoad,westRoad,westApproach,stadiumRoad,dormWalk} from './plan.js'
 import {mall,lakeRoad,promenade} from './library/site.js'
-import {band,soften,roundPaving} from './ground.js'
+import {band,roadEdge,soften,roundPaving} from './ground.js'
 import {teachingGrounds} from './teaching/grounds.js'
 import {southMarkings,avenuePaving} from './avenue/index.js'
 
@@ -10,7 +10,6 @@ export function streetNetwork(ground){
   const {area,roadLine,pad,mouth,road,pave,stone,granite,brick,lawn,concrete,earth,yellow,stripe}=ground
   const circle=(x,z,r)=>Array.from({length:40},(_,i)=>[x+Math.cos(i*Math.PI/20)*r,z+Math.sin(i*Math.PI/20)*r])
   const bend=(outline,mat,level,trim=2.6)=>area(roundPaving(outline,trim),mat,level)
-  const edge=(line,side,extra=0)=>band(line,w=>side*(w/2+extra),0).slice(0,line.length)
   function crossing(x,z,yaw,width,count=Math.round(width/.61)){
     for(let i=0;i<count;i++){
       const d=width*((i+.5)/count-.5)
@@ -84,10 +83,9 @@ export function streetNetwork(ground){
   for(const [a,b] of [[-212,-160],[-149.6,-115.6],[-109.4,-88.2],[-74.9,-54.8],[-40,14.9],[59.1,383.25]])paint(section(mainRoad,a,b))
   paint(section(mainRoad,385.6,360.1),0)
   southMarkings(ground)
-  paint(section(lakeRoad,-221.7,-157),0)
-  paint(section(lakeRoad,-146.4,85.5),0)
-  paint(section(lakeRoad,115,239),2.18)
-  paint(section(lakeRoad,274,333.5),2.04)
+  for(const [a,b,lanes] of [[-221.7,-157,0],[-146.4,85.5,0],[115,239,2.18],[274,333.5,2.04]]){
+    paint(section(lakeRoad,a,b),lanes)
+  }
   paint(stadiumRoad.slice(1,-2),0)
   for(const [a,b] of [[-344,-76],[-27,80],[124,275],[396,405]])paint(section(westRoad,a,b),2.04)
   paint(section(westRoad,275,396),0)
@@ -163,14 +161,13 @@ export function streetNetwork(ground){
   bend([[238,106],[251.2,107.4],[252,112],[249,116],[245,115],[238,112]],concrete,-.017)
   area([[252,108.2],[259,107],[265,107.1],[268.7,108.5],[269.6,121],[258,121],[256,115]],lawn,-.012)
   bend([[334,94],[345,92],[351,89],[354,85],[355,77],[361,76],[363,93],[366,104],[361.8,106],[359,102],[353,99.7],[343,101]],road,-.007)
-  const lakeSouth=edge(lakeRoad,1)
-  mouth(lakeSouth,-151.9,1,7,4.5,road,-.008)
-  mouth(lakeSouth,333.7,1,4.8,3.15,road,-.008)
-  mouth(lakeSouth,273.6,1,5.3,2.65,road,-.007)
-  mouth(edge(westRoad,-1),-151,-1,7,4.2,road,-.009)
-  mouth(edge(westRoad,-1),273.6,-1,5.3,2.7,road,-.009)
-  mouth(edge(westRoad,-1),313.6,-1,4.1,2.25,road,-.009)
-  mouth(edge(westRoad,-1),397.3,-1,4.7,2.5,road,-.009)
+  const lakeSouth=roadEdge(lakeRoad,1),westNorth=roadEdge(westRoad,-1)
+  for(const [x,w,d,y] of [[-151.9,7,4.5,-.008],[333.7,4.8,3.15,-.008],[273.6,5.3,2.65,-.007]]){
+    mouth(lakeSouth,x,1,w,d,road,y)
+  }
+  for(const [x,w,d] of [[-151,7,4.2],[273.6,5.3,2.7],[313.6,4.1,2.25],[397.3,4.7,2.5]]){
+    mouth(westNorth,x,-1,w,d,road,-.009)
+  }
   bend([[423,298.5],[426,297.9],[428,295.8],[429.2,292.5],[434.6,293],[436,309],[435,313],
     [429,313],[427.9,310.3],[425.9,308.4],[422,307.5]],road,-.008)
   bend([[62.5,90.2],[87,90.65],[89.5,94.1],[80.5,93.8],[73,94.62],[66.9,96.35]],stone,-.019)
@@ -289,7 +286,7 @@ export function streetNetwork(ground){
   }
   avenuePaving(ground)
   teachingGrounds(ground)
-  const outer=edge(mall,1,.45)
+  const outer=roadEdge(mall,1,.45)
   // Continuous brick walk past the library, with a flush granite crossover.
   mouth(outer,79.45,1,7.4,2.85,stone,-.004)
   mouth(outer,141.5,1,5.4,2.15,stone,-.005)
@@ -324,8 +321,8 @@ export function streetNetwork(ground){
     [[350,21],[348,26],[343,31],[337,32],[330,34],[326,39],[326.6,46],[328,52.55]],
     [[329.8,66.65],[331.5,76],[332.8,86.2],[333.9,93.7]]
   ])roadLine(soften(pts,3.7),4.2,stone,-.012)
-  mouth(edge(lakeRoad,-1),-146.5,-1,4.2,1.65,stone,-.012)
-  mouth(edge(lakeRoad,-1),184.5,-1,4.2,1.65,stone,-.012)
+  const lakeNorth=roadEdge(lakeRoad,-1)
+  for(const x of [-146.5,184.5])mouth(lakeNorth,x,-1,4.2,1.65,stone,-.012)
   bend([[-151,95.2],[-148.2,92],[-145.7,96.8],[-149.8,96.3]],stone,-.019,1)
   roadLine([[327.9,52.2],[328.08,53.45]],3.02,stone,-.011)
   roadLine([[329.8,65.65],[330,67.1]],3.24,stone,-.011)

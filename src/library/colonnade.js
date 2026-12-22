@@ -1,4 +1,5 @@
 import * as THREE from 'three'
+import {dataTexture} from '../kit.js'
 import {columnOffset,floors,walkHeight} from './layout.js'
 
 const ivory='#eeeade', joint='#667178', graphite='#38464d'
@@ -8,14 +9,10 @@ function brushedSilver(){
   const pixels=new Uint8Array(128*4).fill(255)
   pixels.set([54,61,66,255, 94,101,107,255, 221,227,230,255])
   pixels.set([192,198,203,255],127*4)
-  const map=new THREE.DataTexture(pixels,1,128)
+  const map=dataTexture(pixels,1,128)
   map.colorSpace=THREE.SRGBColorSpace
-  map.wrapT=THREE.RepeatWrapping
+  map.wrapS=THREE.ClampToEdgeWrapping
   map.repeat.y=16
-  map.generateMipmaps=true
-  map.magFilter=THREE.LinearFilter
-  map.minFilter=THREE.LinearMipmapLinearFilter
-  map.needsUpdate=true
   return new THREE.MeshStandardMaterial({name:'银灰柱身',map,color:'#edf1f3',metalness:.41,roughness:.29})
 }
 const cladding=brushedSilver()
@@ -26,10 +23,7 @@ const foot=sleeve(.455,.43),base=sleeve(.43),rim=sleeve(.43,.39),shaft=sleeve(.3
 export function column(kit,x,z,stainless,yaw=0){
   const head=floors[5]-.98
   function piece(bottom,top,geometry,m){
-    const mesh=new THREE.Mesh(geometry,kit.mat(m))
-    mesh.position.set(x,(bottom+top)/2,z)
-    mesh.scale.y=top-bottom
-    kit.group.add(mesh)
+    kit.mesh(geometry,m,x,(bottom+top)/2,z).scale.y=top-bottom
   }
   piece(walkHeight,.51,foot,graphite)
   piece(.51,1.37,base,'#505a60')

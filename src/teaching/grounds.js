@@ -1,5 +1,5 @@
 import * as T from 'three'
-import {band,ribbon,roundPaving,soften} from '../ground.js'
+import {band,ribbon,roadEdge,roundPaving,soften} from '../ground.js'
 import {mall} from '../library/site.js'
 import {zhixing} from '../plan.js'
 import {atriumOpening} from './third/layout.js'
@@ -24,8 +24,7 @@ export function teachingGrounds({area,roadLine,pad,mouth,road,pave,stone,thirdWa
   }
   // Use the same mitred edges as streets.js. The last few metres of a
   // branch meet the receiving strip squarely, even on the sloping mall.
-  const edge=(path,side,extra)=>band(path,w=>side*(w/2+extra),0).slice(0,path.length)
-  const north=edge(mall,-1,.45),south=edge(mall,1,.45),ring=edge(zhixing,1,0)
+  const north=roadEdge(mall,-1,.45),south=roadEdge(mall,1,.45),ring=roadEdge(zhixing,1)
   // Library forecourt. Long alternating inlays end at different courses of
   // the paving. The flagpole lawn is separated from the tree court by a road.
   area([[-26,-55],[-25.4,-67.6],[-20,-71],[-13,-79],[-9,-87],[30,-80],[28,-72],[31,-68],[39,-64],
@@ -148,7 +147,7 @@ export function teachingGrounds({area,roadLine,pad,mouth,road,pave,stone,thirdWa
   roadLine([...mouth(south,310,1,4.3,1.85,concrete,-.016),[313,-77],[317,-58],[320,-42],[322,-35],[322,-31.4],
     [319,-21],[319,-6],[320,10],[319,17],[314,20]],4.3,concrete,-.016)
   const crossAisle=[[322,-32.6],[335,-34],[369,-37],[386,-39]]
-  const lotEdge=band(crossAisle,-1.85,0).slice(0,crossAisle.length)
+  const lotEdge=band(crossAisle,-1.85)
   const mallLotEdge=[[333.6,-84.6],[351,-85.6],[367,-86.5],[381,-88]]
   area([[317,-68.5],[317.8,-67.1],[318.8,-66],[320.3,-64.85],[321.354,-63.728],
     [318.646,-61.672],[318.38,-61.63],[318.31,-61.2]],concrete,-.011)
@@ -192,7 +191,7 @@ export function teachingGrounds({area,roadLine,pad,mouth,road,pave,stone,thirdWa
   area([[84,-100],[101,-102.3],[103.4,-84],[86.5,-81.8]],stone,-.011)
   grid(93.7,-91.9,15,17,.14,4,4,.12)
   const rearWalk=[[143.1,-92],[152.5,-93.5],[172,-96],[208,-99],[231,-100.6],[253,-103.4],[278,-105.5],[300,-108],[324,-110.7],[350,-113],[381,-116]]
-  const rearNorth=band(rearWalk,-1.875,0).slice(0,rearWalk.length)
+  const rearNorth=band(rearWalk,-1.875)
   roadLine([...mouth(ring,132.4,1,4.25,3.1,road,-.009),[131.8,-198.8],[133.3,-186],[135.4,-165],[138.6,-139],
     [141.8,-111],[143.4,-88.5]],4.25,road,-.013)
   roadLine([[133,-191],[146,-189.8],[154,-188.3],[156.6,-167],[158,-154],[160.6,-130],[162,-103],[158,-96],[144,-92]],3.9,concrete,-.015)

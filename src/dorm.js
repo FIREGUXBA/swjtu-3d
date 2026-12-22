@@ -196,7 +196,8 @@ export function buildDorm(q) {
   const k=roomKit(q)
   const {box,solid,text}=k
   const middle=(frontWall+rearWall)/2,depth=rearWall-frontWall
-  q.floor((x,z)=>x>=239.95&&x<=250.32&&z>=164.22&&z<=180+(rearWall+.12)*m ? .09 : null)
+  const floorEnd=180+(rearWall+.12)*m
+  q.floor((x,z)=>x>=239.95&&x<=250.32&&z>=164.22&&z<=floorEnd ? .09 : null,[239.95,164.22,250.32,floorEnd])
   // The projecting entrance and rear ground floor extend beyond the
   // surveyed upper storeys. Keep their footprint and the room unchanged.
   box(.15,3.5,middle,17.94,.19,depth+.23,iron)

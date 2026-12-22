@@ -1,4 +1,5 @@
 import {registration} from '../survey.js'
+import {planGeometry,localBox} from '../kit.js'
 import {buildThird} from './third/index.js'
 import {classroomPlan} from './sites.js'
 import {fitParts,METRES} from '../scale.js'
@@ -52,7 +53,7 @@ function chalkboard() {
 }
 
 export function buildTeaching(kit, number) {
-  const { group, box, block, cylinder, sign, mat } = kit
+  const { box, block, cylinder, sign, mat } = kit
   function skin(x,z,w,d,floors,type,y=0,angle=0) {
     return facade(kit,x,y+floors*storey/2,z,w,floors*storey,d,floors,type,angle)
   }
@@ -69,11 +70,7 @@ export function buildTeaching(kit, number) {
     const red=['north','lab','tower'].includes(type)
     const fins=type==='court'
     const trim = opts.trim ?? (fins ? styles.court[2] : red ? styles[type][1] : stone)
-    const c=Math.cos(yaw), s=Math.sin(yaw)
-    const X=(a,b)=>x+c*a+s*b, Z=(a,b)=>z-s*a+c*b
-    function panel(a,y,b,ww,hh,dd,col) {
-      box(X(a,b),y,Z(a,b),ww,hh,dd,col,yaw)
-    }
+    const panel=localBox(box,x,z,yaw)
     if (type==='north') {
       skin(x,z,w,d,n-1,type,y0,yaw)
       skin(x,z,w+.04,d+.04,1,'cream',top-storey,yaw)
@@ -115,16 +112,15 @@ export function buildTeaching(kit, number) {
       for(let i=0;i<6;i++) panel(0,top+1.3+i*.15,b+Math.min(9,d*.45)/2,3.8,.078,.09,charcoal)
       for (let j=0;j<4;j++) {
         const px=w*.25-j*1.45
-        panel(px,top+.95,-d*.32,1.16,1.02,1.36,alum)
-        cylinder(X(px,-d*.32),top+1.5,Z(px,-d*.32),.43,.43,.086,charcoal,10)
+        const {position}=panel(px,top+.95,-d*.32,1.16,1.02,1.36,alum)
+        cylinder(position.x,top+1.5,position.z,.43,.43,.086,charcoal,10)
       }
     }
   }
 
   function glassEnd(x,z,w,d,n,shade=true,yaw=0) {
     const h=n*storey
-    const c=Math.cos(yaw), s=Math.sin(yaw)
-    const panel=(a,y,b,ww,hh,dd,color)=>box(x+c*a+s*b,y,z-s*a+c*b,ww,hh,dd,color,yaw)
+    const panel=localBox(box,x,z,yaw)
     skin(x,z,w,d,n,'glass',0,yaw)
     block(x,z,w,d,yaw)
     panel(0,h+.08,0,w+.28,.29,d+.28,alum)
@@ -165,11 +161,7 @@ export function buildTeaching(kit, number) {
     outline.holes.push(light)
     const geo = new THREE.ExtrudeGeometry(outline,{depth:.43,bevelEnabled:false,curveSegments:18})
     geo.rotateX(-pi/2)
-    const mesh = new THREE.Mesh(geo,mat(alum))
-    mesh.position.set(x,h,z)
-    mesh.rotation.y=yaw
-    mesh.castShadow = mesh.receiveShadow = true
-    group.add(mesh)
+    kit.mesh(geo,alum,x,h,z,yaw)
     const dx=-Math.sign(x)*3.2, dz=.96
     const px=x+dx*Math.cos(yaw)+dz*Math.sin(yaw), pz=z-dx*Math.sin(yaw)+dz*Math.cos(yaw)
     cylinder(px,h/2,pz,.29,.32,h,alum,20)
@@ -200,11 +192,7 @@ export function buildTeaching(kit, number) {
       shell.rotateZ(pi/2)
       const uv=shell.attributes.uv
       for(let i=0; i<uv.count;i++)uv.setXY(i,1-uv.getY(i),1-uv.getX(i))
-      const mesh=new THREE.Mesh(shell,material)
-      mesh.position.set((x+u)/2+(u-x)*offset,y,(z+v)/2+(v-z)*offset)
-      mesh.rotation.y=yaw
-      mesh.scale.y=rise/radius
-      group.add(mesh)
+      kit.mesh(shell,material,(x+u)/2+(u-x)*offset,y,(z+v)/2+(v-z)*offset,yaw).scale.y=rise/radius
     }
     arch(len,radius,cladding,0)
     for (const f of [-.5,-.25,0,.25,.5]) arch(.14,radius+.065,mat('#747d80'),f)
@@ -219,21 +207,13 @@ export function buildTeaching(kit, number) {
   }
 
   function roofSlab(points,y,depth,color) {
-    const outline=new THREE.Shape(points.map(([x,z])=>new THREE.Vector2(x,-z)))
-    const geo=new THREE.ExtrudeGeometry(outline,{depth,bevelEnabled:false})
-    geo.rotateX(-pi/2)
-    const roof=new THREE.Mesh(geo,mat(color))
-    roof.position.y=y
-    group.add(roof)
+    kit.mesh(planGeometry(points,depth),color,0,y)
   }
 
   function metalRoof(x,z,w,d,y,yaw=0) {
-    const c=Math.cos(yaw), s=Math.sin(yaw)
-    box(x,y,z,w,.38,d,alum,yaw)
-    for (let i=-3;i<=3;i++) {
-      const at=i*w/9
-      box(x+c*at,y+.27,z-s*at,.28,.24,d*.72,'#7d8280',yaw)
-    }
+    const panel=localBox(box,x,z,yaw)
+    panel(0,y,0,w,.38,d,alum)
+    for(let i=-3;i<=3;i++)panel(i*w/9,y+.27,0,.28,.24,d*.72,'#7d8280')
   }
 
   function gallery(side,edge,z,len,n) {
@@ -394,7 +374,7 @@ function teachingCourt({box,cylinder,floor},solid) {
   })
   tile.map.repeat.set(9,12)
   box(0,.027,23.7,29,.105,38.4,tile)
-  floor((x,z)=>Math.abs(x)<=14.5 && z>=4.5 && z<=42.9 ? .08 : null)
+  floor((x,z)=>Math.abs(x)<=14.5 && z>=4.5 && z<=42.9 ? .08 : null,[-14.5,4.5,14.5,42.9])
   solid(0,.216,13.5,12,.29,6,'#aaa293')
   box(0,.365,13.5,11.6,.062,5.6,'#788944')
   for (let j=0;j<2;j++) {

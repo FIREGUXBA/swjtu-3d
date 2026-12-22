@@ -8,7 +8,7 @@ import {mainTrack,southTrack,sportsPoint,trackStraight} from './sports-layout.js
 import {westGateSite,gateSite,bellSite,bridgeSite,trainSite} from './survey.js'
 import {classroomSite} from './teaching/sites.js'
 import * as T from 'three'
-import {canvasMap,rng} from './kit.js'
+import {canvasMap,rng,indexedGeometry} from './kit.js'
 import {sunDir,wet} from './nature.js'
 import {METRES,localUnits} from './scale.js'
 
@@ -39,9 +39,7 @@ function loft(rings,n=10,shape=1) {
   }
   const end=(rings.length-1)*n
   for(let i=1;i<n-1;i++)index.push(0,i+1,i,end,end+i,end+i+1)
-  const g=new T.BufferGeometry()
-  g.setAttribute('position',new T.Float32BufferAttribute(pos,3))
-  g.setIndex(index)
+  const g=indexedGeometry({position:pos},index)
   g.computeVertexNormals()
   return g
 }
@@ -71,13 +69,7 @@ function model() {
     const rot=new T.Quaternion().setFromUnitVectors(v(0,1,0),dir.normalize())
     add(rod,c,(a[0]+b[0])/2,(a[1]+b[1])/2,(a[2]+b[2])/2,r,len,r,rot)
   }
-  function finish(){
-    const g=new T.BufferGeometry()
-    for(const [id,a] of [['position',points],['normal',normals],['color',colors]])
-      g.setAttribute(id,new T.Float32BufferAttribute(a,3))
-    g.setIndex(indices)
-    return g
-  }
+  const finish=()=>indexedGeometry({position:points,normal:normals,color:colors},indices)
   return {add,line,finish,ball:(...args)=>add(sphere,...args),box:(...args)=>add(cube,...args)}
 }
 
@@ -651,7 +643,7 @@ export function addLife(scene,world) {
     part(parts.shade,sin(a)*len*.38,.023,cos(a)*len*.38,
       motor?2.5:1.07,1,motor?depth:len+.92,0,motor?0:a)
   }
-  function update(dt,camera,enclosed=false) {
+  function update(dt,camera,enclosed=false,visible) {
     if(!group.visible&&!enclosed)return
     dt=Number.isFinite(dt)?min(.2,max(0,dt)):0
     clip.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse)
@@ -679,6 +671,7 @@ export function addLife(scene,world) {
       center.y=(world.height(x,z)+(type==='run'?.035:0))*unit
       bounds.radius=motor?2.4:1.25
       if(!frustum.intersectsSphere(bounds))continue
+      if(visible&&!visible(bounds,2))continue
       const yaw=Math.atan2(u,w)
       facing.setFromAxisAngle(up,yaw)
       const size=(motor?1:a.height)*unit

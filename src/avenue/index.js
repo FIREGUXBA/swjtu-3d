@@ -1,9 +1,9 @@
 import {gateRoad} from '../plan.js'
 import {mall,mallZ} from '../library/site.js'
 import {band,pavingCoverage} from '../ground.js'
-import {canvasMap,rng} from '../kit.js'
+import {canvasMap,tileMap,rng,indexedGeometry} from '../kit.js'
 import {avenueTiles} from './tiles.js'
-import {avenuePoint,avenueZ,bedLeft,brickLeft,brickRight,walkLeft,pitch} from './layout.js'
+import {avenuePoint,avenueZ,gateLine,bedLeft,brickLeft,brickRight,walkLeft,pitch} from './layout.js'
 import * as T from 'three'
 
 // Digitised return of the lawn at the library. The notch is the recessed
@@ -121,35 +121,31 @@ function teachingWalk({area,pad,stripe},tiles){
 
 // Progressing into campus decreases X. Positive offsets are to the rider's left.
 function gatePoint(x,offset=0){
-  const i=gateRoad.findIndex(p=>p[0]>x)
-  const [a,b]=gateRoad[i-1],[u,v]=gateRoad[i]
-  const slope=(v-b)/(u-a),d=offset/Math.hypot(1,slope)
-  return [x-slope*d,b+(x-a)*slope+d]
+  const {z,slope}=gateLine(x),d=offset/Math.hypot(1,slope)
+  return [x-slope*d,z+d]
 }
 
 export function southMarkings({roadLine,pad,area,yellow,stripe,stone}){
   // Local paint only. Break up the white pigment with fine aggregate and
   // hairline cracks at foot level. Keep the campus-wide stripe untouched.
-  const random=rng(48561),canvas=document.createElement('canvas')
-  canvas.width=canvas.height=512
-  const ctx=canvas.getContext('2d')
-  ctx.fillStyle='#faf9f7';ctx.fillRect(0,0,512,512)
-  for(let i=0;i<17500;i++){
-    ctx.fillStyle=i%7?'#60574d26':'#534c4488'
-    ctx.fillRect(random()*512,random()*512,1+random()**4*4,1+random()*2)
-  }
-  for(let i=0;i<113;i++){
-    let x=random()*512,y=random()*512,a=random()*Math.PI*2
-    ctx.beginPath();ctx.moveTo(x,y)
-    for(let j=0;j<13;j++){
-      a+=(random()-.5)*1.45
-      x+=Math.cos(a)*4;y+=Math.sin(a)*4;ctx.lineTo(x,y)
+  const random=rng(48561),white=stripe.clone()
+  white.map=tileMap(512,512,ctx=>{
+    ctx.fillStyle='#faf9f7';ctx.fillRect(0,0,512,512)
+    for(let i=0;i<17500;i++){
+      ctx.fillStyle=i%7?'#60574d26':'#534c4488'
+      ctx.fillRect(random()*512,random()*512,1+random()**4*4,1+random()*2)
     }
-    ctx.strokeStyle='#625951a0';ctx.lineWidth=.45+random()*.99;ctx.stroke()
-  }
-  const white=stripe.clone(),map=new T.CanvasTexture(canvas)
-  map.wrapS=map.wrapT=T.RepeatWrapping;map.anisotropy=4;map.colorSpace=T.SRGBColorSpace
-  white.map=map;white.userData.tile=.43
+    for(let i=0;i<113;i++){
+      let x=random()*512,y=random()*512,a=random()*Math.PI*2
+      ctx.beginPath();ctx.moveTo(x,y)
+      for(let j=0;j<13;j++){
+        a+=(random()-.5)*1.45
+        x+=Math.cos(a)*4;y+=Math.sin(a)*4;ctx.lineTo(x,y)
+      }
+      ctx.strokeStyle='#625951a0';ctx.lineWidth=.45+random()*.99;ctx.stroke()
+    }
+  })
+  white.userData.tile=.43
   const line=[gatePoint(413.96),...gateRoad.slice(2,-2),gatePoint(500)]
   for(const s of [-1,1]){
     roadLine(line,.087,yellow,.001,s*.09)
@@ -266,8 +262,8 @@ export function raiseAvenueLawns(k){
   if(!grass)return
   grass.position.y=grassHeight+.004
   grass.updateMatrix()
-  const inside=pavingCoverage([grass])
-  k.floor((x,z)=>x>65&&x<266&&z< -47&&z> -90&&inside(x,z)?grassHeight:null)
+  const inside=pavingCoverage([grass],2)
+  k.floor((x,z)=>x>65&&x<266&&z< -47&&z> -90&&inside(x,z)?grassHeight:null,[65,-90,266,-47])
 }
 
 // The lip on the garden side of the right walk occupies the existing stone
@@ -376,9 +372,7 @@ export function avenueEdges(k){
     }
     for(let j=0;j<4;j++)faces.push(base+j,base+(j+1)%4,base+4)
   }
-  const geometry=new T.BufferGeometry()
-  geometry.setAttribute('position',new T.Float32BufferAttribute(pos,3))
-  geometry.setAttribute('color',new T.Float32BufferAttribute(cols,3))
-  geometry.setIndex(faces);geometry.computeVertexNormals()
-  k.group.add(new T.Mesh(geometry,k.mat('#b78f48')))
+  const geometry=indexedGeometry({position:pos,color:cols},faces)
+  geometry.computeVertexNormals()
+  k.mesh(geometry,'#b78f48')
 }

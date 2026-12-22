@@ -14,7 +14,7 @@ const pitch=2.3, opening=-10.25, left=opening-2.2, right=opening+2.2
 const coping='#777777', plinth='#524f4e', steel='#444c4e'
 
 export function buildFourth(kit,roofSlab) {
-  const {box,block,group}=kit
+  const {box,block,mesh}=kit
   const {brick,windows,blockGlass,roofFinish}=fourthMaterials()
   const glass=museumGlass(pitch,opening,left,right)
   function local(x,z,angle,build){kit.atSite(registration(0,0,x,z,angle),build)}
@@ -128,8 +128,8 @@ export function buildFourth(kit,roofSlab) {
         c.fillStyle='#fffdf0';c.fillText(ch,120,120+240*i)
       }
     })
-    const letters=new T.Mesh(new T.PlaneGeometry(.85,7.54),new T.MeshStandardMaterial({map:title,alphaTest:.4,emissiveMap:title,emissive:0x827565}))
-    letters.position.set(-.28,17.85,4.585);group.add(letters)
+    const letters=new T.MeshStandardMaterial({map:title,alphaTest:.4,emissiveMap:title,emissive:0x827565})
+    mesh(new T.PlaneGeometry(.85,7.54),letters,-.28,17.85,4.585)
     const names=canvasMap(1024,768,c=>{
       const labels=[['土木工程学院','School of Civil Engineering'],['地球科学与环境工程学院','Faculty of Geosciences and Environmental Engineering'],['校 史 馆','University History Museum']]
       for(const [j,[name,en]] of labels.entries()){
@@ -139,8 +139,8 @@ export function buildFourth(kit,roofSlab) {
         c.font='32px Arial,sans-serif';c.fillText(en,20,164+224*j,984)
       }
     })
-    const plaque=new T.Mesh(new T.PlaneGeometry(3.96,5.28),new T.MeshStandardMaterial({map:names,alphaTest:.35,emissive:0x383531}))
-    plaque.position.set(3.33,12.05,2.23);group.add(plaque)
+    const plaque=new T.MeshStandardMaterial({map:names,alphaTest:.35,emissive:0x383531})
+    mesh(new T.PlaneGeometry(3.96,5.28),plaque,3.33,12.05,2.23)
   })
   local(0,42.96,-Math.atan2(1.25,56.5),()=>{
     panel(-5.85,19.62,0,50.2,1.24,1.9)
@@ -231,7 +231,7 @@ export function buildFourth(kit,roofSlab) {
 }
 
 // Courtyard elevation at the May 2026 reopening (dag.swjtu.edu.cn/info/1221/6841.htm).
-function museumFront({box,group,mat,sign,cylinder,block},glass){
+function museumFront({box,mesh,sign,cylinder,block},glass){
   const {granite}=thirdFinishes()
   const unit=METRES*museumPlan.scale, frame='#233039', bronze='#80553b'
   const bay=2.335/2
@@ -278,10 +278,7 @@ function museumFront({box,group,mat,sign,cylinder,block},glass){
   box(0,3.67,43.58,4.86,.62,.12,frame)
   function arch(shape,front,color){
     const geometry=new T.ExtrudeGeometry(shape,{depth:front-43.04,bevelEnabled:false,curveSegments:24})
-    const mesh=new T.Mesh(geometry,mat(color))
-    mesh.scale.x=1/unit
-    mesh.position.z=43.04
-    group.add(mesh)
+    mesh(geometry,color,0,0,43.04).scale.x=1/unit
   }
   for(const [outer,inner,z,tint] of [[4.12,3.91,44.39,'#f6efe6'],[3.91,3.67,44.2,'#e9ded2'],
     [3.67,3.44,44.01,'#f4eadd'],[3.44,radius,43.85,bronze]]){
@@ -296,9 +293,7 @@ function museumFront({box,group,mat,sign,cylinder,block},glass){
   const panel=new T.Shape(), start=Math.asin((head-spring)/radius)
   panel.absarc(0,spring,radius,start,Math.PI-start)
   arch(panel,43.69,'#f3e9df')
-  const badge=new T.Mesh(new T.PlaneGeometry(shieldWidth(.86)/museumPlan.scale,.86),universityShield())
-  badge.position.set(0,5.71,43.705)
-  group.add(badge)
+  mesh(new T.PlaneGeometry(shieldWidth(.86)/museumPlan.scale,.86),universityShield(),0,5.71,43.705)
   sign('校史博物馆',0,4.85,43.705,4.14,.97,'#714329').scale.x/=unit
   box(0,4.04,44.27,5.26,.13,1.38,bronze)
   box(0,4.06,44.99,5.27,.064,.07,'#d6b787')

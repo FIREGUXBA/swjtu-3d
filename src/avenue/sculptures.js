@@ -1,5 +1,5 @@
 import * as T from 'three'
-import {batch,mat,canvasMap} from '../kit.js'
+import {batch,mat,canvasMap,mesh as add,indexedGeometry} from '../kit.js'
 
 const {PI,sin,cos,exp,abs}=Math, sides=[-1,1]
 const bronze=0x63544a, dark=0x382f2c, worn=0x846f59
@@ -47,16 +47,7 @@ function inscription(k,i,x,y,z,w,h,yaw=0){
     if(i<4)[u,v]=[1-v,u]
     uv.setXY(j,u,1-(i+1-v)/8)
   }
-  const m=add(k.group,g,gilding,x,y,z)
-  m.rotation.y=yaw
-  return m
-}
-
-function add(parent,g,color,x=0,y=0,z=0){
-  const mesh=new T.Mesh(g,mat(color))
-  mesh.position.set(x,y,z)
-  parent.add(mesh)
-  return mesh
+  return k.mesh(g,gilding,x,y,z,yaw)
 }
 
 // Sections run from the sole towards the crown. Keep the seam welded so that
@@ -70,9 +61,7 @@ function skin(parent,color,n,rows,point){
     indices.push(u,v,u+n,v,v+n,u+n)
   }
   for(let i=1,last=n*(rows-1);i<n-1;i++)indices.push(0,i+1,i,last,last+i,last+i+1)
-  const g=new T.BufferGeometry()
-  g.setAttribute('position',new T.Float32BufferAttribute(vertices,3))
-  g.setIndex(indices)
+  const g=indexedGeometry({position:vertices},indices)
   g.computeVertexNormals()
   return add(parent,g,color)
 }
@@ -426,10 +415,7 @@ function arch(k,s){
       if(i)indices.push(...(s>0?[c-2,c,c-1,c-1,c,c+1]:[c-2,c-1,c,c-1,c+1,c]))
     }
   }
-  const g=new T.BufferGeometry()
-  g.setAttribute('position',new T.Float32BufferAttribute(vertices,3))
-  g.setAttribute('color',new T.Float32BufferAttribute(colors,3))
-  g.setIndex(indices)
+  const g=indexedGeometry({position:vertices,color:colors},indices)
   g.computeVertexNormals()
   add(k.group,g,stainless)
   k.block(s*3.14,0,2.23,1.49)

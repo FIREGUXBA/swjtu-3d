@@ -1,5 +1,5 @@
 import * as T from 'three'
-import {canvasMap,rng} from './kit.js'
+import {tileMap,rng,localBox} from './kit.js'
 import {facade} from './teaching/buildings.js'
 import {band,groundTools} from './ground.js'
 import {estates,campusBuildings,buildingWings} from './north-buildings.js'
@@ -34,19 +34,10 @@ const entranceSolids=(w,d,label)=>{
   const [u,depth]=porch(label)
   return [-1,1].map(s=>[u+s*(entranceSpan(w)/2+.21),-d/2-depth+.33,.47,.47])
 }
-export const northFootprints=[
-  ...estates.flatMap(([,blocks])=>blocks.flatMap(row=>[row.slice(0,5),...buildingWings(row,row[6])])),
-  ...campusBuildings.flatMap(row=>[
-    row.slice(0,5),...buildingWings(row,row[7]),
-    ...(hasEntrance(row[6])?buildingWings(row,entranceSolids(row[2],row[3],row[6])):[])
-  ]),
-  ...buildingWings([dining[0],dining[1],0,0,dining[2]],diningSolids),
-  ...buildingWings([gate[0],gate[1],0,0,gate[2]],gateSolids)
-]
 
 function apartment(style) {
   const rand=rng(814+style)
-  const tile=canvasMap(1536,768,c=>{
+  const tile=tileMap(1536,768,c=>{
     const paint=(x,y,w,h,t)=>{c.fillStyle=t;c.fillRect(x,y,w,h)}
     const wall=['#d0b99e','#cbb290','#d7c3a9','#d3b498','#d3beb1'][style]
     const band=['#985c49','#b0744d','#a4674f','#955b45','#8e7566'][style]
@@ -85,7 +76,6 @@ function apartment(style) {
       c.restore()
     }
   })
-  tile.wrapS=tile.wrapT=T.RepeatWrapping
   return new T.MeshLambertMaterial({map:tile})
 }
 
@@ -95,9 +85,8 @@ function buildEstate(q,style,items) {
   const {box,block}=q
   for(const item of items){
     const [x,z,w,d,a,n,wings]=item
-    const ca=Math.cos(a),sa=Math.sin(a)
     const h=n*3.13+.26
-    const part=(u,y,v,ww,hh,dd,m)=>box(x+u*ca+v*sa,y,z-u*sa+v*ca,ww,hh,dd,m,a)
+    const part=localBox(box,x,z,a)
     const body=part(0,h/2,0,w,h,d,tile)
     body.geometry=body.geometry.clone()
     const uv=body.geometry.attributes.uv
@@ -130,8 +119,7 @@ function buildEstate(q,style,items) {
 }
 
 function drawWing({box,block},[x,z,w,d,a],h,floors,color){
-  const ca=Math.cos(a),sa=Math.sin(a)
-  const part=(u,y,v,ww,hh,dd,m)=>box(x+u*ca+v*sa,y,z-u*sa+v*ca,ww,hh,dd,m,a)
+  const part=localBox(box,x,z,a)
   part(0,h/2,0,w,h,d,color)
   part(0,h+.15,0,w+.36,.32,d+.36,slate)
   part(0,h+.35,0,w-.54,.13,d-.54,cream)
@@ -146,7 +134,7 @@ function drawWing({box,block},[x,z,w,d,a],h,floors,color){
 }
 
 function drawRoads(q) {
-  const {roadLine,area,pad}=groundTools(q,{})
+  const {roadLine,area,pad}=groundTools(q)
   for(const [path,width,paved,height=paved?.014:.001,surface] of northRoads) {
     const route=surface==='labDrive'?[...path.slice(0,4),...labDrive,...path.slice(12)]:path
     const tapered=route.some(p=>p.length>2)
@@ -202,9 +190,8 @@ function drawRoads(q) {
 function northGate(q) {
   const {box,block,sign}=q
   const [x,z,a]=gate,ca=Math.cos(a),sa=Math.sin(a)
-  const U=(u,v)=>x+ca*u+sa*v,V=(u,v)=>z-sa*u+ca*v
-  const piece=(u,y,v,w,h,d,color)=>box(U(u,v),y,V(u,v),w,h,d,color,a)
-  for(const [u,v,w,d] of gateSolids)block(U(u,v),V(u,v),w,d,a)
+  const piece=localBox(box,x,z,a)
+  for(const footprint of buildingWings([x,z,0,0,a],gateSolids))block(...footprint)
   piece(0,-.036,0,19.8,.099,9.6,curb)
   piece(0,-.011,0,7.25,.06,10,road)
   for(const side of [-1,1]){
@@ -233,13 +220,10 @@ function northGate(q) {
   piece(0,6.61,0,10.83,.18,3.47,slate)
   piece(0,5.19,0,10.31,.17,3.11,stone)
   for(const [v,label,r] of [[1.434,'西南交通大学   北门',0],[-1.434,'北 门',Math.PI]]) {
-    sign(label,U(0,v),5.8,V(0,v),r?2.4:7.42,.78,'#fff3cb',null,a+r)
+    sign(label,x+sa*v,5.8,z+ca*v,r?2.4:7.42,.78,'#fff3cb',null,a+r)
   }
   // Two clear cycle aisles to either side of the central passage.
-  for(let j=0;j<5;j++) {
-    const u=-2+j
-    piece(u,5.088,0,.12,.066,2.36,chalk)
-  }
+  for(let u=-2;u<=2;u++)piece(u,5.088,0,.12,.066,2.36,chalk)
 }
 
 const stone='#c8ae90',steel='#9ca8a9'
@@ -247,8 +231,8 @@ function diningHall(q) {
   const {box,block,cylinder,sign}=q
   const [x,z,a]=dining,r=diningRadius,h=13.35
   const ca=Math.cos(a),sa=Math.sin(a)
-  const arc=(u,y,v,w,hh,d,m)=>box(x+ca*u+sa*v,y,z-sa*u+ca*v,w,hh,d,m,a)
-  for(const [u,v,w,d] of diningSolids)block(x+ca*u+sa*v,z-sa*u+ca*v,w,d,a)
+  const arc=localBox(box,x,z,a)
+  for(const footprint of buildingWings([x,z,0,0,a],diningSolids))block(...footprint)
   const pane=(radius,y,phi,w,hh,d,m)=>{
     const X=x+radius*Math.sin(phi), Z=z+radius*Math.cos(phi)
     box(X,y,Z,w,hh,d,m,phi)
@@ -305,7 +289,7 @@ function otherBuildings(q) {
     }
     if(hasEntrance(label)){
       const v=-d/2,ca=Math.cos(a),sa=Math.sin(a)
-      const part=(u,y,v,w,h,d,m)=>box(x+ca*u+sa*v,y,z-sa*u+ca*v,w,h,d,m,a)
+      const part=localBox(box,x,z,a)
       const span=entranceSpan(w),step=span/7.2
       part(0,2.2,v-.27,span,4.4,.66,glass)
       const [canopyX,depth]=porch(label)

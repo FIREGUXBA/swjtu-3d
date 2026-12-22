@@ -4,18 +4,13 @@ import {rng} from '../kit.js'
 import {METRES} from '../scale.js'
 import {sitePaths,parkingEntry,parking,thirdForecourt,sideCourt,rearSteps,shorePath,plazaOutline,lakeRoad} from './site.js'
 import {libraryPoint,parkingYaw,sitePoint} from './placement.js'
-import {ribbon,soften} from '../ground.js'
+import {groundTools,ribbon,soften} from '../ground.js'
 
 // The irregular boundary leaves a tree belt between the low wing and the
 // bays. Share the asphalt, granite and paving batches with the campus roads.
 export function libraryGrounds(k,{road,stone,pave,plant,light,bench}){
   const {box,block,cylinder}=k,random=rng(751)
-  function surface(points,material,y){
-    const shape=new T.Shape(points.map(([x,z])=>new T.Vector2(x,-z)))
-    const geo=new T.ShapeGeometry(shape)
-    const mesh=new T.Mesh(geo.rotateX(-Math.PI/2),material)
-    mesh.position.y=y;k.group.add(mesh)
-  }
+  const {area:surface}=groundTools(k)
   surface(soften(parking,2.7,true),road,-.014)
   const plaza=stone.clone()
   plaza.name='馆前广场铺装'
@@ -33,10 +28,9 @@ export function libraryGrounds(k,{road,stone,pave,plant,light,bench}){
   const paint=[0xecede8,0x405367,0xb5bdc1,0x713938,0x263240].map(car)
   const enamel=new T.MeshLambertMaterial({vertexColors:true})
   function parked(x,z,yaw){
-    const model=new T.Mesh(paint[Math.floor(random()*paint.length)],enamel)
+    const model=k.mesh(paint[Math.floor(random()*paint.length)],enamel,x,.005,z,yaw)
     model.scale.set(1/METRES,1,1/METRES)
-    model.position.set(x,.005,z);model.rotation.y=yaw
-    k.group.add(model);block(x,z,1.08,2.45,yaw)
+    block(x,z,1.08,2.45,yaw)
   }
   // Parking modules run between surveyed endpoints. Leave a break for the
   // two pedestrian crossings on the longer island.

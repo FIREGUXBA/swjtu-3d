@@ -1,5 +1,5 @@
 import * as T from 'three'
-import {canvasMap,rng} from '../kit.js'
+import {canvasMap,tileMap,rng,indexedGeometry} from '../kit.js'
 import {METRES} from '../scale.js'
 
 const {sin,cos,PI}=Math, tau=PI*2
@@ -114,7 +114,7 @@ function bedAtlas(){
 function materials(){
   const foliage=new T.MeshBasicMaterial({map:atlas(),alphaTest:.33,side:T.DoubleSide,vertexColors:true,alphaToCoverage:true})
   foliage.shadowSide=T.DoubleSide
-  const grain=canvasMap(256,512,c=>{
+  const grain=tileMap(256,512,c=>{
     const rand=rng(456)
     c.fillStyle='#e9e4db';c.fillRect(0,0,256,512)
     for(let i=0;i<4100;i++){
@@ -122,7 +122,6 @@ function materials(){
       c.fillRect(rand()*256,rand()*512,1+rand()*5,2+rand()**3*51)
     }
   })
-  grain.wrapT=grain.wrapS=T.RepeatWrapping
   const bark=new T.MeshLambertMaterial({map:grain,vertexColors:true})
   const shade=canvasMap(96,96,c=>{
     const g=c.createRadialGradient(48,48,0,48,48,47)
@@ -168,10 +167,7 @@ function buffer(){
     quad(j,j+1,j+3,j+2)
   }
   function mesh(mat,name){
-    const g=new T.BufferGeometry()
-    g.setAttribute('position',new T.Float32BufferAttribute(pos,3));g.setIndex(idx)
-    g.setAttribute('uv',new T.Float32BufferAttribute(uv,2))
-    if(rgb.length)g.setAttribute('color',new T.Float32BufferAttribute(rgb,3))
+    const g=indexedGeometry({position:pos,uv,color:rgb.length?rgb:null},idx)
     if(mat.isMeshLambertMaterial)g.computeVertexNormals()
     const o=new T.Mesh(g,mat);o.name=name;o.userData.keep=true
     o.castShadow=!mat.transparent;o.receiveShadow=!!mat.isMeshLambertMaterial

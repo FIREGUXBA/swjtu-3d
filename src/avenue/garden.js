@@ -1,20 +1,15 @@
 import * as T from 'three'
-import {canvasMap,rng} from '../kit.js'
+import {tileMap,rng} from '../kit.js'
 import {pavingClearance} from '../ground.js'
-import {gateRoad} from '../plan.js'
 import {mall,mallZ} from '../library/site.js'
 import {METRES} from '../scale.js'
 import {monumentSite} from '../survey.js'
 import {avenueFoliage} from './foliage.js'
 import {avenueEdges,portraitLawn,lawnEdge,avenueBeds,grassHeight} from './index.js'
-import {avenuePoint,avenueZ,pitch} from './layout.js'
+import {avenuePoint,avenueZ,gateLine,pitch} from './layout.js'
 
 const {sin,cos,PI}=Math
-function gateZ(x){
-  const i=gateRoad.findIndex(p=>p[0]>x)
-  const [u,v]=gateRoad[i-1],[a,b]=gateRoad[i]
-  return v+(x-u)*(b-v)/(a-u)
-}
+const gateZ=x=>gateLine(x).z
 const sides=[-1,1]
 const evergreen=[0x719d45,0x76923b,0x658937,0x598238,0x8aa345]
 const ginkgo=[0x99b343,0xa6bb4d,0x88ae39,0x8cab40,0xadc041]
@@ -27,7 +22,7 @@ export function avenueGarden(k,trees,world){
   const rand=rng(93148),choose=arr=>arr[Math.floor(rand()*arr.length)]
   const {tree,shrub,hedge,palm,bedGrass,finish}=avenueFoliage(k)
   const {box,block,cylinder}=k
-  const crossing=pavingClearance(k.group,new T.Group())
+  const crossing=pavingClearance(k.group)
   // The gate's strip of lawn is a roadLine too. Only use its inner 2 units,
   // between the asphalt gutter and the patterned outer walk.
   function clear(x,z){
@@ -91,10 +86,8 @@ export function avenueGarden(k,trees,world){
     box(x,.843,z,w+.024,.081,w+.024,'#e6dbc2',pitch)
     box(x,.889,z,w-.093,.021,w-.093,'#6a583b',pitch)
     for(const side of sides){
-      const ring=new T.Mesh(new T.TorusGeometry(.112,.013,5,20),k.mat('#c1b094'))
-      ring.position.set(x+side*.359*s,.474,z+side*.359*c)
+      const ring=k.mesh(new T.TorusGeometry(.112,.013,5,20),'#c1b094',x+side*.359*s,.474,z+side*.359*c)
       ring.rotation.set(.052*side,pitch,0,'YXZ');ring.scale.y=METRES
-      k.group.add(ring)
     }
     palm(x,z,.897,entry?1.18:.79+rand()*.28,entry?1.35:.91+rand()*.19)
     block(x,z,w,w,pitch)
@@ -368,7 +361,7 @@ export function avenueGarden(k,trees,world){
   border(63.99,68.92,1.47,shadeGreen,2,.51,1.04)
   // The silver arch and the low blue relief occupy the two ends of the
   // same raised lawn. Leave a cross-path on the Teaching 3 side of the arch.
-  const masonry=canvasMap(256,256,c=>{
+  const masonry=tileMap(256,256,c=>{
     const random=rng(6636)
     c.fillStyle='#66645d';c.fillRect(0,0,256,256)
     for(let y=0;y<256;y+=32)for(let x=0;x<256;x+=32){
@@ -379,7 +372,6 @@ export function avenueGarden(k,trees,world){
       c.fillStyle=i%2?'#eff1f22b':'#433c342c';c.fillRect(random()*256,random()*256,1,2)
     }
   })
-  masonry.wrapS=masonry.wrapT=T.RepeatWrapping
   const facing=new T.MeshStandardMaterial({map:masonry,roughness:.86})
   for(let i=1;i<lawnEdge.length;i++){
     const [a,b,h]=lawnEdge[i-1],[u,v,top]=lawnEdge[i]

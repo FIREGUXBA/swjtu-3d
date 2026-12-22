@@ -1,4 +1,4 @@
-import {canvasMap} from '../kit.js'
+import {canvasMap,planGeometry,indexedGeometry} from '../kit.js'
 import {fitParts,METRES} from '../scale.js'
 import {buildTerrace,terracePaving} from './terrace.js'
 import {buildLakeWalk} from './walk.js'
@@ -100,7 +100,7 @@ const rightOpenings=[
   [2,25,1,3], [3,27,1,1], [7,34,2,2], [7,41,2,2]
 ]
 
-function buildTower({box:B,cylinder:C,block,group,mat},s,glass,balustrade){
+function buildTower({box:B,cylinder:C,block,group,mat,mesh},s,glass,balustrade){
   const first=group.children.length
   const top=towerHeight,rows=46,cols=10,dx=.54,dy=top/rows
   const openings=s<0?leftOpenings:rightOpenings
@@ -128,14 +128,9 @@ function buildTower({box:B,cylinder:C,block,group,mat},s,glass,balustrade){
     for(let j=0;j<4;j++)tint.toArray(colors,colors.length)
     indices.push(i,i+1,i+2,i,i+2,i+3)
   }
-  const panels=new THREE.BufferGeometry()
-  panels.setAttribute('position',new THREE.Float32BufferAttribute(positions,3))
-  panels.setAttribute('color',new THREE.Float32BufferAttribute(colors,3))
-  panels.setIndex(indices)
+  const panels=indexedGeometry({position:positions,color:colors},indices)
   panels.computeVertexNormals()
-  const facade=new THREE.Mesh(panels,mat(joint))
-  facade.position.set(x0,0,22.7)
-  group.add(facade)
+  mesh(panels,joint,x0,0,22.7)
   for(const [x,y,w,h] of openings){
     const cx=x0+(x+w/2)*dx,cy=top-(y+h/2)*dy
     B(cx,cy,22.26,w*dx,h*dy,.04,'#23343f')
@@ -249,17 +244,12 @@ export function buildLibrary(kit) {
   }
   function slab(points,y,h,m) {
     // Exact polygonal slabs keep the lake and plaza curves continuously joined.
-    const shape = new THREE.Shape(points.map(([x,z])=>new THREE.Vector2(x,-z)))
-    const geo = new THREE.ExtrudeGeometry(shape,{depth:h,bevelEnabled:false})
-    geo.rotateX(-Math.PI/2)
+    const geo=planGeometry(points,h)
     if(m===paving){
       const {position,uv}=geo.attributes
       for(let i=0;i<uv.count;i++)uv.setXY(i,position.getX(i)/4,position.getZ(i)/4)
     }
-    const obj = new THREE.Mesh(geo,kit.mat(m))
-    obj.position.y = y-h
-    obj.castShadow = obj.receiveShadow = true
-    group.add(obj)
+    kit.mesh(geo,m,0,y-h)
   }
   function balconyEdge(edge,y){
     const count=Math.ceil(edge.w/.95)

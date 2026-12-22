@@ -1,4 +1,5 @@
 import * as THREE from 'three'
+import {tileMap,rng} from '../kit.js'
 import {METRES} from '../scale.js'
 
 export const storey = 3.9
@@ -19,17 +20,7 @@ const surfaces = new Map()
 
 export function painted(key, w, h, paint) {
   if (surfaces.has(key)) return surfaces.get(key)
-  const canvas = document.createElement('canvas')
-  canvas.width = w
-  canvas.height = h
-  const ctx = canvas.getContext('2d')
-  let seed = 1823
-  const random = () => ((seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296)
-  paint(ctx, random)
-  const map = new THREE.CanvasTexture(canvas)
-  map.wrapS = map.wrapT = THREE.RepeatWrapping
-  map.colorSpace = THREE.SRGBColorSpace
-  map.anisotropy = 4
+  const map=tileMap(w,h,ctx=>paint(ctx,rng(1823)))
   const mat = new THREE.MeshLambertMaterial({map})
   surfaces.set(key, mat)
   return mat

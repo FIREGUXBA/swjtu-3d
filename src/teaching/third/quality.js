@@ -37,7 +37,9 @@ export function behindAtrium(camera){
 export function atriumVisibility(scene,building){
   const vp=new T.Matrix4(),frustum=new T.Frustum(),hidden=[]
   const front=new T.Box3(new T.Vector3(axis-hallWidth/2,0,lakeZ-.3),new T.Vector3(axis+hallWidth/2,21,lakeZ+.1))
-  const outside=scene.children.filter(o=>o!==building&&!o.isWater&&(o.isGroup||o.isMesh)&&o.frustumCulled&&o.name!=='湖上飞鸟与飘叶')
+  // Hiding the dorm lamp changes the light count and recompiles the hall shaders.
+  const outside=scene.children.filter(o=>o!==building&&!o.isWater&&(o.isGroup||o.isMesh)&&o.frustumCulled&&
+    o.name!=='湖上飞鸟与飘叶'&&!o.getObjectByProperty('isLight',true))
   // Write the entrance depth before shading the rest of the campus and sky.
   const opaque=building.children.filter(m=>m.isMesh&&!m.material.transparent)
   const rear=[],apron=[]

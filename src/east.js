@@ -1,4 +1,5 @@
 import {facade} from './teaching/buildings.js'
+import {localBox} from './kit.js'
 import {eastYaw as angle,eastPoint as pos,eastSurface,teachingGround,laboratoriesGround,parkGround,researchGround} from './east-ground.js'
 
 const focus=(u,y,v)=>{
@@ -94,7 +95,7 @@ function frame(q){
   // have canopies either in front of, or beside, the main pedestrian axes.
   function entry(u,v,w,label,r=0,projection=2.33){
     const ca=Math.cos(r),sa=Math.sin(r)
-    const part=(x,y,z,width,h,d,m)=>box(u+ca*x+sa*z,y,v-sa*x+ca*z,width,h,d,m,r)
+    const part=localBox(box,u,v,r)
     part(0,2,.12,w,4,.42,dark)
     part(0,2.15,.36,w-.34,3.5,.1,blue)
     for(let i=0;i<=8;i++)part((w-.23)*(i/8-.5),2,.44,.077,4,.1,silver)

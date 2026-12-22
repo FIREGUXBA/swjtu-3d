@@ -1,5 +1,5 @@
 import * as T from 'three'
-import {batch,canvasMap,mat} from './kit.js'
+import {batch,canvasMap,mat,mesh} from './kit.js'
 import {METRES} from './scale.js'
 import {dormSite} from './survey.js'
 
@@ -11,12 +11,6 @@ const view=(x,z,tx,ty,tz,eye)=>dormSite.pose([X(x),Z(z),X(tx),ty+.09,Z(tz),...(e
 const PI=Math.PI
 const cube=new T.BoxGeometry(), plane=new T.PlaneGeometry()
 const invisible=new T.MeshBasicMaterial({visible:false,side:T.DoubleSide})
-function mesh(parent,geometry,material,x,y,z){
-  const part=new T.Mesh(geometry,mat(material))
-  part.position.set(x,y,z)
-  parent.add(part)
-  return part
-}
 function box(parent,x,y,z,w,h,d,c){
   const part=mesh(parent,cube,c,x,y,z)
   part.scale.set(w,h,d)

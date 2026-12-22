@@ -442,7 +442,7 @@ function swimming(q){
   const surface=new T.MeshStandardMaterial({map,roughness:.24,metalness:.08})
   tagged(q,'北区游泳场',()=>{
     q.foot(x,center,34.6,31.4,'#d4d5ca',.146)
-    q.floor((u,v)=>Math.abs(u-x)<17.3&&Math.abs(v-center)<15.7?.146:null)
+    q.floor((u,v)=>Math.abs(u-x)<17.3&&Math.abs(v-center)<15.7?.146:null,[x-17.3,center-15.7,x+17.3,center+15.7])
     for(const z of [103.2,119.1]){
       q.box(x,.153,z,len+.68,.135,w+.68,cream)
       q.box(x,.233,z,len,.027,w,surface)

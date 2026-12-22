@@ -2,13 +2,14 @@
 // Real Three.js, campus generation, collision grid and navigation. Only texture
 // decoding, canvas painting and the browser event targets are substituted.
 import {METRES,metresBetween,localUnits} from '../src/scale.js'
-import {bridgeSite,gateSite,dormSite,diningSite} from '../src/survey.js'
+import {bridgeSite,gateSite,dormSite,diningSite,registration} from '../src/survey.js'
 import {classroomSite,museumSite} from '../src/teaching/sites.js'
 import {trackStraight,trackKerb} from '../src/sports-layout.js'
 import {floorHeight as deck,towerPoint,towerTurn,towerHeight,sideCurve,wingPlan,arcPoint,canopy,floors,podiumCorner,podiumEdge,podiumEnd,westShift} from '../src/library/layout.js'
 import {shorePath,podiumPath,promenade,landingPath,northWalk,lakeRoad} from '../src/library/site.js'
 import {mapRoutes,southFootbridge} from '../src/plan.js'
 import {pavingCoverage} from '../src/ground.js'
+import {campusVisibility,entranceView} from '../src/visibility.js'
 import {avenuePoint,avenueZ} from '../src/avenue/layout.js'
 import {eastPoint} from '../src/east-ground.js'
 import {sitePoint,thirdApproach,libraryPoint as lp,libraryPose,libraryXYZ,libraryLocal,libraryScale as scale,libraryYaw} from '../src/library/placement.js'
@@ -64,6 +65,23 @@ const {navigation} = await import('../src/navigation.js')
 const {addLife}=await import('../src/life.js')
 const scene = new T.Scene()
 const world = makeWorld(scene)
+{
+  const probe=makeWorld(),kit=probe.kit(3,6,Math.PI/4,'',.5)
+  const room=registration(0,0,4,-5,Math.PI/6,.75)
+  let calls=0
+  kit.atSite(room,()=>kit.floor((u,v)=>{
+    calls++
+    return Math.abs(u)<9&&Math.abs(v)<7?-2:null
+  },[-9,-7,9,7]))
+  assert.equal(probe.height(100,100),0)
+  assert.equal(calls,0,'Skip distant floors before running their height functions')
+  const site=registration(0,0,3,6,Math.PI/4,.5)
+  for(const x of [-8.99,8.99])for(const z of [-6.99,6.99]){
+    assert.equal(probe.height(...site.point(...room.point(x,z))),-1)
+  }
+  kit.floor(()=>3)
+  assert.equal(probe.height(...site.point(...room.point(0,0))),1.5)
+}
 const textures = await assets()
 const water = landscape(scene,textures)
 const maps=await surfaceMaps(),trees=lakeTrees(scene,maps.leaves)
@@ -411,9 +429,14 @@ console.log('PASS geometry:',meshes,'meshes,',triangles,'triangles,',plants,'pla
   view.position.copy(local(2.775,2.4,-33))
   view.lookAt(local(2.775,7,-17));view.updateMatrixWorld()
   const state=()=>{const list=[];scene.traverse(o=>list.push(o.visible,o.renderOrder));return list}
+  const lights=()=>{const list=[];scene.traverseVisible(o=>{if(o.isLight)list.push(o.id)});return list}
+  room.update(0,view)
+  const beforeEntry=lights()
+  assert(beforeEntry.length>0,'Include the dorm lamp even when its furniture is hidden')
   const original=state()
   hall.hide(view,true,behindAtrium(view));assert(street.visible,'Keep shadow casters');hall.restore()
   assert(hall.hide(view,false,behindAtrium(view))&&third.visible&&!street.visible,'Hide the campus behind the atrium')
+  assert.deepEqual(lights(),beforeEntry,'Crossing the glass doors must not recompile materials for a different light count')
   hall.restore();assert.deepEqual(state(),original)
   view.lookAt(local(2.775,2,-60));view.updateMatrixWorld()
   assert(!hall.hide(view,false,behindAtrium(view))&&street.visible&&hall.distantLake)
@@ -478,6 +501,43 @@ function visit(name,field='walk') {
     if(field==='inside') assert(s.indoor(p.x,p.z),name+' spawned outside room')
   }
   return s
+}
+{
+  const culling=campusVisibility(scene)
+  const snapshot=()=>{const list=[];scene.traverse(o=>list.push(o.visible,o.geometry?.id,o.renderOrder,o.instanceMatrix?.id,o.count));return list}
+  for(const [name,mode,field] of [['图书馆','plaza'],['三教','court'],['校史博物馆','museum'],['校史博物馆','gallery','inside']]){
+    visit(name,field)
+    camera.updateMatrixWorld()
+    assert.equal(entranceView(camera),mode)
+    const before=snapshot()
+    const visible=culling.hide(camera,mode)
+    const actor=new T.Sphere(camera.position.clone().addScaledVector(camera.getWorldDirection(new T.Vector3()),1),.25)
+    assert.equal(visible(actor,2),mode!=='gallery')
+    assert.notDeepEqual(snapshot(),before)
+    let trimmed=0
+    scene.traverseVisible(o=>{
+      const g=o.geometry
+      if(!g?.index||!Number.isFinite(g.drawRange.count))return
+      assert(g.drawRange.count<=g.index.count&&g.drawRange.count%3===0)
+      if(g.drawRange.count<g.index.count)trimmed++
+    })
+    assert(trimmed>0,'Reduce visible indices at '+mode)
+    culling.restore()
+    assert.deepEqual(snapshot(),before,'Return all casters and buffers before a shadow update')
+    camera.rotateY(Math.PI);camera.updateMatrixWorld()
+    assert.equal(entranceView(camera),undefined,'Restore campus when looking away')
+  }
+  visit('图书馆','view')
+  assert.equal(entranceView(camera),undefined,'Keep real lake reflections')
+  visit('图书馆')
+  camera.position.set(...libraryXYZ(0,1,-63));camera.updateMatrixWorld()
+  assert.equal(entranceView(camera),undefined,'Keep the inlet at the far end of the plaza')
+  visit('三教')
+  const third=scene.getObjectByName('3 教')
+  camera.position.copy(third.localToWorld(new T.Vector3(6,1.68,45)))
+  camera.lookAt(third.localToWorld(new T.Vector3(6,1.68,0)));camera.updateMatrixWorld()
+  assert.equal(entranceView(camera),undefined,'Keep the sightline through the side doorway')
+  console.log('PASS campus floor index, entrance occlusion, turns and buffer restoration')
 }
 for (const s of spots) {
   visit(s.short,'view')
@@ -1204,6 +1264,14 @@ assert(closeCount()>0&&closeCount()<44)
 console.log('PASS close/far branches, petal coverage,',spring.group.userData.trees,'flower trees')
 spring.set(false)
 assert(!rain.visible)
+visit('校史博物馆','inside')
+const treeCount=()=>spring.group.children.reduce((n,m)=>n+(m.userData.nearBlossom===undefined?0:m.count),0)
+spring.update(5,camera)
+const total=treeCount()
+spring.update(5,camera,()=>false)
+assert(treeCount()<total)
+spring.update(5,camera)
+assert.equal(treeCount(),total,'Restore off-screen trees for the next shadow or reflection pass')
 for(const sign of [-1,1]){
   for(let v=-48;v< -27;v+=.075){
     const [x,z]=lp(21.72*sign,v)

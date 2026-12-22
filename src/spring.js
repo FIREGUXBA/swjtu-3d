@@ -1,7 +1,7 @@
 import {lanes,onLane,flagX,flagZ,walkYaw} from './promenade.js'
 import {METRES} from './scale.js'
 import * as T from 'three'
-import {canvasMap, rng} from './kit.js'
+import {canvasMap,rng,indexedGeometry} from './kit.js'
 
 const tau=2*Math.PI, {sin,cos}=Math
 const white=new T.Color(1,1,1), up=new T.Vector3(0,1,0)
@@ -98,13 +98,7 @@ function buffer(light=false){
     return p.length/3-1
   }
   function quad(a,b,c,d){idx.push(a,b,c,a,c,d)}
-  function geometry(){
-    const g=new T.BufferGeometry()
-    for(const [name,data,size] of [['position',p,3],['normal',n,3],['uv',uv,2],['color',rgb,3]])
-      g.setAttribute(name,new T.Float32BufferAttribute(data,size))
-    g.setIndex(idx)
-    return g
-  }
+  const geometry=()=>indexedGeometry({position:p,normal:n,uv,color:rgb},idx)
   return {point,quad,geometry,light}
 }
 function barkMap(){
@@ -447,6 +441,7 @@ export function addSpring(scene,world){
     }
     item.near=item.detail.map((g,i)=>batch(g,i?leaves:bark,true))
     item.far=item.distant.map((g,i)=>batch(g,i?leaves:bark,false))
+    item.batches=[...item.near,...item.far]
     item.close=new Array(item.instances.length).fill(false)
   }
   group.userData.trees=shapes.reduce((n,item)=>n+item.instances.length,0)
@@ -470,29 +465,46 @@ export function addSpring(scene,world){
     stone.map=active?drift:clean
     falling.visible=!!active
   }
-  const last=new T.Vector3(0,9999,0)
-  function update(t,camera){
+  const last=new T.Vector3(0,9999,0),bounds=new T.Sphere()
+  let clipped=false
+  function update(t,camera,visible){
     const {x,y,z}=camera.position
-    if(last.distanceToSquared(camera.position)>.7){
+    const moved=last.distanceToSquared(camera.position)>.7
+    if(moved){
       last.copy(camera.position)
       for(const planting of grasses){
         planting.visible=y<18&&Math.abs(x-planting.position.x)<48&&Math.abs(z-planting.position.z)<100
       }
-      for(const {instances,near,far,close} of shapes){
-        let changed=false
-        for(let i=0;i<instances.length;i++){
+    }
+    // Keep complete batches for shadow and reflection passes. A long avenue
+    // otherwise submits all 182 crowns even when only one tree is in view.
+    if(moved||visible||clipped){
+      for(const {instances,near,far,close,batches} of shapes){
+        let changed=visible||clipped
+        if(moved)for(let i=0;i<instances.length;i++){
           const a=instances[i].elements
           const d=(a[12]-x)**2+(a[14]-z)**2+(y-2)**2
           const useDetail=d<(close[i]?32*32:28*28)
           if(close[i]!==useDetail){changed=true;close[i]=useDetail}
         }
         if(!changed)continue
-        for(const batch of [...near,...far])batch.count=0
+        for(const batch of batches)batch.count=0
         for(let i=0;i<instances.length;i++){
-          for(const batch of close[i]?near:far)batch.setMatrixAt(batch.count++,instances[i])
+          for(const batch of close[i]?near:far){
+            if(visible){
+              bounds.copy(batch.geometry.boundingSphere).applyMatrix4(instances[i])
+              bounds.radius+=.3
+              if(!visible(bounds))continue
+            }
+            batch.setMatrixAt(batch.count++,instances[i])
+          }
         }
-        for(const batch of [...near,...far])batch.instanceMatrix.needsUpdate=true
+        for(const batch of batches){
+          batch.visible=batch.count>0
+          if(batch.visible)batch.instanceMatrix.needsUpdate=true
+        }
       }
+      clipped=!!visible
     }
     time.value=t
     if(falling.visible)updateRain(t,camera)

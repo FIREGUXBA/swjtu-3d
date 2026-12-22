@@ -1,5 +1,5 @@
 import * as T from 'three'
-import {rng} from './kit.js'
+import {rng,dataTexture} from './kit.js'
 import {METRES} from './scale.js'
 
 // Periodic value noise. Work in whole rows so the same small lattice can be
@@ -34,21 +34,16 @@ function blades(n,random){
   return out
 }
 
-function texture(data,n,srgb=false){
-  const map=new T.DataTexture(new Uint8Array(data.buffer),n,n)
+export function texture(data,n,srgb=false){
+  const map=dataTexture(data,n)
   if(srgb)map.colorSpace=T.SRGBColorSpace
-  map.wrapS=map.wrapT=T.RepeatWrapping
-  map.minFilter=T.LinearMipmapLinearFilter
-  map.magFilter=T.LinearFilter
-  map.generateMipmaps=true
   map.anisotropy=srgb?4:2
-  map.needsUpdate=true
   return map
 }
 
 // Height is in texels. Wrap the finite differences too, especially where a
 // bevel or the middle of a herringbone brick runs through the image edge.
-function relief(height,normal,n){
+export function relief(height,n,normal=new Uint8ClampedArray(n*n*4).fill(255)){
   for(let y=0;y<n;y++)for(let x=0;x<n;x++){
     const i=y*n+x
     const dx=.5*(height[y*n+(x+n-1)%n]-height[y*n+(x+1)%n])
@@ -118,7 +113,7 @@ function bake(kind,n,base,seed){
     // normal for the library's cloned forecourt and other plain materials.
     normal[p+3]=rough*255
   }
-  return {map:texture(colour,n,true),normalMap:relief(height,normal,n)}
+  return {map:texture(colour,n,true),normalMap:relief(height,n,normal)}
 }
 
 // Use a separate long period, skewed against the courses, so open areas do

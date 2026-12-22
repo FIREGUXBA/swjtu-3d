@@ -3,7 +3,7 @@ import * as THREE from 'three'
 import {painted,storey,stone,ivory,alum,charcoal,brick} from './facade.js'
 
 export function buildSeventh(kit,{wing,sideWing,between,glassEnd,skin}) {
-  const {box,cylinder,group,mat}=kit
+  const {box,cylinder,mesh}=kit
   sideWing([-11.9,-9.15],[-11.8,13.45],8.95,5,'lab')
   sideWing([7.85,-9],[8.3,15.9],6.75,5,'lab')
   between([-11.5,-8],[10.2,-8.35],8.25,5,'lab')
@@ -27,9 +27,7 @@ export function buildSeventh(kit,{wing,sideWing,between,glassEnd,skin}) {
   }
   const canopy=new THREE.ExtrudeGeometry(outline,{depth:.52,bevelEnabled:false,curveSegments:18})
   canopy.rotateX(-Math.PI/2)
-  const roof=new THREE.Mesh(canopy,mat(ivory))
-  roof.position.y=h
-  group.add(roof)
+  mesh(canopy,ivory,0,h)
   const cladding=painted('seven-columns',128,1040,ctx=>{
     const metal=ctx.createLinearGradient(0,0,128,0)
     metal.addColorStop(0,'#e6e8ea');metal.addColorStop(.25,'#a2a9b2')
@@ -53,10 +51,7 @@ export function buildSeventh(kit,{wing,sideWing,between,glassEnd,skin}) {
     for(const [i,ch] of [...'7号教学楼'].entries()) ctx.fillText(ch,80,84+i*160)
   })
   letters.alphaTest=.42
-  const title=new THREE.Mesh(new THREE.PlaneGeometry(.86,7.75),letters)
-  title.position.set(-14.23,14.1,-14.2)
-  title.rotation.y=Math.PI
-  group.add(title)
+  mesh(new THREE.PlaneGeometry(.86,7.75),letters,-14.23,14.1,-14.2,Math.PI)
   for(let f=1;f<5;f++) {
     const y=f*storey
     box(-10.85,y,-13.01,4.84,.36,2.32,ivory)

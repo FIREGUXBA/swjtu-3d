@@ -3,7 +3,7 @@ import {engineering} from './east.js'
 import {eastOrigin,eastYaw,eastSurface} from './east-ground.js'
 import {soften} from './ground.js'
 import { facade } from './teaching/buildings.js'
-import { rng } from './kit.js'
+import {rng,localBox} from './kit.js'
 
 // The surrounding blocks follow the university's campus plan. Repeated
 // wings share their facade materials with the more detailed teaching zone.
@@ -25,20 +25,9 @@ function district(world,trees,random,name,cx=0,cz=0,yaw=0) {
   function foot(x,z,w,d,color=paving,height=.004,r=0) {
     box(x,height-.05,z,w,.1,d,color,r)
   }
-  function road(x,z,w,d) {
-    const alongZ=d>w, len=Math.max(d,w)
-    foot(x,z,w+3.6,d+3.6,'#b5b3ac',-.008)
-    foot(x,z,w,d,asphalt,alongZ?.003:.007)
-    if(Math.min(d,w)>=7) for(let i=4;i<len;i+=7) {
-      const a=i-len/2
-      box(x+(alongZ?0:a),.018,z+(alongZ?a:0),alongZ?.12:2.5,.012,alongZ?2.5:.12,paint)
-    }
-  }
-
   function wing(x,z,w,d,n,type='cream',accent=stone,angle=0,rise=3.5) {
     const h=n*rise
-    const ca=Math.cos(angle),sa=Math.sin(angle)
-    const panel=(u,y,v,b,height,t,m)=>box(x+ca*u+sa*v,y,z-sa*u+ca*v,b,height,t,m,angle)
+    const panel=localBox(box,x,z,angle)
     facade(kit,x,h/2,z,w,h,d,n,type,angle)
     block(x,z,w,d,angle)
     panel(0,.25,0,w+.24,.5,d+.24,'#867b6a')
@@ -73,7 +62,7 @@ function district(world,trees,random,name,cx=0,cz=0,yaw=0) {
     }
     if(label) sign(label,x,4.28,z+front*2.11,Math.min(w-.8,8),.72,cream,null,front<0?pi:0)
   }
-  return {...kit,wing,tree,row,foot,road,entry}
+  return {...kit,wing,tree,row,foot,entry}
 }
 
 // Twin lit stone pylons and horizontal lintels, based on SWJTU's East

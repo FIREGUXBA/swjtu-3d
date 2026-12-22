@@ -142,7 +142,7 @@ function hallKit(q,x0,z0,depth) {
     return {strip,barrier,len}
   }
   function landing(){
-    q.floor((x,z)=>Math.abs(x-x0)<10.6&&z>=z0-11.82&&z<z0+6.5?.1:null)
+    q.floor((x,z)=>Math.abs(x-x0)<10.6&&z>=z0-11.82&&z<z0+6.5?.1:null,[x0-10.6,z0-11.82,x0+10.6,z0+6.5])
   }
   return {B,C,stop,text,segment,landing}
 }

@@ -1,13 +1,11 @@
 import * as T from 'three'
-import {canvasMap,rng} from '../../kit.js'
+import {tileMap,rng} from '../../kit.js'
 
 // The stacked grey facing tiles have continuous vertical joints (design photos 38 and 43).
 export function fourthMaterials(){
   const rand=rng(404)
   function repeat(w,h,draw,roughness,metalness=0){
-    const map=canvasMap(w,h,draw)
-    map.wrapS=map.wrapT=T.RepeatWrapping
-    return new T.MeshStandardMaterial({map,roughness,metalness})
+    return new T.MeshStandardMaterial({map:tileMap(w,h,draw),roughness,metalness})
   }
   const brick=repeat(512,512,c=>{
     c.fillStyle='#bdb8b1';c.fillRect(0,0,512,512)

@@ -149,8 +149,7 @@ function signWing(kit,s,{glass,stainless,slab}){
     hole.moveTo(x-.15,y-.23);hole.lineTo(x-.15,y+.23);hole.lineTo(x+.15,y+.23);hole.lineTo(x+.15,y-.23);hole.closePath()
     panel.holes.push(hole)
   }
-  const wall=new T.Mesh(new T.ExtrudeGeometry(panel,{depth:.44,bevelEnabled:false}),kit.mat(graphite))
-  wall.position.set(s*cx,0,z);kit.group.add(wall)
+  kit.mesh(new T.ExtrudeGeometry(panel,{depth:.44,bevelEnabled:false}),graphite,s*cx,0,z)
   B(s*(cx+5*dx),10,z+.6,4.2,5.1,.13,'#262b30')
   for(let i=1;i<16;i++)B(s*(x0+dx*i),(base+top)/2,z,.015,top-base,.026,joint)
   for(let j=1;j<14;j++)B(s*cx,base+dy*j,z,width,.022,.03,joint)
@@ -211,14 +210,12 @@ function signWing(kit,s,{glass,stainless,slab}){
     c.fillStyle='#f5f1e9';c.font='bold 143px Arial, sans-serif';c.textAlign='center'
     c.fillText('Library',256,121,500)
   })
-  const letters=new T.Mesh(new T.PlaneGeometry(3.66,1.55),new T.MeshStandardMaterial({map:label,alphaTest:.4,emissiveMap:label,emissive:0x444444}))
-  letters.material.name='馆名银字'
-  letters.position.set(18.52,7.64,z-.09);letters.rotation.y=Math.PI;kit.group.add(letters)
+  const letters=new T.MeshStandardMaterial({name:'馆名银字',map:label,alphaTest:.4,emissiveMap:label,emissive:0x444444})
+  kit.mesh(new T.PlaneGeometry(3.66,1.55),letters,18.52,7.64,z-.09,Math.PI)
 }
 
-function shield({group,box:B}){
-  const emblem=new T.Mesh(new T.PlaneGeometry(shieldWidth(3.47),3.47),universityShield())
-  emblem.position.set(0,14.09,-21.62);emblem.rotation.y=Math.PI;group.add(emblem)
+function shield({mesh,box:B}){
+  mesh(new T.PlaneGeometry(shieldWidth(3.47),3.47),universityShield(),0,14.09,-21.62,Math.PI)
   B(0,13.73,-21.53,2.12,5.09,.12,'#856849')
 }
 

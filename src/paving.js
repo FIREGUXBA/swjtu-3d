@@ -1,4 +1,5 @@
 import * as T from 'three'
+import {indexedGeometry} from './kit.js'
 
 // Heights on the plan specify which finish continues through an intersection.
 // Cut away the hidden parts before rendering. Millimetre height differences
@@ -45,17 +46,15 @@ function subtract(poly,cutter,out){
   }
 }
 
-function collect(mesh,faces){
+// Only clockwise triangles in the XZ projection are upward-facing.
+export function topFaces(mesh,emit){
   mesh.updateWorldMatrix(true,false)
   const {index,attributes:{position}}=mesh.geometry
   const pts=Array.from({length:position.count},(_,i)=>new T.Vector3().fromBufferAttribute(position,i).applyMatrix4(mesh.matrixWorld))
-  const {material}=mesh
   for(let i=0;i<index.count;i+=3){
     const a=pts[index.getX(i)],b=pts[index.getX(i+1)],c=pts[index.getX(i+2)]
     const area=-cross(a,b,c)
-    if(area<=eps)continue // sides and underside of thin pavement boxes
-    faces.push({points:[a,b,c],material,area,level:Math.round((a.y+b.y+c.y)*1e6/3),
-      x0:Math.min(a.x,b.x,c.x),x1:Math.max(a.x,b.x,c.x),z0:Math.min(a.z,b.z,c.z),z1:Math.max(a.z,b.z,c.z)})
+    if(area>0)emit(a,b,c,area)
   }
 }
 
@@ -149,23 +148,24 @@ export function joinPaving(scene,streets){
   scene.traverse(mesh=>{
     const kind=mesh.material?.userData?.ground
     if(!kind||kind==='stripe')return
-    collect(mesh,faces);sources.push(mesh)
+    topFaces(mesh,(a,b,c,area)=>{
+      if(area<=eps)return
+      faces.push({points:[a,b,c],material:mesh.material,area,level:Math.round((a.y+b.y+c.y)*1e6/3),
+        x0:Math.min(a.x,b.x,c.x),x1:Math.max(a.x,b.x,c.x),z0:Math.min(a.z,b.z,c.z),z1:Math.max(a.z,b.z,c.z)})
+    })
+    sources.push(mesh)
   })
   cut(faces,(material,poly)=>pieces.push({material,poly}))
   const batches=stitch(pieces)
   for(const o of sources){o.removeFromParent();o.geometry.dispose()}
   for(const [material,{positions,index}] of batches){
-    const geometry=new T.BufferGeometry(),position=new T.Float32BufferAttribute(positions,3)
-    const normals=new Float32Array(position.count*3),uv=new Float32Array(position.count*2)
+    const position=new Float32Array(positions),normal=new Float32Array(position.length),uv=new Float32Array(position.length/3*2)
     const tile=material.userData.tile
-    for(let i=0;i<position.count;i++){
-      normals[i*3+1]=1
-      uv[i*2]=position.getX(i)*tile;uv[i*2+1]=-position.getZ(i)*tile
+    for(let i=0;i<position.length/3;i++){
+      normal[i*3+1]=1
+      uv[i*2]=position[i*3]*tile;uv[i*2+1]=-position[i*3+2]*tile
     }
-    geometry.setIndex(index);geometry.setAttribute('position',position)
-    geometry.setAttribute('normal',new T.BufferAttribute(normals,3))
-    geometry.setAttribute('uv',new T.BufferAttribute(uv,2))
-    const mesh=new T.Mesh(geometry,material)
+    const mesh=new T.Mesh(indexedGeometry({position,normal,uv},index),material)
     mesh.receiveShadow=true;mesh.matrixAutoUpdate=false
     streets.add(mesh)
   }

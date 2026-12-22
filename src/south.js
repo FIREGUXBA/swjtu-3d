@@ -1,5 +1,5 @@
 import * as T from 'three'
-import {canvasMap} from './kit.js'
+import {tileMap,planGeometry,indexedGeometry} from './kit.js'
 import {METRES} from './scale.js'
 import {torso,looks,pants,skin,model} from './life.js'
 import {facade} from './teaching/buildings.js'
@@ -51,20 +51,17 @@ function metric(world,x,z,yaw,name){
     o.scale.x=m
   }
   function shape(g,c,x=0,y=0,z=0,r=0){
-    const o=new T.Mesh(g,q.mat(c))
-    o.position.set(m*x,y,m*z)
+    const o=q.mesh(g,c,m*x,y,m*z,r)
     o.scale.set(m,1,m)
-    o.rotation.y=r
-    q.group.add(o)
     return o
   }
   function slab(outline,y,h,c){
-    const profile=new T.Shape(outline.map(([x,z])=>new T.Vector2(x,-z)))
-    const g=new T.ExtrudeGeometry(profile,{bevelEnabled:false,depth:h})
-    g.rotateX(-pi/2)
-    shape(g,c,0,y)
+    shape(planGeometry(outline,h),c,0,y)
   }
-  function floor(w,d,y){q.floor((x,z)=>Math.abs(x)<w*m/2&&Math.abs(z)<d*m/2?y:null)}
+  function floor(w,d,y){
+    const a=w*m/2,b=d*m/2
+    q.floor((x,z)=>Math.abs(x)<a&&Math.abs(z)<b?y:null,[-a,-b,a,b])
+  }
   return {q,box,solid,pipe,block,label,shape,slab,floor,finish:q.finish}
 }
 
@@ -297,13 +294,12 @@ function newGlass(){
 let wire
 function screen(k,x,y,z,w,h,r=0){
   if(!wire){
-    const map=canvasMap(128,128,c=>{
+    const map=tileMap(128,128,c=>{
       c.strokeStyle='#2a4347';c.lineWidth=2.9
       for(let i=0;i<8;i++)for(const a of sides){
         c.beginPath();c.moveTo(i*32-96,0);c.lineTo(i*32-96+a*128,128);c.stroke()
       }
     })
-    map.wrapS=map.wrapT=T.RepeatWrapping
     wire=new T.MeshBasicMaterial({map,side:T.DoubleSide,alphaTest:.21})
   }
   const g=new T.PlaneGeometry(w,h)
@@ -385,6 +381,13 @@ function courts(world,[u,v,width,depth],title,covered=false,training=false){
   k.finish()
 }
 
+function hipRoof(a,b,ridge,rise){
+  const position=[-a,0,-b,a,0,-b,a,0,b,-a,0,b,-ridge,rise,0,ridge,rise,0]
+  const planes=indexedGeometry({position},[0,4,5,0,5,1,1,5,2,2,5,4,2,4,3,3,4,0]).toNonIndexed()
+  planes.computeVertexNormals()
+  return planes
+}
+
 function wing(k,x,z,w,d,n,type='cream',height=3.71,roof){
   const {q,box,block,shape}=k
   const h=n*height
@@ -394,14 +397,7 @@ function wing(k,x,z,w,d,n,type='cream',height=3.71,roof){
   box(x,h+.201,z,w+.354,.421,d+.401,ivory)
   if(roof){
     const a=w/2+.24,b=d/2+.23,ridge=Math.max(.12,a-b*.64),rise=Math.min(3.3,b*.32)
-    const geometry=new T.BufferGeometry()
-    geometry.setAttribute('position',new T.Float32BufferAttribute([
-      -a,0,-b,a,0,-b,a,0,b,-a,0,b,-ridge,rise,0,ridge,rise,0
-    ],3))
-    geometry.setIndex([0,4,5,0,5,1,1,5,2,2,5,4,2,4,3,3,4,0])
-    const surface=geometry.toNonIndexed()
-    surface.computeVertexNormals()
-    shape(surface,roof,x,h+.39,z)
+    shape(hipRoof(a,b,ridge,rise),roof,x,h+.39,z)
     return
   }
   box(x,h+.411,z,w-.43,.147,d-.41,'#929898')
@@ -467,11 +463,11 @@ function stationBuilding(world){
   box(-.25,.79,0,37.58,.22,18.12,'#b57850')
   box(-.25,.749,8.89,37.66,.31,.38,'#d7d1c6')
   box(-.25,.914,8.31,37.5,.023,.14,'#edc25a')
-  k.q.floor((x,z)=>Math.abs(x/m+.25)<18.79&&Math.abs(z/m)<9.06?.9:null)
+  k.q.floor((x,z)=>Math.abs(x/m+.25)<18.79&&Math.abs(z/m)<9.06?.9:null,[-19.04*m,-9.06*m,18.54*m,9.06*m])
   for(const s of sides)for(let i=0;i<4;i++){
     const x=-.25+s*(18.99+i*.4),h=.72-i*.18
     box(x,h/2,5.22,.4,h,3.48,stone)
-    k.q.floor((u,v)=>Math.abs(u/m-x)<.201&&Math.abs(v/m-5.22)<1.74?h:null)
+    k.q.floor((u,v)=>Math.abs(u/m-x)<.201&&Math.abs(v/m-5.22)<1.74?h:null,[(x-.201)*m,3.48*m,(x+.201)*m,6.96*m])
   }
   solid(0,2.92,-1.77,32.6,4.04,12.12,'#efd49a')
   box(0,1.08,-1.77,32.75,.36,12.24,trim)
@@ -508,14 +504,7 @@ function stationBuilding(world){
 
   // Four hip planes, two tiled triangular dormers on each long slope.
   const a=18.4,b=9.14,r=10.8,rise=3.52
-  const roof=new T.BufferGeometry()
-  roof.setAttribute('position',new T.Float32BufferAttribute([
-    -a,0,-b,a,0,-b,a,0,b,-a,0,b,-r,rise,0,r,rise,0
-  ],3))
-  roof.setIndex([0,4,5,0,5,1,1,5,2,2,5,4,2,4,3,3,4,0])
-  const planes=roof.toNonIndexed()
-  planes.computeVertexNormals()
-  shape(planes,tile,0,5.105)
+  shape(hipRoof(a,b,r,rise),tile,0,5.105)
   function batten(p,q,width,color){
     const v=new T.Vector3(...p),d=new T.Vector3(...q).sub(v)
     const g=new T.BoxGeometry(width,width,d.length())
@@ -654,12 +643,7 @@ function paths(world){
     area(width<1?outline:roundPaving(outline,width*1.3),c,y)
   }
   function area(points,c,y=.004){
-    const profile=new T.Shape(points.map(([x,z])=>new T.Vector2(x,-z)))
-    const g=new T.ShapeGeometry(profile)
-    g.rotateX(-pi/2)
-    const mesh=new T.Mesh(g,q.mat(c))
-    mesh.position.y=y
-    q.group.add(mesh)
+    q.mesh(planGeometry(points),c,0,y)
   }
 
   // Canteen approach connects the retained proposal to the on-site paths.

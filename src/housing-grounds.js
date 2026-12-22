@@ -38,13 +38,13 @@ function path(q,points,width,color=paving,height=.011){
     }
     return outline
   }
-  const mesh=groundTools(q,{}).area([...edge(1),...edge(-1).reverse()],q.mat(color),height)
+  const mesh=groundTools(q).area([...edge(1),...edge(-1).reverse()],color,height)
   mesh.userData.walkway=true
 }
 
 export function housingGrounds(q,north){
-  const {area}=groundTools(q,{})
-  const court=(points,color=paving,y=.007)=>area(points,q.mat(color),y)
+  const {area}=groundTools(q)
+  const court=(points,color=paving,y=.007)=>area(points,color,y)
   if(north){
     // The tree-lined lane and two cross walks run outside the long/short rows.
     path(q,[[-379.5,142.1,1.6],[-374.8,140.8],[-365,143],[-351,143],[-316,143],[-277,143.6],[-231,143.5],[-186,143.4],[-156.1,144,1.8]],4.4,walkway,.013)

@@ -67,11 +67,8 @@ function planting(kit,s,front,offset,ribbon){
       const u=.5+((j+.5)/count-.5)*length/bay.w
       const [x,z]=bay.xy(u,s*(rand()-.5)*.26)
       const h=.16+.16*rand()
-      const bush=new T.Mesh(leaves,finish)
-      bush.position.set(x,deck+.08+h*.59,z)
-      bush.rotation.y=rand()*Math.PI
+      const bush=kit.mesh(leaves,finish,x,deck+.08+h*.59,z,rand()*Math.PI)
       bush.scale.set(.29+rand()*.09,h,.26+rand()*.08)
-      kit.group.add(bush)
     }
   }
 }
@@ -115,15 +112,21 @@ export function buildLakeWalk(kit,{s,front,offset,ribbon,slab,stainless,balustra
   const outline=plan(outer)
   const farEdge=Math.max(...outline.map(([x])=>s*x))
   const farBank=Math.max(...outline.map(([,z])=>z))
+  // Only edges spanning the current row can cross the horizontal walking ray.
+  const rows=Array.from({length:Math.floor(farBank)+1},()=>[])
+  for(let i=0,j=outline.length-1;i<outline.length;j=i++){
+    const [a,b]=outline[j],[u,v]=outline[i]
+    const edge={a,b,u,v}
+    for(let k=Math.max(0,Math.floor(Math.min(b,v)));k<=Math.max(b,v);k++)rows[k].push(edge)
+  }
   kit.floor((x,z)=>{
     if(s*x<hallHalfWidth||s*x>farEdge||z<0||z>farBank)return null
     let inside=false
-    for(let i=0,j=outline.length-1;i<outline.length;j=i++){
-      const [a,b]=outline[j],[u,v]=outline[i]
+    for(const {a,b,u,v} of rows[Math.floor(z)]){
       if((b>z)!==(v>z)&&s*(a+(u-a)*(z-b)/(v-b)-x)>0)inside=!inside
     }
     return inside?deck:null
-  })
+  },outline)
   planting(kit,s,front,offset,ribbon)
 
   for(let i=1;i<rail.length;i++){
@@ -141,13 +144,7 @@ export function buildLakeWalk(kit,{s,front,offset,ribbon,slab,stainless,balustra
   // The kit scales only Y. Compensate before batching to retain a round tube.
   const path=new RailCurve(rail.map(([x,z])=>new T.Vector3(x,0,z)))
   const radius=.044/METRES
-  const top=new T.Mesh(new T.TubeGeometry(path,rail.length-1,radius,8,false),stainless)
-  top.scale.y=METRES
-  top.position.y=deck+1.09
-  const end=new T.Mesh(new T.CircleGeometry(radius,8),stainless)
-  end.position.copy(path.points.at(-1))
-  end.position.y=top.position.y
-  end.rotation.y=Math.PI
-  end.scale.y=METRES
-  kit.group.add(top,end)
+  const {x,z}=path.points.at(-1),y=deck+1.09
+  kit.mesh(new T.TubeGeometry(path,rail.length-1,radius,8,false),stainless,0,y).scale.y=METRES
+  kit.mesh(new T.CircleGeometry(radius,8),stainless,x,y,z,Math.PI).scale.y=METRES
 }

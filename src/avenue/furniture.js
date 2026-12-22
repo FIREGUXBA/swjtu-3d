@@ -1,15 +1,13 @@
 import * as T from 'three'
-import {batch,canvasMap,rng} from '../kit.js'
+import {batch,canvasMap,rng,rod} from '../kit.js'
 import {METRES} from '../scale.js'
-import {gateRoad} from '../plan.js'
 import {mallZ} from '../library/site.js'
 import {grassHeight} from './index.js'
-import {avenueZ,avenuePoint,brickLeft,brickRight} from './layout.js'
+import {avenueZ,avenuePoint,gateLine,brickLeft,brickRight} from './layout.js'
 import {standingFigure,archPortrait,glassBust,springBust} from './sculptures.js'
 
 const {PI,sin,cos}=Math, sides=[-1,1], yaw=Math.atan(.104), forward=PI/2+yaw
 const iron=0x353d40, silver=0xbcc1bf, edge=0x727d80, milk=0xfffae0
-const up=new T.Vector3(0,1,0)
 
 // Model once, in metres. Apply the horizontal conversion outside all local
 // rotations (especially the inclined rods, sleeves and sloping display faces).
@@ -41,19 +39,6 @@ function place(k,world,sites,build){
     instances.castShadow=instances.receiveShadow=true
     k.group.add(instances)
   }
-}
-
-function rod(k,a,b,r,color){
-  const p=new T.Vector3(...a),q=new T.Vector3(...b),axis=q.clone().sub(p)
-  const m=k.cylinder(...p.lerp(q,.5).toArray(),r,r,axis.length(),color,6)
-  m.quaternion.setFromUnitVectors(up,axis.normalize())
-}
-
-function mesh(k,g,color,x=0,y=0,z=0){
-  const m=new T.Mesh(g,k.mat(color))
-  m.position.set(x,y,z)
-  k.group.add(m)
-  return m
 }
 
 function gateLamp(k){
@@ -104,7 +89,7 @@ function plazaLamp(k){
     if(x||z)rod(k,[0,6.68,0],[x,7.02,z],.071,bronze)
     k.cylinder(x,7.29,z,.112,.072,.83,bronze,8)
     k.cylinder(x,7.67,z,.165,.122,.18,bronze,8)
-    mesh(k,globe,0xfff8e9,x,7.89,z)
+    k.mesh(globe,0xfff8e9,x,7.89,z)
   }
   k.block(0,0,.44,.44)
 }
@@ -144,7 +129,7 @@ function sortingBin(k){
 
 function stoneBall(k){
   const foot=[[.214,-.016],[.214,.044],[.18,.054],[.197,.074],[.162,.088],[.176,.107],[.117,.132]]
-  mesh(k,new T.LatheGeometry(foot.map(([r,y])=>new T.Vector2(r,y)),12),0x969896)
+  k.mesh(new T.LatheGeometry(foot.map(([r,y])=>new T.Vector2(r,y)),12),0x969896)
   const stone=canvasMap(256,128,c=>{
     const random=rng(38)
     c.fillStyle='#bababa';c.fillRect(0,0,256,128)
@@ -153,7 +138,7 @@ function stoneBall(k){
     }
     c.fillStyle='#53535566';c.fillRect(0,64,256,1)
   })
-  mesh(k,new T.SphereGeometry(.205,20,14),new T.MeshStandardMaterial({map:stone,roughness:.69}),0,.295,0)
+  k.mesh(new T.SphereGeometry(.205,20,14),new T.MeshStandardMaterial({map:stone,roughness:.69}),0,.295)
   // The grid adds the pedestrian radius on both sides of the narrow foot.
   k.block(0,0,.23,.23)
 }
@@ -190,7 +175,7 @@ function cover(k){
       c.fillRect(random()*256-128,random()*256-128,1+random()*3,1+random()*2)
     }
   })
-  mesh(k,new T.CircleGeometry(.414,32).rotateX(-PI/2),new T.MeshStandardMaterial({map,roughness:.8}),0,.004)
+  k.mesh(new T.CircleGeometry(.414,32).rotateX(-PI/2),new T.MeshStandardMaterial({map,roughness:.8}),0,.004)
 }
 
 function greenLamp(k){
@@ -278,9 +263,8 @@ function stationCanopy(k){
 
 function gateFurniture(put,print){
   const gate=(x,d)=>{
-    const i=gateRoad.findIndex(p=>p[0]>x),[a,b]=gateRoad[i-1],[c,e]=gateRoad[i]
-    const m=(e-b)/(c-a)
-    return [x,b+(x-a)*m+d,Math.atan(-m)]
+    const {z,slope}=gateLine(x)
+    return [x,z+d,Math.atan(-slope)]
   }
   const lights=[]
   for(const s of sides){
@@ -417,7 +401,7 @@ function seats(k){
       p.setZ(i,p.getZ(i)*(1-.11/d))
     }
     g.computeVertexNormals()
-    mesh(k,g,h>.5?0x9ba7b0:0xa9b4bb,x,h/2,z).rotation.y=r
+    k.mesh(g,h>.5?0x9ba7b0:0xa9b4bb,x,h/2,z,r)
     k.box(x,.018,z,w-.19,.051,d-.162,0x444e54,r)
     k.block(x,z,w,d,r)
   }
@@ -460,7 +444,7 @@ function skyline(k){
   p.closePath()
   const g=new T.ExtrudeGeometry(p,{depth:1.48,curveSegments:8,bevelThickness:.028,bevelSize:.025,bevelSegments:3})
   const paint=new T.MeshStandardMaterial({color:0x344dbe,emissive:0x09114b,roughness:.34,metalness:.12})
-  mesh(k,g,paint,0,.082,-.74)
+  k.mesh(g,paint,0,.082,-.74)
   k.box(0,.03,0,11.27,.094,1.25,0x525763)
   k.block(0,0,11.4,1.48)
 }
@@ -501,7 +485,7 @@ function artwork(){
   return (k,[u,v,w,h],x,y,z,width,height,ry=0)=>{
     const g=new T.PlaneGeometry(width,height),a=g.attributes.uv
     for(let i=0;i<a.count;i++)a.setXY(i,(u+w*a.getX(i))/W,1-(v+h*(1-a.getY(i)))/H)
-    mesh(k,g,finish,x,y,z).rotation.y=ry
+    k.mesh(g,finish,x,y,z,ry)
   }
 }
 

@@ -3,7 +3,7 @@ import {lakeRoad,mall,promenade,sitePaths} from './library/site.js'
 import {northRoads} from './north-roads.js'
 import * as T from 'three'
 import {Water} from 'three/addons/objects/Water.js'
-import { canvasMap, rng } from './kit.js'
+import {canvasMap,rng,spatialGrid,indexedGeometry,dataTexture} from './kit.js'
 import {libraryPoint} from './library/placement.js'
 import {atriumOpening} from './teaching/third/layout.js'
 import skyURL from './assets/sky.jpg'
@@ -91,12 +91,7 @@ function ripple(){
     }
     raw.set([128+u*5,128+v*6,253,255],4*(x+y*n))
   }
-  const tex=new T.DataTexture(raw,n,n)
-  tex.wrapS=tex.wrapT=T.RepeatWrapping
-  tex.minFilter=T.LinearMipmapLinearFilter
-  tex.magFilter=T.LinearFilter
-  tex.generateMipmaps=true;tex.needsUpdate=true
-  return tex
+  return dataTexture(raw,n)
 }
 export function landscape(scene,textures){
   const ground=new T.Shape([[-4200,-4000],[4200,-4000],[4200,4000],[-4200,4000]].map(p=>new T.Vector2(...p)))
@@ -148,8 +143,8 @@ export function landscape(scene,textures){
     edges.push(x,-.78,z,x,-.035,z)
     faces.push(a,b,b+1,a,b+1,a+1)
   }
-  const geo = new T.BufferGeometry()
-  geo.setAttribute('position',new T.Float32BufferAttribute(edges,3));geo.setIndex(faces);geo.computeVertexNormals()
+  const geo=indexedGeometry({position:edges},faces)
+  geo.computeVertexNormals()
   scene.add(new T.Mesh(geo,new T.MeshStandardMaterial({color:0x776e54,side:T.DoubleSide})))
   const lake=new T.Shape(outline)
   for(const ring of islands)lake.holes.push(new T.Path(xy(ring)))
@@ -263,22 +258,16 @@ export function atmosphere(scene,sky,fog,bayMix={value:0}){
 // Exclude trunks and scattered shrubs from registered road surfaces, even
 // when a neighbourhood plants its trees before the road meshes are batched.
 export function roadClearance(){
-  const cells=new Map(),cell=v=>Math.floor(v/24)
+  const cells=spatialGrid(24)
   const lines=[...mapRoutes,...northRoads,[lakeRoad,9.4],[mall,11.8],[promenade,3.3],...sitePaths,[southFootbridge,3.4],
     [[[326,39],[328.9,59.7],[332.8,85],[334.2,98]],4.8],
     ...contextRoads.map((p,i)=>[p,i===1?24:i===8?15:8])]
   for(const [pts,width] of lines)for(let i=1;i<pts.length;i++){
     const [x,z,w=width]=pts[i-1],[a,b,d=width]=pts[i],dx=a-x,dz=b-z,r=Math.max(w,d)/2+.3
     const seg={x,z,dx,dz,inv:1/(dx*dx+dz*dz),r2:r*r}
-    for(let u=cell(Math.min(x,a)-r);u<=cell(Math.max(x,a)+r);u++){
-      for(let v=cell(Math.min(z,b)-r);v<=cell(Math.max(z,b)+r);v++){
-        const key=u+v*1000
-        if(!cells.has(key))cells.set(key,[])
-        cells.get(key).push(seg)
-      }
-    }
+    cells.insert(seg,Math.min(x,a)-r,Math.min(z,b)-r,Math.max(x,a)+r,Math.max(z,b)+r)
   }
-  return (x,z)=>cells.get(cell(x)+cell(z)*1000)?.some(p=>{
+  return (x,z)=>cells.at(x,z)?.some(p=>{
     const dx=x-p.x,dz=z-p.z,t=Math.min(1,Math.max(0,(dx*p.dx+dz*p.dz)*p.inv))
     return (dx-p.dx*t)**2+(dz-p.dz*t)**2<p.r2
   })??false
@@ -397,11 +386,7 @@ export function forest(scene,world,tex,replaceTree){
         v.position.set(x,.018,z);v.scale.set(w*1.45,1,w*1.34);v.updateMatrix()
         shadows.setMatrixAt(i,v.matrix)
       })
-      const g=new T.BufferGeometry()
-      g.setAttribute('position',new T.Float32BufferAttribute(pos,3))
-      g.setAttribute('uv',new T.Float32BufferAttribute(uv,2))
-      g.setAttribute('color',new T.Float32BufferAttribute(col,3))
-      g.setIndex(idx)
+      const g=indexedGeometry({position:pos,uv,color:col},idx)
       g.computeVertexNormals()
       const foliage=new T.Mesh(g,leaf)
       foliage.castShadow=true;trunks.count=n

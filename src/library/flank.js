@@ -216,7 +216,7 @@ function exteriorStair({box:B,cylinder:C,floor,block},{stainless,glass}){
     let y=0
     for(const [a,b,n] of flights)y+=n*dh*Math.min(1,Math.max(0,(d-a)/(b-a)))
     return y
-  })
+  },[0,9.45].flatMap(d=>[at(d,-stepWidth/2),at(d,stepWidth/2)]))
   let y=0
   for(const [i,[a,b,n]] of flights.entries()){
     const lo=y,tread=(b-a)/n,next=flights[i+1]?.[0]??9.45

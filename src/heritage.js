@@ -1,4 +1,5 @@
 import {crest} from './identity.js'
+import {dataTexture} from './kit.js'
 import {registration} from './survey.js'
 import * as THREE from 'three'
 
@@ -6,20 +7,11 @@ import * as THREE from 'three'
 const PI = Math.PI
 const sides = [-1, 1]
 
-function mesh(k, geometry, material, x, y, z, yaw = 0) {
-  const object = new THREE.Mesh(geometry, material.isMaterial ? material : k.mat(material))
-  object.position.set(x, y, z)
-  object.rotation.y = yaw
-  object.castShadow = object.receiveShadow = true
-  k.group.add(object)
-  return object
-}
-
 function profile(k, points, depth, material, x, y, z, yaw = 0) {
   const shape = new THREE.Shape(points.map(([u, v]) => new THREE.Vector2(u, v)))
   const geometry = new THREE.ExtrudeGeometry(shape, { depth, bevelEnabled: false })
   geometry.translate(0, 0, -depth / 2)
-  return mesh(k, geometry, material, x, y, z, yaw)
+  return k.mesh(geometry,material,x,y,z,yaw)
 }
 
 function arc(rx, ry, count = 24) {
@@ -61,13 +53,8 @@ function grain(color, variation, repeat = 1) {
     const l = Math.max(60, Math.min(255, 222 + (rng() + rng() - 1 + f * 0.5) * variation))
     pixels.set([l, l, l, 255], i*4)
   }
-  const map = new THREE.DataTexture(pixels, n, n)
-  map.wrapS = map.wrapT = THREE.RepeatWrapping
+  const map=dataTexture(pixels,n)
   map.repeat.set(repeat, repeat)
-  map.generateMipmaps = true
-  map.magFilter = THREE.LinearFilter
-  map.minFilter = THREE.LinearMipmapLinearFilter
-  map.needsUpdate = true
   return new THREE.MeshStandardMaterial({map, color, roughness: 0.84})
 }
 
@@ -86,10 +73,7 @@ function plaque(k, x, y, z, w, h, yaw, text, bg, top, bottom, coverage = .84) {
   ctx.textAlign = 'center'
   ctx.font = 'bold 189px STXingkai, KaiTi, STKaiti, "Kaiti SC", FangSong, serif'
   const g = ctx.createLinearGradient(0, 36, 0, 218)
-  g.addColorStop(0, top)
-  g.addColorStop(.45, bottom)
-  g.addColorStop(.68, top)
-  g.addColorStop(1, bottom)
+  for(const [at,color] of [[0,top],[.45,bottom],[.68,top],[1,bottom]])g.addColorStop(at,color)
   ctx.fillStyle = g
   ctx.shadowBlur = 7
   ctx.shadowOffsetX = 4
@@ -103,13 +87,13 @@ function plaque(k, x, y, z, w, h, yaw, text, bg, top, bottom, coverage = .84) {
   map.colorSpace = THREE.SRGBColorSpace
   map.anisotropy = 4
   const panel = new THREE.MeshStandardMaterial({map, roughness:.78})
-  mesh(k, new THREE.PlaneGeometry(w,h), panel, x,y,z,yaw).castShadow = false
+  k.mesh(new THREE.PlaneGeometry(w,h),panel,x,y,z,yaw)
 }
 
 // The gate carries a carved shield on each projecting pier, on its outer face only.
 function shield(k, x, y, z, stone, edge) {
   k.box(x,y,z,1.37,1.51,.052,edge)
-  mesh(k,new THREE.PlaneGeometry(1.27,1.41),crest('#efdcbe'),x,y,z+.036)
+  k.mesh(new THREE.PlaneGeometry(1.27,1.41),crest('#efdcbe'),x,y,z+.036)
 }
 
 export function buildGate(k) {
@@ -263,7 +247,7 @@ export function buildMonument(k) {
   box(0,.37,z+1.07,22,.31,.82,0x673c35)
   const leaves = new THREE.IcosahedronGeometry(1,0)
   for(let i=0;i<132;++i) {
-    const flower = mesh(k,leaves,[0x952642,0x712435,0xa43f46,0xba4e4a,0x83243b][i%5],
+    const flower = k.mesh(leaves,[0x952642,0x712435,0xa43f46,0xba4e4a,0x83243b][i%5],
       -10.93+i/6,.62+.065*Math.cos(i*1.9),z+1.03+.18*Math.sin(i*2.1))
     flower.scale.set(.29,.22,.25)
     flower.rotation.y=i
@@ -296,7 +280,7 @@ export function buildBell(k) {
   k.floor((x,z)=>{
     const r=Math.hypot(x,z)
     return r < 2.69 ? .45 : r < 2.93 ? .30 : r < 3.17 ? .15 : null
-  })
+  },[-3.17,-3.17,3.17,3.17])
   for (const s of sides) {
     for(const t of sides) {
       const x = 1.45*s, z = 1.45*t
@@ -320,7 +304,7 @@ export function buildBell(k) {
   cylinder(0,5.25,0,.056,2.44,.60,0x507c72,4).rotation.y=PI/4
   cylinder(0,5.56,0,.055,.105,.16,trim)
   cylinder(0,4.06,0,.063,.084,1.55,shadow)
-  mesh(k,new THREE.TorusGeometry(.185,.064,8,24),metal,0,3.31,0)
+  k.mesh(new THREE.TorusGeometry(.185,.064,8,24),metal,0,3.31,0)
   const section = [[.052,3.26],[.37,3.20],[.53,3.09],[.59,2.96],[.61,2.08],[.64,1.85],
     [.73,1.56],[.87,1.31],[.89,1.20],[.81,1.20],[.67,1.50],[.56,1.92],[.49,2.92],[0,3.06]]
   const geometry = new THREE.LatheGeometry(section.reverse().map(([r,h])=>new THREE.Vector2(r,h)),64)
@@ -330,7 +314,7 @@ export function buildBell(k) {
     if(y<1.6) pos.setY(i,y+.07*(1.6-y)/.4*Math.cos(8*Math.atan2(pos.getX(i),pos.getZ(i))))
   }
   geometry.computeVertexNormals()
-  mesh(k,geometry,metal,0,0,0)
+  k.mesh(geometry,metal)
   for(const [y,r] of [[3.02,.582],[2.92,.596],[2.85,.599],[2.19,.612],[2.12,.613],[1.96,.637],[1.63,.725]]){
     cylinder(0,y,0,r+.009,r+.012,.032,trim,32)
   }
@@ -411,7 +395,7 @@ function steamEngine(k,z) {
     const a=i*PI/8
     axial(k,.306,2.72+Math.cos(a)*.876,z+Math.sin(a)*.876,.039,.08,rim,6)
   }
-  mesh(k,new THREE.TorusGeometry(.226,.033,6,16),band,.462,2.64,z,PI/2)
+  k.mesh(new THREE.TorusGeometry(.226,.033,6,16),band,.462,2.64,z,PI/2)
   axial(k,.418,2.64,z,.07,.21,band,12)
   for(let i=0;i<3;i++) box(.46,2.64,z,.05,.45,.04,band).rotation.x=i*PI/3
   box(.406,3.15,z,.087,.254,.88,red)
@@ -635,5 +619,5 @@ export function buildTrains(k) {
   k.atSite(registration(0,0,16.4,branch(16.4),angle),()=>mainline(k,0,0,true))
   for(let i=0;i<first;i++)k.group.children[i].userData.track=true
   k.floor((x,z)=>Math.abs(x)<71.75&&(tracks.some(axis=>Math.abs(z-axis)<1.79)||
-    (x>split&&Math.abs(z-branch(x))<1.79))?.175:null)
+    (x>split&&Math.abs(z-branch(x))<1.79))?.175:null,[-71.75,branch(join)-1.79,71.75,tracks[2]+1.79])
 }

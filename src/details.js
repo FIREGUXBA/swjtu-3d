@@ -6,7 +6,7 @@ import {floorHeight} from './library/layout.js'
 import {libraryXYZ,libraryScale,libraryYaw} from './library/placement.js'
 import {avenueZ,brickRight} from './avenue/layout.js'
 import * as T from 'three'
-import {rng,canvasMap} from './kit.js'
+import {rng,canvasMap,rod} from './kit.js'
 
 // Small-scale landmarks for eye-level walking.
 export function details(world,plaque){
@@ -46,12 +46,6 @@ export function details(world,plaque){
     }
     box(517,-.002,-113+s*6.35,20,.018,.07,'#eed581')
   }})
-  function link(start,end,r,col){
-    const a=new T.Vector3(...start),b=new T.Vector3(...end)
-    const d=b.clone().sub(a)
-    const m=cylinder((a.x+b.x)/2,(a.y+b.y)/2,(a.z+b.z)/2,r,r,d.length(),col,6)
-    m.quaternion.setFromUnitVectors(new T.Vector3(0,1,0),d.normalize())
-  }
   const rim=new T.TorusGeometry(.329,.028,5,24)
   const wire=new T.TorusGeometry(.303,.012,4,24)
   const tire='#20262c',steel='#89939b'
@@ -60,16 +54,15 @@ export function details(world,plaque){
     const paint=['#eaa117','#3f94a2','#edb538','#348995','#f48a2e'][i%5]
     for(const s of [-1,1]){
       const u=x+s*.51
-      for(const [g,c] of [[rim,tire],[wire,steel]]){
-        const m=new T.Mesh(g,k.mat(c));m.position.set(u,.37,z);k.group.add(m)
-      }
+      k.mesh(rim,tire,u,.37,z)
+      k.mesh(wire,steel,u,.37,z)
       for(let j=0;j<5;j++){
         const dx=.306*Math.sin(j*.628),dy=.306*Math.cos(j*.628)
-        link([u-dx,.37-dy,z],[u+dx,.37+dy,z],.005,steel)
+        rod(k,[u-dx,.37-dy,z],[u+dx,.37+dy,z],.005,steel)
       }
     }
     const a=[x-.51,.37,z],b=[x-.02,.33,z],c=[x-.15,.87,z],d=[x+.42,.81,z]
-    for(const [p,q] of [[a,b],[b,c],[c,a],[b,d],[d,[x+.51,.37,z]],[d,[x+.39,1.021,z]]])link(p,q,.024,paint)
+    for(const [p,q] of [[a,b],[b,c],[c,a],[b,d],[d,[x+.51,.37,z]],[d,[x+.39,1.021,z]]])rod(k,p,q,.024,paint)
     box(x-.15,.902,z,.212,.065,.174,tire)
     box(x+.39,1.04,z,.036,.035,.528,tire)
     box(x+.606,.78,z,.277,.195,.284,'#434747')
@@ -136,8 +129,7 @@ export function indoorDetails(world){
   })
   const aoMat=new T.MeshBasicMaterial({map:contact,transparent:true,depthWrite:false,opacity:.62})
   function ao(x,y,z,w,d){
-    const o=new T.Mesh(new T.PlaneGeometry(w,d).rotateX(-Math.PI/2),aoMat)
-    o.position.set(x,y,z);k.group.add(o)
+    k.mesh(new T.PlaneGeometry(w,d).rotateX(-Math.PI/2),aoMat,x,y,z)
   }
   const rnd=rng(42)
   const marble=canvasMap(1024,1024,c=>{
@@ -152,9 +144,8 @@ export function indoorDetails(world){
     }
   })
   marble.wrapS=marble.wrapT=T.RepeatWrapping;marble.repeat.set(2.3,2.3)
-  const floor=new T.Mesh(new T.PlaneGeometry(26.85,26.86).rotateX(-Math.PI/2),
-    new T.MeshStandardMaterial({map:marble,roughness:.41,metalness:.02}))
-  floor.position.set(0,floorHeight+.003,-13.48);k.group.add(floor)
+  k.mesh(new T.PlaneGeometry(26.85,26.86).rotateX(-Math.PI/2),
+    new T.MeshStandardMaterial({map:marble,roughness:.41,metalness:.02}),0,floorHeight+.003,-13.48)
   for(const s of [-1,1]){
     for(let j=0;j<7;j++)for(const dx of [3.25,6.6,9.95]){
       const z=-2.7-j*2.64

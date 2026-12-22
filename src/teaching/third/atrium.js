@@ -1,5 +1,5 @@
 import * as T from 'three'
-import {canvasMap,rng} from '../../kit.js'
+import {canvasMap,tileMap,rng} from '../../kit.js'
 import {METRES} from '../../scale.js'
 import {thirdFinishes} from './finishes.js'
 import {axis,hallWidth,lakeZ,partitionZ,pitStart,pitEnd,pitHalf,entryLevel,lowerLevel,passageStart,passageEnd} from './layout.js'
@@ -39,7 +39,7 @@ function atriumFloor(x,z,from=entryLevel){
 
 function oak(){
   const random=rng(603)
-  const map=canvasMap(512,512,c=>{
+  const map=tileMap(512,512,c=>{
     c.fillStyle='#916c4d';c.fillRect(0,0,512,512)
     for(let i=0;i<4200;i++){
       c.fillStyle=random()<.5?'#ffe0a818':'#44210a14'
@@ -50,7 +50,6 @@ function oak(){
       c.fillStyle='#dfb47d';c.fillRect(i+2,0,2,512)
     }
   })
-  map.wrapS=map.wrapT=T.RepeatWrapping
   return new T.MeshStandardMaterial({map,roughness:.57,emissiveMap:map,emissive:0x766e65})
 }
 
@@ -119,24 +118,22 @@ export function buildAtrium(kit,lake){
   const {box,block,cylinder,floor}=kit
   const finishes=thirdFinishes(),{clear,steel,roof}=finishes
   entrance(kit,lake,finishes)
-  floor(atriumFloor)
+  floor(atriumFloor,[axis-half,lakeZ,axis+half,partitionZ])
   const wood=oak(),light=new T.MeshBasicMaterial({color:'#fff8e5'})
   const ivory=new T.MeshStandardMaterial({color:'#e4e0d3',emissive:'#807d72',roughness:.74})
-  const slats=canvasMap(128,128,c=>{
+  const slats=tileMap(128,128,c=>{
     c.fillStyle='#281f19';c.fillRect(0,0,128,128)
     for(let i=0;i<128;i+=16){
       c.fillStyle='#705442';c.fillRect(i,0,10,128)
       c.fillStyle='#97745a';c.fillRect(i,0,2,128)
     }
   })
-  slats.wrapS=slats.wrapT=T.RepeatWrapping
   const soffit=new T.MeshStandardMaterial({map:slats,emissiveMap:slats,emissive:0x686868})
   soffit.userData.tile=1.65
-  const tile=canvasMap(256,256,c=>{
+  const tile=tileMap(256,256,c=>{
     c.fillStyle='#ece9df';c.fillRect(0,0,256,256)
     c.fillStyle='#b7b3ab';c.fillRect(0,0,1.6,256);c.fillRect(0,0,256,1.6)
   })
-  tile.wrapS=tile.wrapT=T.RepeatWrapping
   const porcelain=new T.MeshStandardMaterial({map:tile,roughness:.29,emissiveMap:tile,emissive:0x77746c})
   porcelain.userData.tile=METRES/1.2
   function deck(x,z,w,d,y){box(x,y-.11,z,w,.22,d,porcelain)}

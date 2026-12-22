@@ -19,7 +19,7 @@ export function buildMuseum(k){
   })
   marble.wrapT=marble.wrapS=T.RepeatWrapping;marble.repeat.set(8,7)
   box(0,.035,29,37,.1,28.4,new T.MeshStandardMaterial({map:marble,roughness:.36}))
-  k.floor((x,z)=>Math.abs(x)<18.5&&z>=14.8&&z<43.2?.085:null)
+  k.floor((x,z)=>Math.abs(x)<18.5&&z>=14.8&&z<43.2?.085:null,[-18.5,14.8,18.5,43.2])
   box(0,7.45,28.6,37.1,.44,29.2,stone)
   solid(0,3.63,15.5,36,7.25,.66,red)
   for(const s of [-1,1]){

@@ -22,7 +22,7 @@ export function buildPlazaStairs(kit,stainless){
     if(z<stairFoot||z>0)return null
     if(z<stairHead)return Math.abs(x)<=stairHalf?stairHeight(z):null
     return Math.abs(x)<=(z< -27?stairHalf:half)?level:null
-  })
+  },[-half,stairFoot,half,0])
   // Shear the cap and its supports instead of rotating the end faces. The
   // joints stay vertical when changing between flights and flat landings.
   function ramp(x,a,b,lo,hi,w,h,m){

@@ -1,5 +1,5 @@
 import * as T from 'three'
-import {canvasMap, rng} from '../../kit.js'
+import {canvasMap,tileMap,rng} from '../../kit.js'
 import {glazing} from '../../library/build.js'
 import {METRES} from '../../scale.js'
 import {courtBeds} from './layout.js'
@@ -7,7 +7,7 @@ import {courtBeds} from './layout.js'
 // IMG_8580 and the close pass in IMG_8583 show square, dry-jointed panels.
 function tiles(roof) {
   const r = rng(7919)
-  const map = canvasMap(512, 512, ctx => {
+  const map = tileMap(512, 512, ctx => {
     ctx.fillStyle = roof ? '#b0a298' : '#9f6555'
     ctx.fillRect(0, 0, 512, 512)
     for (let y = 0; y < 512; y += 64) for (let x = 0; x < 512; x += 64) {
@@ -28,10 +28,16 @@ function tiles(roof) {
     }
     ctx.putImageData(pixels,0,0)
   })
-  map.wrapS = map.wrapT = T.RepeatWrapping
   const m = new T.MeshStandardMaterial({map, roughness: .87, vertexColors: !roof})
   if (roof) m.userData.tile = .22
   return m
+}
+
+function gradient(c,x,w,h,stops){
+  const tint=c.createLinearGradient(0,0,0,h)
+  for(const [offset,color] of stops)tint.addColorStop(offset,color)
+  c.fillStyle=tint
+  c.fillRect(x,0,w,h)
 }
 
 // Reuse the procedural blinds. The guard bars sit behind the lower sash.
@@ -43,18 +49,10 @@ function windowGlass(seed) {
     c.fillRect(x, 0, 128, 9)
     c.fillRect(x, 0, 6, 384)
     c.fillRect(x + 124, 0, 4, 384)
-    c.fillRect(x, 281, 128, 7)
-    c.fillRect(x, 172, 128, 8)
-    c.fillRect(x, 66, 128, 6)
-    c.fillRect(x, 377, 128, 7)
+    for(const [y,h] of [[281,7],[172,8],[66,6],[377,7]])c.fillRect(x,y,128,h)
     c.fillStyle = '#dae3deaa'
     for (let j = 10; j < 124; j += 10) c.fillRect(x + j, 289, 2, 86)
-    const shade = c.createLinearGradient(0, 0, 0, 148)
-    shade.addColorStop(0, '#120e10df')
-    shade.addColorStop(.5, '#160c0b44')
-    shade.addColorStop(1, '#160c0b00')
-    c.fillStyle = shade
-    c.fillRect(x, 0, 128, 148)
+    gradient(c,x,128,148,[[0,'#120e10df'],[.5,'#160c0b44'],[1,'#160c0b00']])
   }
   m.roughness = .34
   m.metalness = .16
@@ -64,13 +62,8 @@ function windowGlass(seed) {
 
 function curtain(lake) {
   const map = canvasMap(768, 384, c => {
-    const g = c.createLinearGradient(0, 0, 0, 384)
-    g.addColorStop(0, '#49585d')
-    g.addColorStop(.24, lake ? '#c9dcd8' : '#a5b9c9')
-    g.addColorStop(.87, lake ? '#aabfbc' : '#8496a1')
-    g.addColorStop(1, '#536369')
-    c.fillStyle = g
-    c.fillRect(0, 0, 768, 384)
+    gradient(c,0,768,384,[[0,'#49585d'],[.24,lake?'#c9dcd8':'#a5b9c9'],
+      [.87,lake?'#aabfbc':'#8496a1'],[1,'#536369']])
     for (let i = 0; i < 6; i++) {
       const x = i * 128
       c.fillStyle = i % 2 ? '#18333e1a' : '#f8ffff13'
@@ -96,10 +89,7 @@ function curtain(lake) {
 function vestibule() {
   const map = canvasMap(2048, 384, c => {
     c.scale(2048/1536,1.5)
-    const g = c.createLinearGradient(0,0,0,256)
-    g.addColorStop(0,'#292e30'); g.addColorStop(.42,'#74604b')
-    g.addColorStop(.45,'#876659'); g.addColorStop(1,'#41474a')
-    c.fillStyle = g; c.fillRect(0,0,1536,256)
+    gradient(c,0,1536,256,[[0,'#292e30'],[.42,'#74604b'],[.45,'#876659'],[1,'#41474a']])
     c.strokeStyle = '#ceb58c'; c.lineWidth = 3
     for (let i = -600; i < 2200; i += 11) {
       c.beginPath(); c.moveTo(i,0); c.lineTo(768+(i-768)*.62,111); c.stroke()
@@ -123,7 +113,7 @@ function vestibule() {
 
 function granite() {
   const r=rng(8581)
-  const map=canvasMap(512,512,c=>{
+  const map=tileMap(512,512,c=>{
     const pixels=c.getImageData(0,0,512,512)
     for(let i=0;i<pixels.data.length;i+=4){
       const grain=177+26*(r()+r()-1)-(r()<.044?38:0)
@@ -135,7 +125,6 @@ function granite() {
       c.fillStyle='#fafafa70';c.fillRect(i+1.4,0,1,512);c.fillRect(0,i+1.4,512,1)
     }
   })
-  map.wrapS=map.wrapT=T.RepeatWrapping
   return new T.MeshStandardMaterial({map,roughness:.72})
 }
 
@@ -168,16 +157,12 @@ export function thirdFinishes() {
   return finishes ??= {
     clay: tiles(false), roof: tiles(true), windows: [0,1,2,3].map(windowGlass),
     frost: curtain(true), glass: curtain(false), lobby: vestibule(), granite: granite(),
-    opal: new T.MeshStandardMaterial({map:canvasMap(64,128,c=>{
-      const tint=c.createLinearGradient(0,0,0,128)
-      tint.addColorStop(0,'#9cabae');tint.addColorStop(.2,'#c9d4d3');tint.addColorStop(1,'#b9c6c5')
-      c.fillStyle=tint;c.fillRect(0,0,64,128)
-    }),roughness:.41,metalness:.08,emissive:'#717778',side:T.DoubleSide}),
-    doorGlass: new T.MeshStandardMaterial({map:canvasMap(64,128,c=>{
-      const tint=c.createLinearGradient(0,0,0,128)
-      tint.addColorStop(0,'#465456');tint.addColorStop(.3,'#829598');tint.addColorStop(1,'#5c696c')
-      c.fillStyle=tint;c.fillRect(0,0,64,128)
-    }),roughness:.16,transparent:true,opacity:.56,depthWrite:false,side:T.DoubleSide}),
+    opal: new T.MeshStandardMaterial({
+      map:canvasMap(64,128,c=>gradient(c,0,64,128,[[0,'#9cabae'],[.2,'#c9d4d3'],[1,'#b9c6c5']])),
+      roughness:.41,metalness:.08,emissive:'#717778',side:T.DoubleSide}),
+    doorGlass: new T.MeshStandardMaterial({
+      map:canvasMap(64,128,c=>gradient(c,0,64,128,[[0,'#465456'],[.3,'#829598'],[1,'#5c696c']])),
+      roughness:.16,transparent:true,opacity:.56,depthWrite:false,side:T.DoubleSide}),
     steel: new T.MeshStandardMaterial({color:'#d5dbd9',metalness:.48,roughness:.28,envMapIntensity:1.7,emissive:'#3d403e'}),
     band: new T.MeshStandardMaterial({color:'#66737b',metalness:.23,roughness:.32,emissive:'#272c30'}),
     clear: new T.MeshStandardMaterial({color: '#96c6c2', roughness: .15, transparent: true, opacity: .24, side: T.DoubleSide, depthWrite: false})

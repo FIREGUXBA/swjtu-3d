@@ -56,9 +56,7 @@ export function buildThird(kit) {
     }
     function panel(u, y, d, w, h, material, geometry = quad) {
       const [a,b] = point(u,d)
-      const mesh = new T.Mesh(geometry,material)
-      mesh.position.set(a,y,b); mesh.rotation.y = yaw; mesh.scale.set(w,h,1)
-      group.add(mesh)
+      kit.mesh(geometry,material,a,y,b,yaw).scale.set(w,h,1)
     }
     function beam(a, b, size, material = metal) {
       const start = new T.Vector3(...a), end = new T.Vector3(...b)
@@ -66,9 +64,13 @@ export function buildThird(kit) {
       const bar = part(center.x,center.y,center.z,size,dir.length(),size,material)
       bar.quaternion.setFromUnitVectors(T.Object3D.DEFAULT_UP,dir.normalize()).premultiply(new T.Quaternion().setFromAxisAngle(T.Object3D.DEFAULT_UP,yaw))
     }
+    function footprint(u,w,from,to){
+      return [u-w/2,u+w/2].flatMap(x=>[point(x,from),point(x,to)])
+    }
     function landing(u, w, depth, height = lift) {
       part(u,height/2,depth/2,w,height,depth,granite)
-      floor((a,b) => Math.abs((a-x)*c-(b-z)*s-u) <= w/2 && (a-x)*s+(b-z)*c >= 0 && (a-x)*s+(b-z)*c <= depth ? height : null)
+      floor((a,b) => Math.abs((a-x)*c-(b-z)*s-u) <= w/2 && (a-x)*s+(b-z)*c >= 0 && (a-x)*s+(b-z)*c <= depth ? height : null,
+        footprint(u,w,0,depth))
     }
     function flight(u, w, from, count, height = lift, ramp = false) {
       const run = count * .185, rise = height/count
@@ -92,7 +94,7 @@ export function buildThird(kit) {
       floor((a,b) => {
         const t = ((a-x)*s+(b-z)*c-from)/run
         return Math.abs((a-x)*c-(b-z)*s-u) <= w/2 && t >= 0 && t <= 1 ? height*(1-t) : null
-      })
+      },footprint(u,w,from,from+run))
     }
     return {part,corner,panel,beam,landing,flight}
   }
@@ -214,11 +216,8 @@ export function buildThird(kit) {
       c.restore()
     })
   })
-  const nameplate = new T.Mesh(quad,new T.MeshStandardMaterial({map:lettering,alphaTest:.42,roughness:.85,emissiveMap:lettering,emissive:0x444444}))
-  nameplate.position.set(-18.88,parapet-.74,-36.73)
-  nameplate.rotation.y=pi
-  nameplate.scale.set(3.52,1.25,1)
-  group.add(nameplate)
+  const nameplate=new T.MeshStandardMaterial({map:lettering,alphaTest:.42,roughness:.85,emissiveMap:lettering,emissive:0x444444})
+  kit.mesh(quad,nameplate,-18.88,parapet-.74,-36.73,pi).scale.set(3.52,1.25,1)
   for (const x of [-21.3,-6.7]) for (const z of [-36.1,-2.9]) cylinder(x,top+.38,z,.022,.022,.68,metal,6)
   box(-14,top+.85,-15,5,1.7,7.5,'#935442')
   box(-14,top+1.75,-15,5.3,.14,7.8,roof)
@@ -361,7 +360,7 @@ export function buildThird(kit) {
     if(x< -21.55 || x> -6.45 || z>passageEnd || z< -26.6)return null
     if(x<=-12)return lift
     return z>=passageStart?entryLevel+(-6.45-x)*slope/run:null
-  })
+  },[-21.55,-26.6,-6.45,passageEnd])
   box(-14,5.16,-19.05,15.1,.12,15.1,wall)
   box(-16.775,3.3,-26.55,9.55,3.8,.1,wall)
   box(-13.75,2.9,-11.55,15.6,4.6,.1,wall)
@@ -435,7 +434,7 @@ export function buildThird(kit) {
     if(z<partitionZ||z>38.5||x< -8.3||x>12)return null
     if(z>=28.4)return x>=west&&x<=east?lift:null
     return entryLevel+slope*Math.max(0,(z-21.4)/depth)
-  })
+  },[-8.3,partitionZ,12,38.5])
   for(const [x,z] of courtBeds){
     box(x,entryLevel+.18,z,3.5,.36,7.6,'#aaa195')
     box(x,entryLevel+.39,z,3.62,.095,7.72,granite)
@@ -475,7 +474,7 @@ export function buildThird(kit) {
   }
   library.landing((r+l)/2,r-l,1)
   library.part((r+l)/2,lift/2,-1.5,r-l,lift,3,granite)
-  floor((x,z) => x>=21.6 && x<=24.6 && z>=7.6-r && z<=7.6-l ? lift : null)
+  floor((x,z) => x>=21.6 && x<=24.6 && z>=7.6-r && z<=7.6-l ? lift : null,[21.6,7.6-r,24.6,7.6-l])
   library.flight((r+l)/2-2.1,r-l-4.2,1,9)
   library.flight(r-2.08,4.12,1,17,lift,true)
   stairDoor(library,15.05,0)

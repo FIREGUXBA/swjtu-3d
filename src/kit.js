@@ -22,8 +22,58 @@ export function canvasMap(w,h,draw){
   map.anisotropy=4
   return map
 }
+export function tileMap(w,h,draw){
+  const map=canvasMap(w,h,draw)
+  map.wrapS=map.wrapT=T.RepeatWrapping
+  return map
+}
+export function dataTexture(data,width,height=width){
+  const map=new T.DataTexture(new Uint8Array(data.buffer,data.byteOffset,data.byteLength),width,height)
+  map.wrapS=map.wrapT=T.RepeatWrapping
+  map.minFilter=T.LinearMipmapLinearFilter
+  map.magFilter=T.LinearFilter
+  map.generateMipmaps=true
+  map.needsUpdate=true
+  return map
+}
 export function surface(color,map){
   return new T.MeshStandardMaterial({color, map, roughness:.98})
+}
+export function mesh(parent,geometry,material,x=0,y=0,z=0,yaw=0){
+  const part=new T.Mesh(geometry,mat(material))
+  part.position.set(x,y,z)
+  part.rotation.y=yaw
+  parent.add(part)
+  return part
+}
+export function localBox(box,x,z,yaw){
+  const c=Math.cos(yaw),s=Math.sin(yaw)
+  return (u,y,v,w,h,d,m)=>box(x+c*u+s*v,y,z-s*u+c*v,w,h,d,m,yaw)
+}
+export function rod(k,a,b,r,color){
+  const p=new T.Vector3(...a),q=new T.Vector3(...b),axis=q.clone().sub(p)
+  const tube=k.cylinder(...p.lerp(q,.5).toArray(),r,r,axis.length(),color,6)
+  tube.quaternion.setFromUnitVectors(T.Object3D.DEFAULT_UP,axis.normalize())
+}
+
+export function indexedGeometry(attributes,indices){
+  const geometry=new T.BufferGeometry()
+  for(const [name,values] of Object.entries(attributes)){
+    if(!values)continue
+    const array=values instanceof Float32Array?values:new Float32Array(values)
+    geometry.setAttribute(name,new T.BufferAttribute(array,name==='uv'?2:3))
+  }
+  geometry.setIndex(indices)
+  return geometry
+}
+
+// Project a plan onto XZ. Extrusions rise from the same outline as flat paving.
+export function planGeometry(points,depth=0,holes=[]){
+  const ring=path=>path.map(([x,z])=>new T.Vector2(x,-z))
+  const shape=new T.Shape(ring(points))
+  for(const hole of holes)shape.holes.push(new T.Path(ring(hole)))
+  const geometry=depth?new T.ExtrudeGeometry(shape,{depth,bevelEnabled:false}):new T.ShapeGeometry(shape)
+  return geometry.rotateX(-Math.PI/2)
 }
 const mergedMat = new T.MeshStandardMaterial({vertexColors:true,roughness:.84})
 // Pack static details in a single indexed mesh per finish per neighbourhood.
@@ -76,12 +126,7 @@ export function batch(group){
       else for(let id=0;id<count;id++) idx[i++]=id+v
       v+=count
     }
-    const g=new T.BufferGeometry()
-    g.setIndex(new T.BufferAttribute(idx,1))
-    g.setAttribute('position',new T.BufferAttribute(pos,3))
-    g.setAttribute('normal',new T.BufferAttribute(norm,3))
-    g.setAttribute('uv',new T.BufferAttribute(uv,2))
-    if(colors)g.setAttribute('color',new T.BufferAttribute(colors,3))
+    const g=indexedGeometry({position:pos,normal:norm,uv,color:colors},new T.BufferAttribute(idx,1))
     const mesh = new T.Mesh(g,material)
     mesh.castShadow=!material.transparent && !material.isMeshBasicMaterial
     mesh.receiveShadow=true
@@ -94,23 +139,30 @@ export function batch(group){
   return group
 }
 
+// Campus bounds span fewer than 10,000 cells on either axis.
+export function spatialGrid(size){
+  const cells=new Map(),cell=x=>Math.floor(x/size)
+  function insert(item,x0,z0,x1,z1){
+    for(let i=cell(x0);i<=cell(x1);i++)for(let j=cell(z0);j<=cell(z1);j++){
+      const key=i+j*10000
+      const bin=cells.get(key)
+      if(bin)bin.push(item)
+      else cells.set(key,[item])
+    }
+  }
+  return {insert,at:(x,z)=>cells.get(cell(x)+cell(z)*10000)}
+}
+
 export function makeWorld(scene) {
-  const grids=new Map(), floors=[]
+  const obstacles=spatialGrid(12), floors=spatialGrid(3), unbounded=[]
   let finishGround
-  const index=(x,z)=>Math.floor(x/12)+Math.floor(z/12)*10000
   function obstruct(x,z,w,d,r=0,top=Infinity) {
     const b={x,z,w:w/2+.19,d:d/2+.19,c:Math.cos(r),s:Math.sin(r),top}
     const dx=Math.abs(b.c)*b.w+Math.abs(b.s)*b.d,dz=Math.abs(b.c)*b.d+Math.abs(b.s)*b.w
-    for(let i=Math.floor((x-dx)/12);i<=Math.floor((x+dx)/12);i++){
-      for(let j=Math.floor((z-dz)/12);j<=Math.floor((z+dz)/12);j++){
-        const key=i+j*10000
-        if(!grids.has(key))grids.set(key,[])
-        grids.get(key).push(b)
-      }
-    }
+    obstacles.insert(b,x-dx,z-dz,x+dx,z+dz)
   }
   function blocked(x,z,feet){
-    const candidates=grids.get(index(x,z))
+    const candidates=obstacles.at(x,z)
     if(candidates) for(const b of candidates){
       if(feet>=b.top)continue
       const dx=x-b.x,dz=z-b.z
@@ -120,8 +172,14 @@ export function makeWorld(scene) {
   }
   function height(x,z,from){
     // A registered floor may be below grade, as in the Teaching 3 auditorium.
+    const nearby=floors.at(x,z)
+    if(!unbounded.length){
+      if(!nearby)return 0
+      if(nearby.length===1)return nearby[0](x,z,from)??0
+    }
     let h=-Infinity
-    for(const f of floors) h=Math.max(h, f(x,z,from)??-Infinity)
+    if(nearby)for(const f of nearby)h=Math.max(h,f(x,z,from)??-Infinity)
+    for(const f of unbounded)h=Math.max(h,f(x,z,from)??-Infinity)
     return h===-Infinity?0:h
   }
   function kit(ox=0,oz=0,yaw=0,name='',scale=1){
@@ -133,15 +191,9 @@ export function makeWorld(scene) {
     group.rotation.y=yaw
     const c=Math.cos(yaw),s=Math.sin(yaw)
     let site
-    const add=(geo,x,y,z,material,ry)=>{
-      const o=new T.Mesh(geo,mat(material))
-      o.position.set(x,y,z)
-      o.rotation.y=ry
-      group.add(o)
-      return o
-    }
+    const add=mesh.bind(null,group)
     return {
-      group,mat,
+      group,mat,mesh:add,
       atSite(placement,build){
         const first=group.children.length
         site=placement
@@ -158,24 +210,40 @@ export function makeWorld(scene) {
         }
       },
       box(x,y,z,w,h,d,m,r=0){
-        const o=add(cube,x,y,z,m,r)
+        const o=add(cube,m,x,y,z,r)
         o.scale.set(w,h,d)
         return o
       },
       cylinder(x,y,z,t,b,h,m,seg=16){
         const id=t+'/'+b+'/'+h+'/'+seg
         if(!pipes.has(id)) pipes.set(id,new T.CylinderGeometry(t,b,h,seg))
-        return add(pipes.get(id),x,y,z,m,0)
+        return add(pipes.get(id),m,x,y,z)
       },
       block(x,z,w,d,r=0,top=Infinity){
         if(site){[x,z]=site.point(x,z);r+=site.yaw;w*=site.scale;d*=site.scale}
         obstruct(ox+(x*c+z*s)*step,oz+(z*c-x*s)*step,w*step,d*step,r+yaw,top*scale)
       },
-      floor(f){const placement=site;floors.push((x,z,from)=>{
-        const u=((x-ox)*c-(z-oz)*s)/step,v=((z-oz)*c+(x-ox)*s)/step
-        const h=placement?f(...placement.local(u,v)):f(u,v,from==null?undefined:from/scale)
-        return h==null?null:h*scale
-      })},
+      floor(f,outline){
+        const placement=site
+        function sample(x,z,from){
+          const u=((x-ox)*c-(z-oz)*s)/step,v=((z-oz)*c+(x-ox)*s)/step
+          const h=placement?f(...placement.local(u,v)):f(u,v,from==null?undefined:from/scale)
+          return h==null?null:h*scale
+        }
+        if(!outline){unbounded.push(sample);return}
+        // Local bounds or an existing polygon. Rotate all corners, even in nested rooms.
+        if(typeof outline[0]==='number'){
+          const [a,b,u,v]=outline
+          outline=[[a,b],[u,b],[u,v],[a,v]]
+        }
+        const bounds=new T.Box2(),p=new T.Vector2()
+        for(let [x,z] of outline){
+          if(placement)[x,z]=placement.point(x,z)
+          bounds.expandByPoint(p.set(ox+(x*c+z*s)*step,oz+(z*c-x*s)*step))
+        }
+        bounds.expandByScalar(1e-6)
+        floors.insert(sample,bounds.min.x,bounds.min.y,bounds.max.x,bounds.max.y)
+      },
       sign(text,x,y,z,w,h,color,background=null,r=0){
         const map=canvasMap(Math.min(2048,Math.ceil(w/h*196)),196,(ctx,W,H)=>{
           if(background){ctx.fillStyle=background;ctx.fillRect(0,0,W,H)}
@@ -184,7 +252,7 @@ export function makeWorld(scene) {
           ctx.textAlign='center';ctx.textBaseline='middle'
           ctx.fillText(text,W/2,H*.54,W*.96)
         })
-        return add(new T.PlaneGeometry(w,h),x,y,z,new T.MeshStandardMaterial({map,alphaTest:.42,roughness:.85,emissiveMap:map,emissive:0x444444}),r)
+        return add(new T.PlaneGeometry(w,h),new T.MeshStandardMaterial({map,alphaTest:.42,roughness:.85,emissiveMap:map,emissive:0x444444}),x,y,z,r)
       },
       finish(){finishGround?.(group);scene.add(batch(group));group.scale.set(step,scale/METRES,step);group.updateMatrix();return group}
     }

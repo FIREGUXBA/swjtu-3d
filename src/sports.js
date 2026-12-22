@@ -1,5 +1,5 @@
 import * as T from 'three'
-import {canvasMap} from './kit.js'
+import {canvasMap,planGeometry,indexedGeometry,rod as beam} from './kit.js'
 import {groundTools,ribbon,roundPaving} from './ground.js'
 import {localUnits, METRES} from './scale.js'
 import {mainTrack,southTrack,trackKerb,trackLaneWidth,trackStraight,sportsPoint} from './sports-layout.js'
@@ -9,26 +9,8 @@ const white='#f1f0e8', alloy='#bac9cd', slate='#73858d', dark='#2d424c'
 const windowBlue='#4a6976', ivory='#dee1d9', paved='#b8b6aa', red='#b14f39'
 const signs='#f9eacf', accent='#8d3c33'
 
-function mesh(k, geometry, material, x=0,y=0,z=0) {
-  const o=new T.Mesh(geometry,k.mat(material))
-  o.position.set(x,y,z)
-  k.group.add(o)
-  return o
-}
-function beam(k,a,b,r,m) {
-  const p=new T.Vector3(...a), q=new T.Vector3(...b), u=q.clone().sub(p)
-  const rod=k.cylinder(...p.lerp(q,.5).toArray(),r,r,u.length(),m,6)
-  rod.quaternion.setFromUnitVectors(new T.Vector3(0,1,0),u.normalize())
-}
-function polygon(points) {
-  return new T.Shape(points.map(([x,z])=>new T.Vector2(x,-z)))
-}
 function prism(k,points,base,top,m,hole) {
-  const profile=polygon(points)
-  if(hole)for(const ring of hole)profile.holes.push(new T.Path(ring.map(([x,z])=>new T.Vector2(x,-z))))
-  const body=new T.ExtrudeGeometry(profile,{depth:top-base,bevelEnabled:false})
-  body.rotateX(-pi*.5)
-  return mesh(k,body,m,0,base)
+  return k.mesh(planGeometry(points,top-base,hole),m,0,base)
 }
 function segment(k,a,b) {
   const dx=b[0]-a[0], dz=b[1]-a[1], yaw=-Math.atan2(dz,dx), w=Math.hypot(dx,dz)
@@ -44,13 +26,11 @@ function segment(k,a,b) {
   return {xy,wall,collision,w}
 }
 function quad(k,vertices,m) {
-  const g=new T.BufferGeometry()
-  g.setAttribute('position',new T.Float32BufferAttribute(vertices.flat(),3))
-  g.setIndex([0,1,2,2,3,0,0,2,1,2,0,3])
+  const g=indexedGeometry({position:vertices.flat()},[0,1,2,2,3,0,0,2,1,2,0,3])
   // Double skin with independent normals for the fabric canopy.
   const flat=g.toNonIndexed()
   flat.computeVertexNormals()
-  return mesh(k,flat,m)
+  return k.mesh(flat,m)
 }
 
 function paint(k,w,d,y,shape,render,size=2048) {
@@ -68,12 +48,12 @@ function paint(k,w,d,y,shape,render,size=2048) {
   if(!shape) {
     const g=new T.PlaneGeometry(w,d)
     g.rotateX(-pi/2)
-    return mesh(k,g,mat,0,y)
+    return k.mesh(g,mat,0,y)
   }
   const g=new T.ShapeGeometry(shape,40), p=g.attributes.position, uv=g.attributes.uv
   for(let i=0;i<p.count;i++) uv.setXY(i,.5+p.getX(i)/w,.5+p.getY(i)/d)
   g.rotateX(-pi/2)
-  return mesh(k,g,mat,0,y)
+  return k.mesh(g,mat,0,y)
 }
 function arc(c,x,z,r,a=0,b=tau,fill=false) {
   c.beginPath()
@@ -260,7 +240,7 @@ function flyingDisc(k,profile,m) {
   const points=profile.map(([r,y])=>new T.Vector2(r,y))
   const shell=new T.LatheGeometry(points,80)
   shell.scale(arenaRadius,1,arenaRadius*arenaAspect)
-  return mesh(k,shell,m)
+  return k.mesh(shell,m)
 }
 function arena(world) {
   const site={x:23.42,z:137.7,angle:.606}
@@ -326,7 +306,7 @@ function arena(world) {
   k.floor((x,z)=>{
     const u=x/arenaRadius,v=z/arenaRadius
     return Math.abs(u)<6.93&&v>=-23.8&&v<=-11.3?3.38*Math.min(1,(v+23.8)/7.38):null
-  })
+  },[-6.93,-23.8,6.93,-11.3].map(t=>t*arenaRadius))
   const fromWorld=([x,z])=>sportsPoint({x:0,z:0,angle:-site.angle},x-site.x,z-site.z)
   for(const footprint of [
     [[55,119.6],[68.4,111],[79.6,124.5],[61.1,131.4]],
@@ -488,7 +468,7 @@ function courts(world,site,cells,tennis,style) {
       B(0,3.24,s*13.09,.6,.45,.179,white)
       B(0,3.24,s*13.09,.518,.37,.191,windowBlue)
       const [x,z]=point(0,s*12.76)
-      mesh(k,new T.TorusGeometry(.231,.025,5,20),red,x,3.05,z).rotation.x=pi/2
+      k.mesh(new T.TorusGeometry(.231,.025,5,20),red,x,3.05,z).rotation.x=pi/2
     }
   }
   k.finish()
@@ -536,16 +516,14 @@ const eastCourts={x:61,z:267,angle:.595}
 function pedestrianLinks(world) {
   const k=world.kit(0,0,0,'体育区步道')
   const stone='#c7c4b8'
-  const {area}=groundTools(k,{})
+  const {area}=groundTools(k)
   function path(points,width,top=.011,material=stone) {
-    const strip=area(roundPaving(ribbon(points,width),width*1.35),k.mat(material),top)
+    const strip=area(roundPaving(ribbon(points,width),width*1.35),material,top)
     strip.userData.walkway=true
   }
   const place=(site,points)=>points.map(([u,v])=>sportsPoint(site,u,v))
   function plaza(points,material=stone,top=.017,hole) {
-    const profile=polygon(points)
-    if(hole)profile.holes.push(new T.Path(hole.map(([x,z])=>new T.Vector2(x,-z))))
-    mesh(k,new T.ShapeGeometry(profile).rotateX(-pi/2),k.mat(material),0,top)
+    area(points,material,top,hole)
   }
 
   // Athletic concourse, approaches from the lake and the paved spectator apron.

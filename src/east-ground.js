@@ -1,5 +1,5 @@
-import {Shape, ShapeGeometry, Vector2} from 'three'
-import {band,ribbon} from './ground.js'
+import {planGeometry} from './kit.js'
+import {roadEdge,ribbon} from './ground.js'
 import {zhixing} from './plan.js'
 
 // East Gate survey frame. The u-axis follows the adjoining stretch of Zhixing Road.
@@ -11,13 +11,10 @@ export const eastPoint=(u,v)=>[eastOrigin[0]+c*u+s*v,eastOrigin[1]-s*u+c*v]
 // Use a single surveyed edge for each bend, splay and terrace. The material
 // still goes through the kit so the surface uses the campus palette.
 export function eastSurface(q,points,color,y){
-  const contour=new Shape(points.map(([x,z])=>new Vector2(x,-z)))
-  const geometry=new ShapeGeometry(contour).rotateX(-Math.PI/2)
+  const geometry=planGeometry(points)
   const uv=geometry.attributes.uv
   for(let i=0;i<uv.count;i++)uv.setXY(i,uv.getX(i)/8,uv.getY(i)/8)
-  const part=q.box(0,y,0,1,1,1,color)
-  part.geometry=geometry
-  return part
+  return q.mesh(geometry,color,0,y)
 }
 
 const asphalt='#777e80', pavement='#b3b5af', concrete='#cbc8bf', soil='#a98a62'
@@ -42,7 +39,7 @@ function rounded(points){
 
 // Project the actual northern kerb into the survey frame. Vehicle mouths
 // open through the gutter. Pedestrian fans stop within the footway.
-const edge=band(zhixing,w=>-w/2,0).slice(0,zhixing.length).map(([x,z])=>{
+const edge=roadEdge(zhixing,-1).map(([x,z])=>{
   x-=eastOrigin[0];z-=eastOrigin[1]
   return [c*x-s*z,s*x+c*z]
 })

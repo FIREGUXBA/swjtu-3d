@@ -1,6 +1,6 @@
 import * as T from 'three'
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
-import {rng} from '../kit.js'
+import {rng,indexedGeometry} from '../kit.js'
 import {METRES} from '../scale.js'
 import {columnOffset,walkHeight,wingPlan} from './layout.js'
 import {stairProfile} from './stairs.js'
@@ -23,14 +23,7 @@ export function sprays(){
     }
     index.push(k,k+1,k+3,k,k+3,k+2)
   }
-  function geometry(){
-    const g=new T.BufferGeometry()
-    g.setAttribute('position',new T.Float32BufferAttribute(pos,3))
-    g.setAttribute('color',new T.Float32BufferAttribute(colors,3))
-    g.setAttribute('uv',new T.Float32BufferAttribute(uv,2))
-    g.setIndex(index)
-    return g
-  }
+  const geometry=()=>indexedGeometry({position:pos,color:colors,uv},index)
   return {add,geometry}
 }
 

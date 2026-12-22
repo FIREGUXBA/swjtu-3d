@@ -57,7 +57,7 @@ export function waterside(world,trees,onDeck){
     if(i<12)for(const y of [.52,.89,1.16])line(x,railZ,x+1.31,railZ,y,.038,.062,steel)
   }
   block(cx,railZ,16,.11)
-  k.floor((x,z)=>Math.abs(x-cx)<8&&Math.abs(z-cz-.08)<2.62?.13:null)
+  k.floor((x,z)=>Math.abs(x-cx)<8&&Math.abs(z-cz-.08)<2.62?.13:null,[cx-8,cz-2.54,cx+8,cz+2.7])
   // Shelters beside the western approach. The through street stays open.
   k.atSite(westGateSite,()=>{
     for(const s of [-1,1]){

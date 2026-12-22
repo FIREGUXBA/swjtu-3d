@@ -18,7 +18,7 @@ import {libraryGrounds} from './library/grounds.js'
 import {buildTeaching} from './teaching/buildings.js'
 import {buildDistricts} from './districts.js'
 import {buildSports} from './sports.js'
-import {rng, surface, canvasMap} from './kit.js'
+import {rng, surface, canvasMap,planGeometry} from './kit.js'
 import {details,indoorDetails} from './details.js'
 import {north} from './north.js'
 import {waterside} from './waterside.js'
@@ -162,13 +162,10 @@ export function campus(scene,world,tex,replaceTree){
   const onDeck=(x,z)=>decks.some(inside=>inside(x,z))
   function deck(path,overhang=1.7){
     const outline=band(path,w=>w/2+overhang,w=>-w/2-overhang)
-    const shape=new T.Shape(outline.map(([x,z])=>new T.Vector2(x,-z)))
-    const body=new T.ExtrudeGeometry(shape,{depth:.56,bevelEnabled:false}).rotateX(-PI/2)
-    const mesh=new T.Mesh(body,k.mat('#999389'))
-    mesh.position.y=-.595;k.group.add(mesh)
+    k.mesh(planGeometry(outline,.56),'#999389',0,-.595)
     const inside=footprint(outline)
     decks.push(inside)
-    k.floor((x,z)=>inside(x,z)&&wet(x,z)?.01:null)
+    k.floor((x,z)=>inside(x,z)&&wet(x,z)?.01:null,outline)
   }
   deck([[-143.3,-127.6,8.2],[-137.8,-138,8.2],[-132.7,-150,8.2],[-129.1,-160,8.1]],2.1)
   deck(zhixing.filter(([x])=>x>=-48&&x<=14.9),3.5)
@@ -312,9 +309,7 @@ export function campus(scene,world,tex,replaceTree){
 function canalBridge(world){
   const k=world.kit(273,320,0,'湖桥'),steel='#909491'
   const path=southFootbridge.map(([x,z])=>[x-273,z-320]),edge=band(path,1.04,-1.04)
-  const profile=new T.Shape(edge.map(([x,z])=>new T.Vector2(x,-z)))
-  const geo=new T.ExtrudeGeometry(profile,{depth:.34,bevelEnabled:false}).rotateX(-PI/2)
-  const slab=new T.Mesh(geo,k.mat('#c4bdb1'));slab.position.y=-.29;k.group.add(slab)
+  k.mesh(planGeometry(edge,.34),'#c4bdb1',0,-.29)
   for(const side of [edge.slice(0,path.length),edge.slice(path.length)])for(let i=1;i<side.length;i++){
     const [x,z]=side[i-1],[a,b]=side[i],len=Math.hypot(a-x,b-z),yaw=Math.atan2(z-b,a-x)
     for(const y of [.18,.7,1.04])k.box((x+a)/2,y,(z+b)/2,len+.036,.063,.077,steel,yaw)
@@ -323,7 +318,7 @@ function canalBridge(world){
     for(let j=0;j<=n;j++)k.box(x+(a-x)*j/n,.56,z+(b-z)*j/n,.052,1.02,.052,steel)
   }
   const inside=footprint(edge)
-  k.floor((x,z)=>inside(x,z)?.05:null)
+  k.floor((x,z)=>inside(x,z)?.05:null,edge)
   k.finish()
 }
 
@@ -359,7 +354,8 @@ function bridge(world,x,z,len,lanes,red=true,yaw=0,width=7.84){
       }
     }
   }
-  k.floor((X,Z)=>Math.abs(Z)<len/2+.3 && Math.abs(X-Math.round(X/9)*9)<width/2-.09 && Math.abs(X)<lanes*4.5?.04:null)
+  k.floor((X,Z)=>Math.abs(Z)<len/2+.3 && Math.abs(X-Math.round(X/9)*9)<width/2-.09 && Math.abs(X)<lanes*4.5?.04:null,
+    [-lanes*4.5,-len/2-.3,lanes*4.5,len/2+.3])
   k.finish()
 }
 

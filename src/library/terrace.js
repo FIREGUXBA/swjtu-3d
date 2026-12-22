@@ -1,5 +1,5 @@
 import * as T from 'three'
-import {canvasMap,rng} from '../kit.js'
+import {tileMap,rng} from '../kit.js'
 import {registerDecks} from './levels.js'
 import {glassInfill} from './railing.js'
 import {walkHeight as ground,walkDepth as cz,railInset,hallHalfWidth as half} from './layout.js'
@@ -8,7 +8,7 @@ import {walkHeight as ground,walkDepth as cz,railInset,hallHalfWidth as half} fr
 // Each repeat covers four horizontal world units, about seven metres.
 export function terracePaving(){
   const random=rng(108)
-  const map=canvasMap(768,768,c=>{
+  const map=tileMap(768,768,c=>{
     c.fillStyle='#82837f'
     c.fillRect(0,0,768,768)
     for(let row=0;row<24;row++)for(let col=0;col<12;col++){
@@ -22,12 +22,11 @@ export function terracePaving(){
       c.fillRect(random()*768,random()*768,1.5,1)
     }
   })
-  map.wrapS=map.wrapT=T.RepeatWrapping
   return new T.MeshStandardMaterial({map,roughness:.9})
 }
 
 export function buildTerrace(kit,{level,ribbon,slab,glass,stainless,balustrade,paving}){
-  const {box:B,cylinder:C,group}=kit
+  const {box:B,cylinder:C}=kit
   const mid=(level+ground)/2
   const stone='#777470',cap='#aaa9a3',joint='#494b4b',base='#555b5b',white='#dedfd9'
   const cx=-9.35,radius=4.05
@@ -147,9 +146,7 @@ export function buildTerrace(kit,{level,ribbon,slab,glass,stainless,balustrade,p
     shape.lineTo(x0+dir*run*count,y0+rise*count-.27)
     shape.closePath()
     const geo=new T.ExtrudeGeometry(shape,{depth:1.4,bevelEnabled:false})
-    const steps=new T.Mesh(geo,kit.mat('#88857e'))
-    steps.position.z=z0
-    group.add(steps)
+    kit.mesh(geo,'#88857e',0,0,z0)
     for(const z of [z0+.026,z0+1.374]){
       rail([x0,z],[x0+dir*run*count,z],y0,y0+rise*count)
     }

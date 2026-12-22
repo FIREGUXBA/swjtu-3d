@@ -8,7 +8,7 @@ const terraces=new WeakMap()
 
 export function registerDecks(kit,mid,height){
   const lower=makeWorld(),upper=makeWorld()
-  kit.floor(height)
+  kit.floor(height,[-hallHalfWidth,0,hallHalfWidth,13])
   terraces.set(kit.group,{mid,height,lower,upper})
   return {below:lower.obstruct,above:upper.obstruct}
 }

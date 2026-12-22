@@ -1,5 +1,6 @@
 import * as T from 'three'
 import {rng,surface} from '../kit.js'
+import {texture,relief} from '../ground-surfaces.js'
 import {METRES} from '../scale.js'
 
 // Periodic patches of worn aggregate, sampled in texels like the bevels.
@@ -43,31 +44,12 @@ function paving(name,ground,period,cells,seed){
     colour[4*i+3]=255
     height[i]=mineral*.005-lip*(stone?.46:.87)
   }
-  const normal=new Uint8ClampedArray(n*n*4)
-  for(let y=0;y<n;y++)for(let x=0;x<n;x++){
-    const i=y*n+x,dx=height[y*n+(x+n-1)%n]-height[y*n+(x+1)%n]
-    const dy=height[(y+n-1)%n*n+x]-height[(y+1)%n*n+x]
-    const scale=127.5/Math.sqrt(4+dx*dx+dy*dy)
-    normal[4*i]=127.5+dx*scale
-    normal[4*i+1]=127.5+dy*scale
-    normal[4*i+2]=127.5+2*scale
-    normal[4*i+3]=255
-  }
-  function texture(data){
-    const map=new T.DataTexture(new Uint8Array(data.buffer),n,n)
-    map.wrapS=map.wrapT=T.RepeatWrapping
-    map.magFilter=T.LinearFilter;map.minFilter=T.LinearMipmapLinearFilter
-    map.generateMipmaps=true;map.anisotropy=data===colour?4:2
-    // joinPaving supplies (x,-z). Rotate both maps in that plane, in radians.
-    map.rotation=.104+(brick?Math.PI/4:slate?Math.PI/2:0)
-    map.needsUpdate=true
-    return map
-  }
-  const m=surface(0xffffff,texture(colour))
+  const m=surface(0xffffff,texture(colour,n,true))
   m.name='人文大道·'+name
   m.userData={ground,tile:METRES/period}
-  m.map.colorSpace=T.SRGBColorSpace
-  m.normalMap=texture(normal)
+  m.normalMap=relief(height,n)
+  // joinPaving supplies (x,-z). Keep colour and relief on the same axis.
+  m.map.rotation=m.normalMap.rotation=.104+(brick?Math.PI/4:slate?Math.PI/2:0)
   m.roughness=brick?.86:slate?.74:.81
   return m
 }
