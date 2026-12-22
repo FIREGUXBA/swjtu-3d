@@ -3,9 +3,9 @@ import {canvasMap} from '../../kit.js'
 import {shieldWidth} from '../../identity.js'
 import shieldContours from '../../assets/swjtu-relief.js'
 import {METRES} from '../../scale.js'
-import {thirdFinishes} from './finishes.js'
+import {thirdFinishes,courtPaving} from './finishes.js'
 import {buildAtrium} from './atrium.js'
-import {lakeZ,partitionZ,hallWidth,passageStart,passageEnd,entryLevel} from './layout.js'
+import {lakeZ,partitionZ,hallWidth,passageStart,passageEnd,entryLevel,courtBeds} from './layout.js'
 
 // Local -Z faces the lake, -X Teaching 2, +Z Teaching 4 and +X the library.
 // Horizontal dimensions use campus units. Heights are in metres.
@@ -16,7 +16,7 @@ const pi = Math.PI
 
 export function buildThird(kit) {
   const {group, box, cylinder, block, sign, floor} = kit
-  const {clay, roof, windows, glass, frost, clear, lobby, granite, steel:metal, band:spandrel} = thirdFinishes()
+  const {clay, roof, windows, glass, frost, clear, lobby, doorGlass, granite, steel:metal, band:spandrel} = thirdFinishes()
   const quad = new T.PlaneGeometry()
   const panes = windows.map((_, i) => {
     const g = quad.clone(), uv = g.attributes.uv
@@ -233,8 +233,7 @@ export function buildThird(kit) {
   for (const u of [left,right]) flank.part(u,head/2,-1.04,.06,head,2.8)
   flank.part((left+right)/2,head-.04,-1.04,right-left,.08,2.8,dark)
   grid(face(-8.3,28.4,pi/2),31.05,26)
-  body(-8.3,12,28.4,38.5,0,parapet,true)
-  grid(face(12,28.4,pi),20.3,17)
+  const rearOpening=grid(face(12,28.4,pi),20.3,17,{cut:[3,16,1]})
   const front = face(-21.55,38.5,0)
   for (const u of [-.17,46.32]) front.corner(u,.34,0,parapet)
   const frontOpening = grid(front,46.15,40,{cut:[13,26,5],stair:7,blank:[4,5,31,32,36,37]})
@@ -264,8 +263,8 @@ export function buildThird(kit) {
   grid(face(24.6,-35.9,pi),12.6,10,{blank:[0,1,2]})
   box(19.8,parapet+.67,-31.7,8,1.34,6.8,'#955845')
   box(19.8,parapet+1.36,-31.7,8.16,.08,6.96,roof)
-  body(-6.45,12,partitionZ,-8.5,storey+lift,3*storey+lift,true)
-  grid(face(-6.45,-8.5,0),hallWidth,16,{base:storey,rows:2})
+  body(-6.45,12,partitionZ,-8.5,storey+lift,5*storey+lift,true)
+  grid(face(-6.45,-8.5,0),hallWidth,16,{base:storey,rows:4})
 
   // The spandrel glass is darker on the Teaching 4 side. Keep its mullions
   // continuous from the doors to the top of the curtain wall.
@@ -384,7 +383,65 @@ export function buildThird(kit) {
 
   // IMG_8583: a long planter and glass balustrade separate unequal stairs.
   const [f0,f1,fh] = frontOpening
-  doors(front,f0,f1,lift,.04,20)
+  // Open the ground floor between the two facades, keeping the classrooms above.
+  const west=f0-21.55,east=f1-21.55,span=east-west,centre=(west+east)/2
+  const soffit=rearOpening[2],bay=span/20
+  body(-8.3,12,28.4,38.5,soffit,parapet,true)
+  body(-8.3,west,28.4,38.5,0,soffit)
+  body(east,12,28.4,38.5,0,soffit)
+  for(const x of [west,east]){
+    box(x,3.3,33.45,.08,3.8,10.1,'#ada79e')
+    box(x,1.57,33.45,.13,.24,10.1,frame)
+    for(let i=1;i<10;i++)box(x,3.35,28.4+i*1.01,.086,3.32,.012,'#80786f')
+  }
+  // Only the two pairs of doors are open. Fixed glazing and its safety rail
+  // end at the jambs, so neither crosses the walking path.
+  for(const [i,j] of [[0,1],[3,17],[19,20]]){
+    const u=f0+(i+j)*bay/2,w=(j-i)*bay
+    front.panel(u,lift+1.28,.06,w,2.56,doorGlass)
+    for(const h of [.03,1.18])front.part(u,lift+h,.108,w,.06,.054,h<1?frame:metal)
+    block(u-21.55,38.56,w,.11)
+  }
+  front.panel((f0+f1)/2,lift+3.12,.06,span,1.12,doorGlass)
+  front.part((f0+f1)/2,lift+2.56,.1,span,.07,.08,frame)
+  for(let i=0;i<=20;i++){
+    const h=i===2||i===18?1.12:3.68
+    front.part(f0+i*bay,lift+3.68-h/2,.1,.044,h,.075,frame)
+  }
+  for(const i of [1,3,17,19]){
+    const x=west+i*bay,z=38.56-bay/2
+    box(x,lift+1.28,z,.026,2.56,bay,clear)
+    for(const h of [.04,2.52])box(x,lift+h,z,.05,.08,bay,frame)
+    box(x,lift+1.28,z-bay/2,.05,2.56,.046,frame)
+    box(x+(i%4===1?.07:-.07),lift+1.2,z-.22,.032,.72,.03,metal)
+    block(x,z,.052,bay)
+  }
+  const columns=[]
+  for(const x of [centre-3*bay,centre+3*bay])for(const z of [30,36.2]){
+    columns.push([x,z])
+    cylinder(x,3.33,z,.29,.29,3.76,'#bdbab1',24)
+    cylinder(x,lift+.13,z,.31,.31,.26,metal,24)
+    block(x,z,.58,.58)
+  }
+  box(centre,5.16,33.45,span,.12,10.1,'#44362e')
+  for(let i=-40;i<=40;i++)box(centre+i*span/81,5.045,33.45,.075,.12,10.1,'#967257')
+  for(const z of [29.7,33.45,37.2])for(const i of [-3,-1,1,3])box(centre+i*1.68,4.98,z,1.12,.034,.068,light)
+  // The incline connects the 1.45 m landing to the 0.72 m cafe gallery.
+  const paving=courtPaving(granite,columns,west,east),depth=7,angle=Math.atan2(slope,depth)
+  box(centre,lift-.12,33.45,span,.24,10.1,paving)
+  box(1.85,entryLevel-.12,(partitionZ+21.4)/2,20.3,.24,21.4-partitionZ,paving)
+  box(1.85,entryLevel+slope/2-.12*Math.cos(angle),24.9+.12*Math.sin(angle),20.3,.24,Math.hypot(depth,slope),paving).rotateX(-angle)
+  floor((x,z)=>{
+    if(z<partitionZ||z>38.5||x< -8.3||x>12)return null
+    if(z>=28.4)return x>=west&&x<=east?lift:null
+    return entryLevel+slope*Math.max(0,(z-21.4)/depth)
+  })
+  for(const [x,z] of courtBeds){
+    box(x,entryLevel+.18,z,3.5,.36,7.6,'#aaa195')
+    box(x,entryLevel+.39,z,3.62,.095,7.72,granite)
+    box(x,entryLevel+.44,z,3.34,.04,7.44,'#526338')
+    block(x,z,3.62,7.72)
+  }
   front.part((f0+f1)/2,5.6,.08,f1-f0,.94,.12,spandrel)
   for(let i=1;i<20;i++)front.part(f0+(f1-f0)*i/20,5.6,.144,.014,.94,.012,frame)
   glazing(front,f0,f1,6.07,fh,.065,20,4)

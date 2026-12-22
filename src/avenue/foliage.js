@@ -180,11 +180,13 @@ function buffer(){
   return {branch,spray,shadow,mesh,idx}
 }
 
-export function avenueFoliage(k){
-  const rand=rng(2969),chunks=new Map(),mats=materials()
+let sharedMaterials
+export function avenueFoliage(k,originX=0){
+  const rand=rng(2969),chunks=new Map()
+  const mats=sharedMaterials??=materials()
   const wood=new T.Color(0x827062),lime=new T.Color(0xfffcf0)
   function section(x){
-    const i=Math.floor(x/48)
+    const i=Math.floor((x-originX)/48)
     if(!chunks.has(i))chunks.set(i,{shade:buffer(),trunks:buffer(),twigs:buffer(),near:buffer(),far:buffer()})
     return chunks.get(i)
   }

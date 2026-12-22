@@ -1,6 +1,8 @@
 import * as T from 'three'
 import {canvasMap, rng} from '../../kit.js'
 import {glazing} from '../../library/build.js'
+import {METRES} from '../../scale.js'
+import {courtBeds} from './layout.js'
 
 // IMG_8580 and the close pass in IMG_8583 show square, dry-jointed panels.
 function tiles(roof) {
@@ -90,7 +92,7 @@ function curtain(lake) {
   return new T.MeshStandardMaterial({map, roughness: .18, metalness: .16, emissiveMap: map, emissive: 0x797979, side: T.DoubleSide})
 }
 
-// Interior behind the reflections in IMG_8583. The exterior moves with the eye.
+// Only the recessed entrance on the library side still uses a painted interior.
 function vestibule() {
   const map = canvasMap(2048, 384, c => {
     c.scale(2048/1536,1.5)
@@ -135,6 +137,30 @@ function granite() {
   })
   map.wrapS=map.wrapT=T.RepeatWrapping
   return new T.MeshStandardMaterial({map,roughness:.72})
+}
+
+// Bake shelter and contact shade in plan coordinates, shared across the incline.
+export function courtPaving(granite,columns,west,east){
+  const paving=granite.clone(),tile=METRES/3.6
+  paving.userData.tile=tile
+  paving.aoMap=canvasMap(256,512,c=>{
+    c.scale(256/20.3,512/48);c.translate(8.3,9.5)
+    c.fillStyle='white';c.fillRect(-8.3,-9.5,20.3,48)
+    const shade=c.createLinearGradient(0,25,0,38.5)
+    for(const [t,tone] of [[0,'#fff'],[.33,'#989898'],[.64,'#505050'],[1,'#aaa']])shade.addColorStop(t,tone)
+    c.fillStyle=shade;c.fillRect(-8.3,25,20.3,13.5)
+    c.fillStyle='#191919'
+    for(const blur of [18,4]){
+      c.shadowBlur=blur;c.shadowColor='#000b'
+      for(const [x,z] of columns)c.fillRect(x-.22,z-.22,.44,.44)
+      for(const [x,z] of courtBeds)c.fillRect(x-1.8,z-3.85,3.6,7.7)
+      for(const x of [west-.5,east])c.fillRect(x,28.4,.5,10.1)
+    }
+  })
+  paving.aoMap.colorSpace=T.NoColorSpace
+  paving.aoMap.repeat.set(1/(tile*20.3),1/(tile*48))
+  paving.aoMap.offset.set(8.3/20.3,38.5/48)
+  return paving
 }
 
 let finishes

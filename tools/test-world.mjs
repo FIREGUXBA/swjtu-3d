@@ -839,6 +839,24 @@ console.log('PASS library: three stair flights, two landings, up one side and do
   }
   const eye=new T.PerspectiveCamera(56,1.6,.066,5600)
   const local=(x,y,z)=>teaching.localToWorld(new T.Vector3(x,y,z))
+  const through=new T.Vector3(0,0,-1).applyQuaternion(teaching.quaternion)
+  for(const x of [.56,1.31]){
+    ray.set(local(x,3.13,39.4),through)
+    const sights=ray.intersectObject(teaching).filter(hit=>hit.distance<24)
+    assert(sights.length && sights.every(hit=>hit.object.material.transparent),'See the court through the avenue glazing')
+    const pane=local(x,0,38.56)
+    assert(walkingWorld.blocked(pane.x,pane.z,1.45),'Fixed panes stop pedestrians')
+  }
+  for(const [door,aisle] of [[-4.85,-4.945],[6.76,10.495]]){
+    const start=local(door,0,43),target=local(door,0,22)
+    assert(nav.pose([start.x,start.z,target.x,3.13,target.z],true))
+    const route=[[door,39.5],[door,33],[door,28.4],[door,21],[door,-3],[aisle,-5],[aisle,-12],[aisle,-31.8],[2.775,-31.8]]
+    for(const [u,v] of [...route,...route.toReversed(),[door,43]]){
+      hallWalk(u-2.775,v)
+      assert(Math.abs(p.y*METRES-1.68-(v>42?0:v>=28.4?1.45:.72))<.12,'Avenue to atrium at '+at())
+    }
+  }
+  console.log('PASS Teaching 3: clear sight through fixed panes, both avenue stairs > court > cafe > atrium and back')
   for(const z of [-34,-19,-18,-11]){
     ray.set(local(3.08,30,z),new T.Vector3(0,-1,0))
     const hit=ray.intersectObject(teaching)[0]

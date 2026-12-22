@@ -1,9 +1,10 @@
 import * as T from 'three'
 import {rng} from '../../kit.js'
 import {sprays} from '../../library/grove.js'
+import {avenueFoliage} from '../../avenue/foliage.js'
 import {METRES} from '../../scale.js'
 import {thirdFinishes} from './finishes.js'
-import {axis,hallWidth,lakeZ,partitionZ,pitHalf,pitEnd,thirdSite,passageStart} from './layout.js'
+import {axis,hallWidth,lakeZ,partitionZ,pitHalf,pitEnd,thirdSite,passageStart,courtBeds,entryLevel} from './layout.js'
 import environmentURL from '../../assets/third/glass-environment.webp'
 
 export async function thirdEnvironment(){
@@ -13,7 +14,7 @@ export async function thirdEnvironment(){
 }
 
 const c=Math.cos(thirdSite.yaw),s=Math.sin(thirdSite.yaw)
-// A low eye looking into the hall sees opaque wings, floor and rear wall.
+// A low eye looking into the hall sees the wings and the enclosed court.
 export function behindAtrium(camera){
   const m=camera.matrixWorld.elements,p=camera.projectionMatrix.elements
   if(!camera.isPerspectiveCamera || p[8] || p[9] || m[13]>11.4)return false
@@ -107,6 +108,9 @@ const reflection=`
   outside=mix(outside,vec3(dot(outside,vec3(.21,.72,.07))),.29);
   outside*=mix(vec3(.73,.84,.93),vec3(.97,.47,.29),dusk);
   float angle=1.-abs(dot(N,V));
+  if(wallPos.z>38.5 && wallPos.y<5.14 && abs(N.z)>.9){
+    diffuseColor.a=gl_FrontFacing ? .15+.41*angle*angle : .075;
+  }
   float edge=1.-smoothstep(.7,1.,vMapUv.y);
   float frameMask=smoothstep(.024,.091,diffuseColor.g);
   float blind=smoothstep(.25,.54,diffuseColor.r);
@@ -211,6 +215,14 @@ export function shadeThird(building,environment,leaves){
   }
   const plants=hedge(building.userData.planter,leaves)
   building.add(plants)
+  // The court is visible through the cafe doors even when the campus is culled.
+  const garden=avenueFoliage({group:building},-8.3),random=rng(8586)
+  for(const [x,z] of courtBeds){
+    const soil=entryLevel+.46
+    for(const side of [-1,1])garden.tree(x,z+side*1.97,soil,7+random()*2.3,2.26,side<0?0x70933e:0x91ae47)
+    for(let j=0;j<44;j++)garden.shrub(x+(random()-.5)*2.76,z+(random()-.5)*6.9,soil,.52,.46+random()*.52,j%3?0x729c48:0x527636)
+  }
+  garden.finish()
   const center=building.localToWorld(plants.geometry.boundingSphere.center.clone())
   return {
     lighting(sunset){dusk.value=Number(sunset)},

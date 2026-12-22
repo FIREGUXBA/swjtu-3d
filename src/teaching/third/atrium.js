@@ -120,7 +120,6 @@ export function buildAtrium(kit,lake){
   const finishes=thirdFinishes(),{clear,steel,roof}=finishes
   entrance(kit,lake,finishes)
   floor(atriumFloor)
-  block(axis,partitionZ,hallWidth,.22)
   const wood=oak(),light=new T.MeshBasicMaterial({color:'#fff8e5'})
   const ivory=new T.MeshStandardMaterial({color:'#e4e0d3',emissive:'#807d72',roughness:.74})
   const slats=canvasMap(128,128,c=>{
@@ -190,7 +189,26 @@ export function buildAtrium(kit,lake){
       block(axis+s*4.75,z,1.05,.55,0,2.12)
     }
   }
-  box(axis,10.05+roofRise/2,partitionZ-.09,hallWidth,20.9+roofRise,.18,ivory)
+  // The two ground-floor aisles pass the cafe and open onto the inner court.
+  const lintel=3.8,top=ceiling+roofRise,opening=1.84,back=6.8,jamb=half-back-opening
+  box(axis,(lintel+top)/2,partitionZ-.09,hallWidth,top-lintel,.18,ivory)
+  for(const [x,w] of [[axis,2*back],[axis-half+jamb/2,jamb],[axis+half-jamb/2,jamb]]){
+    box(x,lintel/2,partitionZ+.36,w,lintel,1.08,ivory)
+    block(x,partitionZ+.36,w,1.1)
+  }
+  for(const s of [-1,1]){
+    const x=axis+s*(back+opening/2)
+    for(const side of [-1,1])box(x+side*opening/2,2.26,partitionZ+.36,.09,3.08,1.1,frame)
+    box(x,3.76,partitionZ+.36,opening,.08,1.1,frame)
+    box(x,3.49,partitionZ+.88,opening,.5,.04,clear)
+    box(x,3.23,partitionZ+.88,opening,.06,.08,frame)
+  }
+  box(axis,4.68,partitionZ+.45,hallWidth,1.78,.9,ivory)
+  for(let i=-5;i<=5;i++){
+    box(axis+i*1.22,2.26,-8.49,1.22,3.08,.04,frame)
+    box(axis+i*1.22,2.25,-8.46,1.16,2.96,.02,i%3?'#47555a':'#606d70')
+    box(axis+i*1.22,3.21,-8.45,1.2,.055,.04,frame)
+  }
   for(const z of [lakeZ+.12,partitionZ-.23])box(axis,20.02,z,hallWidth,.092,.058,'#753736')
   box(axis,-1.2,pitEnd+.05,2*pitHalf,3.84,.1,ivory)
   // Broad stepped seating with shallow side aisles down to the screen.

@@ -505,7 +505,11 @@ architecture.traverse(o=>{
   for(let i=0;i<normal.count;i++) {
     if(!normal.getX(i) && !normal.getY(i) && !normal.getZ(i)) normal.setXYZ(i,0,1,0)
   }
-  const map=o.material.map
+  const {map,aoMap}=o.material
+  if(aoMap){
+    assert(aoMap.image?.width>0 && aoMap.image.height>0,'Unresolved occlusion map on '+o.name)
+    textureSet.add(aoMap)
+  }
   if(!map || textureSet.has(map)) return
   assert(map.image?.width>0 && map.image.height>0,'Unresolved texture on '+o.name)
   textureSet.add(map)
