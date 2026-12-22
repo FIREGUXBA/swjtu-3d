@@ -1,171 +1,88 @@
 import * as T from 'three'
 import {indexedGeometry} from './kit.js'
+import {grade,METRES} from './scale.js'
+import {collectPlan,junctionPlans,motor,ownership,rank} from './road-plan.js'
+import {roadGraph} from './road-graph.js'
+import {groundCells,partition} from './partition.js'
 
-// Heights on the plan specify which finish continues through an intersection.
-// Cut away the hidden parts before rendering. Millimetre height differences
-// alone cannot separate parallel surfaces at the far end of a street.
-const eps=1e-9
-const cross=(a,b,p)=>(b.x-a.x)*(p.z-a.z)-(b.z-a.z)*(p.x-a.x)
-const cell=x=>Math.floor(x/24)
+export {topFaces} from './ground.js'
 
-function separated(edges,points){
-  let a=edges[edges.length-1]
-  for(const b of edges){
-    // A cut through a vertex can leave a repeated corner. A zero-length
-    // edge has no separating axis and must not hide a later intersection.
-    if(Math.abs(a.x-b.x)+Math.abs(a.z-b.z)<1e-8){a=b;continue}
-    let outside=true
-    for(const p of points)if(cross(a,b,p)<-eps){outside=false;break}
-    if(outside)return true
-    a=b
+function groundGeometry(faces,points,tile,y=grade){
+  const vertices=new Map(),index=[],position=[],normal=[],uv=[]
+  for(const ids of groundCells(faces,points))for(let i=2;i>=0;i--){
+    const k=ids[i]
+    if(!vertices.has(k)){
+      vertices.set(k,vertices.size)
+      const [x,z]=points[k]
+      position.push(x,y,z);normal.push(0,1,0);uv.push(x*tile,-z*tile)
+    }
+    index.push(vertices.get(k))
   }
-  return false
+  return indexedGeometry({position,normal,uv},index)
 }
 
-// Both polygons are convex and clockwise in x,z. At each edge keep the
-// outside piece and pass only the remaining inside piece to the next edge.
-function subtract(poly,cutter,out){
-  if(separated(cutter,poly)||separated(poly,cutter)){out.push(poly);return}
-  let a=cutter[2]
-  for(const b of cutter){
-    const inside=[],outside=[]
-    let p=poly[poly.length-1],d=cross(a,b,p)
-    for(const q of poly){
-      const e=cross(a,b,q)
-      if(d>eps&&e<-eps||d<-eps&&e>eps){
-        const t=d/(d-e),hit={x:p.x+t*(q.x-p.x),z:p.z+t*(q.z-p.z)}
-        inside.push(hit);outside.push(hit)
-      }
-      if(e<=eps)inside.push(q)
-      if(e>=-eps)outside.push(q)
-      p=q;d=e
-    }
-    if(outside.length>=3)out.push(outside)
-    if(inside.length<3)return
-    poly=inside;a=b
+// Keep paving between walls and short kerb fragments without inventing a traversable link.
+function separateRemnants(graph,plan){
+  const nodes=new Map(graph.nodes.map(n=>[n.id,n])),routes=new Map(plan.routes.map(r=>[r.id,r]))
+  const excluded=new Set(),tips=new Set()
+  for(const e of graph.edges){
+    const r=routes.get(e.route)
+    if(!r.stops?.every(Boolean)||nodes.get(e.from).edges.length!==1||nodes.get(e.to).edges.length!==1)continue
+    const length=e.points.slice(1).reduce((d,[x,z],i)=>d+Math.hypot(x-e.points[i][0],z-e.points[i][1]),0)
+    const walls=r.stops.every(s=>s.role==='building')
+    if(!walls&&!(r.role==='sidewalk'&&length<r.width/2))continue
+    excluded.add(r.id);tips.add(e.from);tips.add(e.to)
   }
+  graph.nodes=graph.nodes.filter(n=>!tips.has(n.id))
+  graph.edges=graph.edges.filter(e=>!excluded.has(e.route))
+  plan.routes=plan.routes.filter(r=>!excluded.has(r.id))
+  for(const s of plan.sources)if(s.lines)s.lines=s.lines.filter(r=>!excluded.has(r.id))
 }
 
-// Only clockwise triangles in the XZ projection are upward-facing.
-export function topFaces(mesh,emit){
-  mesh.updateWorldMatrix(true,false)
-  const {index,attributes:{position}}=mesh.geometry
-  const pts=Array.from({length:position.count},(_,i)=>new T.Vector3().fromBufferAttribute(position,i).applyMatrix4(mesh.matrixWorld))
-  for(let i=0;i<index.count;i+=3){
-    const a=pts[index.getX(i)],b=pts[index.getX(i+1)],c=pts[index.getX(i+2)]
-    const area=-cross(a,b,c)
-    if(area>0)emit(a,b,c,area)
-  }
-}
-
-function cut(faces,emit){
-  // Use the original cutters, even for fully covered triangles. Their union
-  // is identical to the visible cover and considerably less fragmented.
-  const grid=new Map()
-  faces.sort((a,b)=>b.level-a.level||b.area-a.area)
-  for(const f of faces){
-    let pieces=[f.points],next=[]
-    for(let x=cell(f.x0);x<=cell(f.x1);x++)for(let z=cell(f.z0);z<=cell(f.z1);z++){
-      const key=x+z*4096
-      let nearby=grid.get(key)
-      if(!nearby){nearby=[];grid.set(key,nearby)}
-      for(const g of nearby){
-        if(!pieces.length)break
-        if(g.seen===f||f.x1<=g.x0||f.x0>=g.x1||f.z1<=g.z0||f.z0>=g.z1)continue
-        g.seen=f
-        for(const p of pieces)subtract(p,g.points,next)
-        const tmp=pieces;pieces=next;next=tmp;next.length=0
-      }
-      nearby.push(f)
-    }
-    for(const p of pieces)emit(f.material,p)
-  }
-}
-
-// At T junctions a long edge may meet several shorter edges. Split both
-// sides at the same vertices *before* Float32 conversion. Otherwise even a
-// mathematically perfect cut can leave hairlines as the camera moves.
-function stitch(pieces){
-  const lines=new Map(),batches=new Map()
-  for(const piece of pieces){
-    const {poly}=piece
-    piece.edges=poly.map((a,i)=>{
-      const b=poly[(i+1)%poly.length],dx=b.x-a.x,dz=b.z-a.z
-      if(Math.abs(dx)+Math.abs(dz)<1e-7)return null
-      const x=Math.abs(dx)>=Math.abs(dz),axis=x?'x':'z'
-      const slope=x?dz/dx:dx/dz,origin=x?a.z-slope*a.x:a.x-slope*a.z
-      const key=axis+Math.round(slope*1e7)+'/'+Math.round(origin*1e6)
-      let line=lines.get(key)
-      if(!line){line={axis,points:new Map()};lines.set(key,line)}
-      line.points.set(Math.round(a[axis]*1e8),a);line.points.set(Math.round(b[axis]*1e8),b)
-      return line
-    })
-  }
-  for(const {poly,edges,material} of pieces){
-    const boundary=[]
-    for(let i=0;i<poly.length;i++){
-      const a=poly[i],b=poly[(i+1)%poly.length],line=edges[i]
-      boundary.push(a)
-      if(!line||line.points.size<=2)continue
-      const {axis}=line
-      if(!line.sorted)line.sorted=[...line.points.values()].sort((a,b)=>a[axis]-b[axis])
-      const lo=Math.min(a[axis],b[axis])+1e-8,hi=Math.max(a[axis],b[axis])-1e-8
-      const mid=line.sorted.filter(p=>p[axis]>lo&&p[axis]<hi)
-      if(a[axis]>b[axis])mid.reverse()
-      boundary.push(...mid)
-    }
-    if(boundary.length===poly.length){
-      for(let i=2;i<poly.length;i++)triangle(material,poly[0],poly[i-1],poly[i])
-    }else{
-      // All pieces are convex. An interior fan preserves every edge segment.
-      const center={x:0,z:0}
-      for(const p of poly){center.x+=p.x/poly.length;center.z+=p.z/poly.length}
-      for(let i=0;i<boundary.length;i++)triangle(material,center,boundary[i],boundary[(i+1)%boundary.length])
-    }
-  }
-  return batches
-  function triangle(material,a,b,c){
-    if(cross(a,b,c)>=-eps)return
-    // Reject slivers that collapse or reverse winding at GPU precision.
-    const ax=Math.fround(a.x),az=Math.fround(a.z)
-    if((Math.fround(b.x)-ax)*(Math.fround(c.z)-az)>=(Math.fround(b.z)-az)*(Math.fround(c.x)-ax))return
-    let batch=batches.get(material)
-    if(!batch){batch={positions:[],index:[],vertices:new Map()};batches.set(material,batch)}
-    const {positions,index,vertices}=batch
-    for(const p of [a,b,c]){
-      const x=Math.fround(p.x),z=Math.fround(p.z),key=x+'/'+z
-      let id=vertices.get(key)
-      if(id===undefined){id=positions.length/3;positions.push(x,-.004,z);vertices.set(key,id)}
-      index.push(id)
-    }
-  }
-}
-
-export function joinPaving(scene,streets){
-  // The standalone architecture exporter consumes the unbatched buildings.
+export function joinPaving(scene,streets,footprints=[],materials){
+  // The architecture exporter uses its own unbatched scene.
   if(streets.parent!==scene)return
-  const faces=[],sources=[],pieces=[]
-  scene.traverse(mesh=>{
-    const kind=mesh.material?.userData?.ground
-    if(!kind||kind==='stripe')return
-    topFaces(mesh,(a,b,c,area)=>{
-      if(area<=eps)return
-      faces.push({points:[a,b,c],material:mesh.material,area,level:Math.round((a.y+b.y+c.y)*1e6/3),
-        x0:Math.min(a.x,b.x,c.x),x1:Math.max(a.x,b.x,c.x),z0:Math.min(a.z,b.z,c.z),z1:Math.max(a.z,b.z,c.z)})
-    })
-    sources.push(mesh)
-  })
-  cut(faces,(material,poly)=>pieces.push({material,poly}))
-  const batches=stitch(pieces)
-  for(const o of sources){o.removeFromParent();o.geometry.dispose()}
-  for(const [material,{positions,index}] of batches){
-    const position=new Float32Array(positions),normal=new Float32Array(position.length),uv=new Float32Array(position.length/3*2)
-    const tile=material.userData.tile
-    for(let i=0;i<position.length/3;i++){
-      normal[i*3+1]=1
-      uv[i*2]=position[i*3]*tile;uv[i*2+1]=-position[i*3+2]*tile
+  const plan=collectPlan(scene,footprints),{terrain,sources,meshes}=plan
+  const graph=roadGraph(plan.routes)
+  separateRemnants(graph,plan)
+  junctionPlans(graph,sources,plan.corners)
+  for(const s of sources){
+    if(s.role==='cut')continue
+    s.rank=rank(s)
+    if(!Number.isFinite(s.rank))throw Error(`No ground ownership rule for ${s.role}`)
+    // Resolve priority using the original construction. Only the exposed finish changes.
+    if(!materials||!s.material||motor(s.role)||['junction','parking','bridge','inlay'].includes(s.role))continue
+    if(!['pave','concrete','thirdWalk','granite'].includes(s.material.userData.ground))continue
+    // Keep the five estates and the shared approach to their perimeter intact.
+    if(s.rings[0].every(([x])=>x< -343)&&s.role==='sidewalk')continue
+    if((s.id.startsWith('northRoads[')||s.id.startsWith('北门、六食堂与校医院/'))&&s.rings[0].some(([x])=>x< -350))continue
+    s.material=materials.stone
+  }
+  const {faces,points}=partition(sources,ownership)
+  const batches=new Map()
+  for(const f of faces){
+    const material=f.source?.material
+    if(!material)continue
+    if(!batches.has(material))batches.set(material,[])
+    batches.get(material).push(f)
+  }
+  for(const o of meshes)o.removeFromParent()
+  for(const [material,parts] of batches){
+    if(material===terrain?.material){
+      terrain.geometry.dispose()
+      terrain.geometry=groundGeometry(parts,points,1,grade/METRES)
+      terrain.rotation.x=0;terrain.position.y=0
+      continue
     }
-    const mesh=new T.Mesh(indexedGeometry({position,normal,uv},index),material)
+    // Flush grass strips share the meadow's world UVs and shading. Raised beds keep their finish.
+    let finish=material
+    if(terrain&&material===materials?.lawn){
+      finish=terrain.material.clone()
+      finish.onBeforeCompile=terrain.material.onBeforeCompile
+      finish.userData={ground:'lawn',tile:1}
+      finish.name=material.name
+    }
+    const mesh=new T.Mesh(groundGeometry(parts,points,finish.userData.tile),finish)
     mesh.receiveShadow=true;mesh.matrixAutoUpdate=false
     streets.add(mesh)
   }

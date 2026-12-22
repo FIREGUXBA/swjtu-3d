@@ -360,7 +360,6 @@ export function buildTeaching(kit, number) {
 // The lobby, inner courtyard and classroom are an illustrative, navigable
 // interior. The real building's room arrangements are not surveyed.
 function teachingCourt({box,cylinder,floor},solid) {
-  const baseboard='#858981'
   const tile=painted('tile',256,256,(c,r)=>{
     c.fillStyle='#dcd6ca'
     c.fillRect(0,0,256,256)
@@ -368,7 +367,7 @@ function teachingCourt({box,cylinder,floor},solid) {
       c.fillStyle = i%2 ? '#846c5438':'#ffffff65'
       c.fillRect(r()*256,r()*256,r()*4,2)
     }
-    c.strokeStyle='#7e796d'
+    c.strokeStyle='#7e796d50'
     c.lineWidth=1
     for(let i=0;i<4;i++)for(let j=0;j<4;j++)c.strokeRect(64*i,64*j,64,64)
   })
@@ -387,10 +386,6 @@ function teachingCourt({box,cylinder,floor},solid) {
       cylinder(-5+i*.83,.55,13.5+dir*v,r*.75,r,.38+.07*Math.sin(i*2.1),
         ['#58733c','#627d41','#688549'][(i+j)%3],8)
     }
-  }
-  for (const x of [-6,6]) {
-    box(x,.084,37.7,.23,.01,10.45,baseboard)
-    box(x,.084,37.7,.05,.016,10.45,ivory)
   }
   // The gallery lights stay on the portico when the room is repositioned.
   const lit=new THREE.MeshBasicMaterial({color:'#fff8da'})

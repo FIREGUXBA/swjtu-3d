@@ -272,17 +272,20 @@ export function avenueFoliage(k,originX=0){
     far.spray(at(-.1,0,0),at(.15,0,h*1.24),a+PI/2,d,2,leaf)
     shade.shadow(x,z,.63,d*.86)
   }
-  function bedGrass(x,z,y,w,d,yaw,litter=.1){
+  function bedGrass(x,z,y,w,d,yaw,litter,radius){
     const c=cos(yaw),s=sin(yaw),random=rng(Math.round(x*1137+z*319))
     const cols=Math.ceil(w/.36),rows=Math.ceil(d/.36),step=Math.min(w/cols,d/rows)
     const shade=new T.Color(0x486344),light=new T.Color(0x9eb355),fallen=new T.Color(0xf9eecb)
     for(let i=0;i<cols;i++)for(let j=0;j<rows;j++){
-      const u=(i+.41+.18*random())*w/cols-w/2,v=(j+.41+.18*random())*d/rows-d/2
-      // Even the outer corner of a leaning spray must stay inside the kerb.
-      const size=Math.min(step,1.2*(w/2-Math.abs(u)),1.2*(d/2-Math.abs(v)))
+      const u=(i+.18+.64*random())*w/cols-w/2,v=(j+.18+.64*random())*d/rows-d/2
+      // Allow for the curved inside face as well as the width of the leaning blades.
+      const du=w/2-Math.abs(u),dv=d/2-Math.abs(v)
+      const clearance=radius-Math.hypot(Math.max(0,radius-du),Math.max(0,radius-dv))
+      if(clearance<.055)continue
+      const size=Math.min(step,clearance*.88)
       const p=[x+c*u+s*v,y-.014,z-s*u+c*v],chunk=section(p[0])
       const grass=chunk.grass??=buffer()
-      const a=random()*tau,h=.16+random()*.106
+      const a=random()*tau,h=(.14+random()*.116)*Math.min(1,size/step*1.3)
       const sun=.5+.25*sin(p[0]*1.78+p[2])+.25*cos(p[2]*2.52-p[0])
       const color=shade.clone().lerp(light,sun)
       for(const angle of [a,a+tau/3,a-tau/3]){

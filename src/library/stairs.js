@@ -63,11 +63,6 @@ export function buildPlazaStairs(kit,stainless){
       const z=a+j*tread,y=lo+(j+1)*riser
       B(0,y/2-.07,z+tread/2,2*stairHalf,y+.14,tread,granite)
       B(0,y-.026,z,2*stairHalf,.045,.022,'#b7b7b3')
-      for(const s of [-1,1]){
-        // The darker stone bands run down the middle of each half flight.
-        B(s*6.02,y-.073,z+tread/2-.014,.48,.151,tread+.016,dark)
-        B(s*.76,y-.073,z+tread/2-.014,.2,.151,tread+.016,dark)
-      }
     }
     if(i<2)B(0,hi/2-.07,b+landing/2,2*stairHalf,hi+.14,landing,granite)
     for(const s of [-1,1]){

@@ -6,7 +6,7 @@ import {METRES} from '../scale.js'
 import {monumentSite} from '../survey.js'
 import {avenueFoliage} from './foliage.js'
 import {avenueEdges,portraitLawn,lawnEdge,avenueBeds,grassHeight} from './index.js'
-import {avenuePoint,avenueZ,gateLine,pitch} from './layout.js'
+import {avenuePoint,avenueZ,gateBeds,gatePoint,gateLine,pitch} from './layout.js'
 
 const {sin,cos,PI}=Math
 const gateZ=x=>gateLine(x).z
@@ -52,7 +52,7 @@ export function avenueGarden(k,trees,world){
     block(x,z,.23,.23,yaw)
   }
   // Dressed stone base, coursed side panels, coping and a recessed soil bed.
-  function bed(x,z,w,d,yaw,palette,pair=false){
+  function bed(x,z,w,d,yaw,palette){
     if(!clearBox(x,z,w,d,yaw))return
     const c=cos(yaw),s=sin(yaw),at=(u,v)=>[x+u*c+v*s,z-u*s+v*c]
     box(x,.073,z,w-.11,.19,d-.11,'#938878',yaw)
@@ -68,10 +68,6 @@ export function avenueGarden(k,trees,world){
     for(let i=0;i<=count;i++)for(const side of sides){
       const [u,v]=at(length*(i/count-.5),side*(d*.5-.39))
       shrub(u,v,.48,.415,.59+rand()*.12,choose(palette))
-    }
-    if(pair)for(const side of sides){
-      const [u,v]=at(side*w*.27,0)
-      tree(u,v,.49,7.8+rand()*1.6,2.18+rand()*.33,choose(evergreen),side<0)
     }
     block(x,z,w,d,yaw)
   }
@@ -119,37 +115,30 @@ export function avenueGarden(k,trees,world){
   // The two gate arch walks turn around at X=485.78 and 487.07. End the
   // coping before both turns, with a second gap to the rail exhibits at 447.
   const plum=[0x60363b,0x693741,0x583341,0x733f43],gateRand=rng(49124)
-  const groundCover=[0x75833c,0x8a893f,0x77703c,0x96914c]
   for(const side of sides){
-    for(const x of [483.27,478.58])bed(x,gateZ(x)+side*5.72,3.82,1.64,.071,plum,true)
-    for(const x of [418.6,423.13,427.66,432.19,436.72,441.25,445.78,450.31,454.84,459.37,463.9,468.43,472.96]){
-      if(side<0&&Math.abs(x-447)<2.6)continue
-      const z=gateZ(x)+side*5.72,left=side>0
-      if(!clearBox(x,z,1.47,1.47,.071))continue
-      // The near row has separate, rounded crowns. In the side views the
-      // paving runs right up to each low mound around a whitewashed trunk.
-      const height=(left?6.02:6.69)+gateRand()*1.51
-      tree(x,z,.015,height,(left?1.63:1.91)+gateRand()*.38,choose(evergreen))
-      block(x,z,.23,.23,.071)
-      cylinder(x,.004,z,.67,.73,.026,'#685c3e',12)
-      for(let j=0;j<11;j++){
-        const a=j*2.4,r=.51*Math.sqrt(j/11),h=(left?.29:.48)*(1.13-r*.73)
-        shrub(x+cos(a)*r,z+sin(a)*r,.019,.34,h+gateRand()*.09,choose(left?groundCover:evergreen),j%3?2:5)
+    for(const [a,b] of gateBeds){
+      const n=Math.round((b-a)/4)
+      for(let i=0;i<n;i++){
+        const [x,z]=gatePoint(a+(b-a)*(i+.5)/n,side*5.84)
+        tree(x,z,0,7.4+gateRand()*1.5,2.16+gateRand()*.38,choose(evergreen))
+        block(x,z,.23,.23,.07)
+      }
+      for(let u=a+.84;u<b-.62;u+=.55)for(const t of [-1,1]){
+        const [x,z]=gatePoint(u,side*(5.84+t*.41))
+        shrub(x,z,0,.43,.35+gateRand()*.19,choose(t>0&&a>=477?plum:evergreen))
       }
     }
-    // The second row stands beyond the entire slab walk. Keep the paths
-    // to the exhibits and the paved returns at the ends free of planting.
+    // Keep the paved promenade between the railway fence and street trees clear.
+    if(side<0)continue
     for(let i=0;i<19;i++){
       const x=408.8+i*4.16+(gateRand()-.5)*.81
-      if(side<0&&(x<414||Math.abs(x-447)<3.9))continue
-      // On the rail side follow the far edge of the diagonal exhibit walk.
-      const z=side<0?-111.17-(x-414)*.047:gateZ(x)+11.65+gateRand()*.31
+      const z=gateZ(x)+11.65+gateRand()*.31
       if(!clearBox(x,z,.91,.91,.071))continue
-      const narrow=side>0&&i%3!==1
+      const narrow=i%3!==1
       plant(x,z,9.4+gateRand()*3.8,narrow?2.03:2.72,narrow?ginkgo:evergreen,narrow)
       for(let j=-2;j<=2;j++){
         const u=x+j*.68,v=z-j*.048
-        if(!clearBox(u,v,.96,.96,.071)||side<0&&Math.abs(u-447)<3.1)continue
+        if(!clearBox(u,v,.96,.96,.071))continue
         shrub(u,v,0,.56,.52+gateRand()*.32,choose(x<420||x>479?plum:evergreen))
       }
     }
@@ -184,11 +173,11 @@ export function avenueGarden(k,trees,world){
   // the monument stay open. The pots sit back from the edge of the walk.
   // The two pots face each other across the stone ribbon where the
   // route leaves the asphalt, ahead of the four Teaching 7 beds.
-  cycad(374.73,-5.92,true)
-  cycad(374.96,-1.57,true)
+  cycad(375.64,-4.55,true)
+  cycad(376.07,-.35,true)
   for(const x of [339.1,336.85,334.6])cycad(x,-8.98)
   const outerRow=rng(96123)
-  for(const x of [365.3,369.6,373.52,376.65]){
+  for(const x of [365.3,368.5,371.7,374.9]){
     const z=mallZ(x)-9.96
     if(world.blocked(x,z))continue
     tree(x,z,0,10.5+outerRow()*2.8,2.99+outerRow()*.81,evergreen[Math.floor(outerRow()*5)])
@@ -199,7 +188,7 @@ export function avenueGarden(k,trees,world){
   // stone band. Their long shadows make the row legible above the wall.
   for(const x of [350.91,354.18,357.55,360.83])bed(x,-105.69-(x-350.91)*.104,3.41,1.72,pitch+PI/2,evergreen)
   for(let i=0;i<7;i++){
-    const x=342+i*1.18,z=mallZ(x)-9.36
+    const [x,z]=avenuePoint(342.65+i*.95,-10.12)
     if(!clearBox(x,z,.88,.88,pitch))continue
     for(let j=-1;j<=1;j++)shrub(x+j*.35,z+rand()*.24,0,.87,1.11+rand()*.48,choose(i>2?bronze:evergreen))
   }
@@ -208,40 +197,24 @@ export function avenueGarden(k,trees,world){
   const azalea=[0x889741,0x799139,0x899d43,0x768834,0x889336]
   const shadeGreen=[0x536f37,0x617b38,0x657e3c,0x506d31]
   const undergrowth=[0x92ab48,0x96b541,0x7fa03c,0x88aa37]
-  row(285.6,330.4,-11.85,12)
-  row(283.9,329.4,-15.46,11,true,shadeGreen)
+  row(285.6,311.2,-11.85,8)
+  row(318.5,330.4,-11.85,4)
+  row(284.4,311.2,-14.9,7,true,shadeGreen)
+  row(318.5,329.4,-14.1,4,true,shadeGreen)
   border(298.1,330.47,.12,azalea,3,.68,1.45)
   border(285.05,296.8,.13,azalea,3,.71,1.39)
   border(285.1,296.75,1.45,shadeGreen,3,.68,1.02)
   border(309.8,317.45,1.48,azalea,2,.69,1.24)
   border(322.7,330.38,1.49,azalea,3,.66,1.2)
-  // Teaching 1, frames 124–133. The two runs start at opposite ends of
-  // the pebble arcs. Yellow flowers alternate with low, spreading shrubs.
   const courtRand=rng(174127)
   const olive=[0x716832,0x665532,0x756340,0x665e36]
-  for(const [j,[x,z]] of [[278.45,-87.18],[279.92,-85.87],[281.52,-85.17],[283.31,-84.94],
-    [286.39,-91.46],[288.04,-91.17],[289.61,-90.35],[290.6,-89.13]].entries()){
-    const yellow=j<4?j%2===1:j%2===0
-    box(x,.002,z,1.04,.036,.98,'#837969',pitch)
-    box(x,.021,z,.86,.008,.8,'#55462f',pitch)
-    for(const s of sides){
-      const h=(yellow?.46:.33)+rand()*.07,color=choose(yellow?evergreen:olive)
-      for(const t of sides){
-        const u=.205*s,v=.17*t
-        shrub(x+u*cos(pitch)+v*sin(pitch),z-u*sin(pitch)+v*cos(pitch),.025,
-          yellow?.297:.379,h+courtRand()*.055,color,yellow?4:2)
-      }
-    }
-    shrub(x,z,.025,.33,yellow?.62:.418,yellow?0x859939:0x70653d,yellow?4:2)
-    block(x,z,1,.94,pitch)
-  }
   row(277.3,285.4,12.67,3,true,ginkgo,1.09)
   row(294.3,307,14.74,4)
 
   // Across the display area and two service crossings, the trees stand in
   // deeper rows with an irregular herb layer beneath the whitewashed trunks.
   row(252.3,269.9,-13.24,5)
-  row(254.6,270.7,-16.04,5,true,shadeGreen)
+  row(254.6,269.4,-14.95,5,true,shadeGreen)
   row(210,242.5,-13.22,9,false,shadeGreen)
   row(207,241.2,-15.85,9,true,evergreen)
   row(233,258.2,12.77,7)
@@ -330,17 +303,19 @@ export function avenueGarden(k,trees,world){
   border(169.58,175.4,1.12,undergrowth,5,.4,.92)
   border(145.1,164.39,.12,shadeGreen,5,.39,1.04)
   border(145.45,163.96,1.05,shadeGreen,5,.25,1.27)
-  row(146.7,164.38,-10.48,6,false,shadeGreen)
-  row(148.1,164.2,-14.95,5,true,evergreen)
-  row(170.5,190.36,-15.45,6,false,shadeGreen)
+  row(146.7,153.5,-9.3,3,false,shadeGreen)
+  row(161.4,167.6,-10.48,3,false,shadeGreen)
+  row(161,168,-14.95,3,true,evergreen)
+  row(170.5,189.1,-15.12,6,false,shadeGreen)
   row(174.6,190.05,-10.84,5,true,shadeGreen)
   row(146.1,162.8,14.17,5)
   row(147.67,162.8,16.02,4,true)
   // Last shaded stretch by the museum. Stop before the car park mouth and
   // the two intersecting paths leading to the flagstaff and library stairs.
-  row(119.7,143.4,-11.55,6,false,shadeGreen)
-  row(71.9,96.66,-11.49,7,false,shadeGreen)
-  border(113.92,133.44,1.54,shadeGreen,2,.62,1.15)
+  row(122.1,137.15,-9.2,5,false,shadeGreen)
+  row(71.9,95.5,-10.95,7,false,shadeGreen)
+  border(113.92,117.5,1.54,shadeGreen,2,.62,1.15)
+  border(122.3,137.1,.25,shadeGreen,2,.62,1.05)
   border(102.97,103.85,1.65,azalea,2,.65,1.12)
   border(108.22,108.94,1.65,azalea,2,.65,1.12)
   plant(103.38,mallZ(103.38)-9.59,4.8,1.59,bronze,true)
@@ -418,11 +393,11 @@ export function avenueGarden(k,trees,world){
     for(let i=0;i<columns;i++)for(const side of [0,1]){
       const station=from+(to-from)*(i+.5)/columns+(courtRand()-.5)*.12
       const innerGrove=station<166&&station>143
-      const d=side?near+1.16:far-(station>300?.92:1.16)
-      const [x,center]=station>300?[station,mallZ(station)+d]:avenuePoint(station,d)
+      const d=from>266?(near+far)/2:side?near+1.16:far-1.16
+      const [x,center]=avenuePoint(station,d)
       const z=center+(courtRand()-.5)*.14
-      if(side&&x>300||world.blocked(x,z))continue
-      tree(x,z,from<300?grassHeight:0,9.95+courtRand()*2.5,(innerGrove?2.55:2.67)+courtRand()*.65,choose(x>300?ginkgo:evergreen),x>300)
+      if(side&&from>266||world.blocked(x,z))continue
+      tree(x,z,grassHeight,9.95+courtRand()*2.5,(innerGrove?2.55:2.67)+courtRand()*.65,choose(x>300?ginkgo:evergreen),x>300)
       block(x,z,.23,.23,pitch)
       if(from===117.32&&i===0&&side){
         for(let j=0;j<3;j++){
@@ -432,10 +407,10 @@ export function avenueGarden(k,trees,world){
         }
       }
     }
-    if(from<140){
+    if(from<140||from>266){
       // Leaf litter gives way to dense strappy grass across the museum walk.
       const x=(from+to)/2,d=(near+far)/2
-      bedGrass(...avenuePoint(x,d),grassHeight,(to-from)/cos(pitch)-.19,far-near-.26,pitch,from<98?.82:.09)
+      bedGrass(...avenuePoint(x,d),grassHeight,(to-from)/cos(pitch)-.19,far-near-.26,pitch,from<98?.82:.09,from>266?1.1:.64)
     }
   }
   for(const x of [172.35,175.82,179.36,182.89])courtTree(x,avenueZ(x),0,-4.84)

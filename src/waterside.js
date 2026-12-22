@@ -1,6 +1,6 @@
 import {inlet,island,wet,lakeLine} from './nature.js'
 import {rng} from './kit.js'
-import {observationDeck} from './library/site.js'
+import {observationDeck,promenade} from './library/site.js'
 import {westGateSite} from './survey.js'
 import * as T from 'three'
 
@@ -11,13 +11,14 @@ export function waterside(world,trees,onDeck){
   const trunk='#503f30',paving='#cbbeac',steel='#4d5a59'
   function line(x,z,X,Z,y,w,h,c){
     const a=Math.atan2(z-Z,X-x)
-    box((x+X)/2,y,(z+Z)/2,Math.hypot(X-x,Z-z)+.04,h,w,c,a)
+    return box((x+X)/2,y,(z+Z)/2,Math.hypot(X-x,Z-z)+.04,h,w,c,a)
   }
   for(const bank of [island,inlet]){
     for(let j=0;j<bank.length;j++){
       const a=bank[j], b=bank[(j+1)%bank.length]
       const covered=onDeck(a.x,a.z)||onDeck(b.x,b.z)||onDeck((a.x+b.x)/2,(a.z+b.z)/2)
-      line(a.x,a.z,b.x,b.z,covered?-.56:-.39,.39,.89,rand()>.5?'#887968':'#766c63')
+      const edging=line(a.x,a.z,b.x,b.z,covered?-.56:-.39,.39,.89,rand()>.5?'#887968':'#766c63')
+      if(!covered)edging.userData.surface={role:'kerb'}
       if(j%2)continue
       for(const s of [-1,1]){
         const dx=b.z-a.z,dz=a.x-b.x,r=1/Math.hypot(dx,dz)
@@ -36,7 +37,7 @@ export function waterside(world,trees,onDeck){
     const a=lakeLine[i],b=lakeLine[(i+1)%lakeLine.length]
     if(onDeck(a.x,a.z)||onDeck(b.x,b.z)||(Math.abs(a.x)<72&&a.z<29)||Math.abs(a.x+149)<6||Math.abs(a.x-259)<15||Math.abs(a.x-177)<5||Math.abs(a.x-329)<6)continue
     if(a.z>41&&a.x>-97&&a.x<52){
-      line(a.x,a.z,b.x,b.z,-.41,.28,.91,'#968671')
+      line(a.x,a.z,b.x,b.z,-.41,.28,.91,'#968671').userData.surface={role:'kerb'}
     }
     if(rand()<.62)continue
     const dx=b.x-a.x,dz=b.z-a.z,r=1/Math.hypot(dx,dz)
@@ -49,7 +50,9 @@ export function waterside(world,trees,onDeck){
   }
   // Wooden observation deck set back from the path along the south shore.
   const [cx,cz]=observationDeck,railZ=cz-2.41
-  for(let j=0;j<80;j++)box(cx-7.89+j*.2,.062,cz+.08,.195,.15,5.24,j%3?'#ac8058':'#b78c64')
+  const deckEdge=cz+.08+2.62,walkStation=promenade.find(([x])=>x===cx),accessWidth=2.32
+  line(cx,deckEdge,...walkStation,-.05,accessWidth,.08,paving).userData.surface={role:'apron'}
+  for(let i=0;i<80;i++)box(cx+(i-39.5)*.2,.062,cz+.08,.197,.15,5.24,'#b0845c')
   for(const z of [cz-2.39,cz+2.44])line(cx-8,z,cx+8,z,.05,.23,.25,trunk)
   for(let i=0;i<13;i++){
     const x=cx-7.91+i*1.31

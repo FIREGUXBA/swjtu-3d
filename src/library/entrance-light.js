@@ -25,12 +25,6 @@ export const entranceFunctions=`
     p+=dot(p,p.yzx+33.33);
     return fract((p.x+p.y)*p.z)-.5;
   }
-  float jointLine(vec2 uv){
-    vec2 w=max(fwidth(uv),vec2(.001));
-    vec2 d=.5-abs(fract(uv)-.5);
-    vec2 cover=(1.-smoothstep(vec2(0.),w*.67+.008,d))*min(vec2(1.),.026/w);
-    return max(cover.x,cover.y);
-  }
 `
 
 // The merged batch includes the exposed stone, the inside of the cutouts,
@@ -65,11 +59,9 @@ export const entranceStone=`
         edge=min(edge,abs(side-${bedHalf}));
       }
       lit*=1.-.38*exp(-edge*3.8);
-      lit*=1.+.145*slabTint(vec2(p.x/.92,floor((p.z-(${stairFoot}))/${tread})));
     }else if(abs(localPos.y-${floorHeight})<.015 && side<13.5 && n.y>.9){
-      vec2 tile=vec2(p.x/.68,p.z/.48);
       float polish=pow(1.-max(0.,dot(normal,normalize(vViewPosition))),3.);
-      lit=(p.z> -27.?outgoingLight:lit)*(1.+grain*.53+.12*slabTint(tile)-.31*jointLine(tile));
+      lit=(p.z> -27.?outgoingLight:lit)*(1.+grain*.53);
       lit+=vec3(.046,.056,.067)*polish*(.16+sky);
     }else if(abs(n.z)>.95){
       // Vary individual stones on the existing graphite sign and pale screen.
@@ -102,17 +94,4 @@ export const entranceStone=`
     }
     outgoingLight=mix(outgoingLight,lit,area);
   }
-`
-
-export const forecourt=`
-  vec2 p=localPos.xz;
-  float side=abs(p.x);
-  float band=1.-smoothstep(.79,.81,min(side,abs(side-6.)));
-  float edge=length(max(vec2(side-${stairHalf},${stairFoot}-p.y),vec2(0.)));
-  float weight=(1.-smoothstep(17.,27.,side))*smoothstep(-79.,-69.,p.y)*(1.-smoothstep(-29.,-24.,p.y));
-  float grain=stoneNoise(p)+.72*stoneNoise(p*.23);
-  vec3 graniteColor=mix(vec3(.82,.87,.93),vec3(.49,.54,.59),band);
-  graniteColor*=1.+.88*grain+.13*slabTint(p/.75);
-  graniteColor*=1.-.64*exp(-2.1*edge);
-  outgoingLight*=mix(vec3(1.),graniteColor,weight);
 `

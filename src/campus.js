@@ -1,12 +1,13 @@
-import {walkX,lawnX,walkYaw,longWalks,flagX,flagZ} from './promenade.js'
+import {walkX,lawnX,walkYaw,walkNormalOffset,onLane,longWalks,flagX,flagZ,plazaJoint} from './promenade.js'
 import {edges,sportsAnnex} from './edges.js'
 import {buildSouth} from './south.js'
 import {zhixingZ,zhixing,westRoad,stadiumRoad,southFootbridge} from './plan.js'
 import {teachingSites} from './teaching/sites.js'
-import {groundMaterials,groundTools,band,pavingClearance} from './ground.js'
+import {groundMaterials,groundTools,band,roundPaving,pavingClearance,pavingCoverage} from './ground.js'
 import {streetNetwork} from './streets.js'
 import {avenueGarden} from './avenue/garden.js'
-import {raiseAvenueLawns} from './avenue/index.js'
+import {raiseAvenueLawns,lowKerb,drainGrate} from './avenue/index.js'
+import {warningTile} from './avenue/tiles.js'
 import {joinPaving} from './paving.js'
 import {gateSite,trainSite,monumentSite,bellSite,bridgeSite} from './survey.js'
 import * as T from 'three'
@@ -92,14 +93,28 @@ export function campus(scene,world,tex,replaceTree){
       box(x+.104*j*Math.sin(r),.465,z+.104*j*Math.cos(r),2.18,.082,.093,'#ab6942',r)
     block(x,z,2.21,.53,r)
   }
-  streetNetwork(ground)
+  const trackMedian=streetNetwork(ground)
+  ground.crosswalk(411.3,-97.4,.068,2*5.34,3.94)
   avenueGarden(k,trees,world)
-  // The central lawn is uninterrupted. Access and shade run down its two flanks.
+  // Set out the court, the grass edge and both walks from the same baseline.
+  const lawn={x:lawnX(-171),z:-171,angle:walkYaw},walkWidth=5.4
+  const lawnOutline=[]
   for(const path of longWalks){
-    const {side,start,end}=path
+    const {side,end}=path
     const point=(z,offset=0)=>[walkX(side,z)+side*offset,z]
-    roadLine([point(start+12),point(end-3)],5.4,stone,-.017)
-    roadLine([point(start+8,4.8),point(end-6,4.8)],3.2,pave,-.022)
+    // Split at the lawn ends so both finishes share the same Float32 edge.
+    const flank=[38.6,-38].map(v=>onLane(lawn,side*walkNormalOffset,v))
+    const edge=band(flank,-side*walkWidth/2)
+    lawnOutline.push(...(side<0?edge:edge.reverse()))
+    const joint=d=>plazaJoint(side*(walkNormalOffset+d))
+    const pathLine=[joint(0),...flank,point(end-3)]
+    roadLine(pathLine,walkWidth,stone,-.004,0,{id:`flag/${side}`})
+    const bypass=[point(path.start+8,4.8),point(end-6,4.8)]
+    roadLine(bypass,3.2,stone,-.004)
+    // Continuous stone seat for the lamp and bench feet between the paths.
+    const seat=band(bypass,-side*1.6,-side*2.04)
+    seat[0]=joint(4.8*Math.cos(walkYaw)-1.6);seat[3]=joint(2.7)
+    ground.area(seat,stone,-.004).userData.surface={role:'inlay'}
     if(side>0)roadLine([[74,-152],point(-159,2.8)],4,pave,-.014)
     for(let j=0;j<12;j++){
       const z=-83-j*10.7
@@ -108,16 +123,31 @@ export function campus(scene,world,tex,replaceTree){
       if(j%3===1)bench(...point(z+2.91,2.91),walkYaw+PI/2)
     }
   }
-  roadLine([[-4,-126],[39,-117.1]],11,stone,-.011)
-  pad(36,-215,30,6.2,stone,walkYaw,-.013)
-  pad(lawnX(-171),-171,26.8,81,ground.lawn,walkYaw,-.027)
+  roadLine([[-4,-126],[39,-117.1]],11,stone,-.004)
+  pad(lawnX(-214),-214,38,12,stone,walkYaw,-.004).userData.surface={role:'apron',id:'flag/landing'}
+  const rim=roundPaving(lawnOutline,1.75)
+  ground.area(rim,ground.lawn,-.004).userData.surface={role:'green',id:'flag/lawn'}
+  lowKerb(k,rim,-.012)
+  const warning=warningTile(walkYaw,'东门轴线·步道提示砖')
+  for(const side of [-1,1]){
+    const z=side<0?-132.7:-126.3,x=walkX(side,z)
+    const point=(u,v)=>onLane({x,z,angle:walkYaw},u,v)
+    // Leave the planting gap as a flush, marked crossing of the service lane.
+    ground.crosswalk(x,z,walkYaw,6.6,2.66)
+    for(let i=-4;i<=4;i++)pad(...point(0,i*.53),2.66,.264,ground.stripe,walkYaw,.004)
+    for(const s of [-1,1]){
+      pad(...point(0,3.13*s),2.66,.34,warning,walkYaw,-.004)
+      drainGrate(k,...point(1.85*side,2.39*s),walkYaw)
+    }
+    for(const v of [-46.7,39.1])drainGrate(k,...onLane(lawn,12.9*side,v),walkYaw)
+  }
   // Flagstaff and pale granite platform at the end of the green.
   for(let i=0;i<4;i++)box(flagX,.105+.205*i,flagZ,5.3-i*.45,.21,3.8-i*.44,'#e5dbcb',walkYaw)
   block(flagX,flagZ,5.3,3.8,walkYaw)
   cylinder(flagX,10.25,flagZ,.064,.109,19.08,'#bcc3c4')
   cylinder(flagX,19.85,flagZ,.096,.11,.19,'#c0a366')
   // A clear point between the handrails can still be on a stair tread.
-  libraryGrounds(k,{road,stone,pave,light,bench,plant(x,z,...args){
+  libraryGrounds(k,{road,stone,light,bench,plant(x,z,...args){
     if(world.height(x,z)<=0)trees.plant(x,z,...args)
   }})
   for(let s of [-1,1]){
@@ -156,7 +186,7 @@ export function campus(scene,world,tex,replaceTree){
   // Promenade and the crossings between teaching and residential districts.
   const walk=promenade
   roadLine([[431,303],[451,306],[472,309],[491,314],[510,318],[549,320],[565,318],[578,312]],3.4,pave,-.016)
-  roadLine([[432,269],[451,269],[461,275],[485,290],[507,305],[518,319]],3.8,pave,-.015)
+  roadLine([[432,269],[451,269],[461,275],[485,290],[507,305],[518,319]],3.8,pave,-.015,0,{id:'stadium/approach'})
   // Use the visible deck outline for navigation even on oblique crossings.
   const decks=[]
   const onDeck=(x,z)=>decks.some(inside=>inside(x,z))
@@ -178,7 +208,7 @@ export function campus(scene,world,tex,replaceTree){
     const side=width>depth
     const path=[-1,1].map(s=>[x+(side?s*width/2:0),z+(side?0:s*depth/2),Math.min(width,depth)])
     deck(path,.24)
-    roadLine(path,Math.min(width,depth),stone,.01)
+    roadLine(path,Math.min(width,depth),stone,.01,0,{role:'bridge',layer:1})
     for(const s of [-1,1]){
       const a=x+(side?0:width*s/2),b=z+(side?depth*s/2:0)
       box(a,.63,b,side?width:.1,.085,side?.1:depth,'#7f817e')
@@ -291,34 +321,50 @@ export function campus(scene,world,tex,replaceTree){
     plant(x,-495,10+random()*6,i%2?0:2)
   }
   waterside(world,trees,onDeck)
-  edges(world,{plant},{roadLine,stone,pave,light,bench})
+  edges(world,{plant},stone)
+  for(const [x,z] of trackMedian)plant(x,z,7.5,2)
   const onPaving=pavingClearance(scene,k.group)
   for(const [x,z] of lights)if(!onPaving(x,z))buildLight(x,z)
   for(const [x,z,r] of benches){
     if(![-1,0,1].some(t=>onPaving(x+t*Math.cos(r),z-t*Math.sin(r))))buildBench(x,z,r)
   }
   k.finish()
-  joinPaving(scene,k.group)
+  joinPaving(scene,k.group,world.footprints,materials)
   raiseAvenueLawns(k)
   details(world,tex.plaque)
   indoorDetails(world)
   skyline(world)
-  return trees.finish(onPaving)
+  // After clipping, test the remaining trees against the exposed paving, including parking bays.
+  const paved=pavingCoverage(k.group.children.filter(o=>{
+    const finish=o.material?.userData.ground
+    return finish&&!['stripe','lawn','earth'].includes(finish)
+  }))
+  return trees.finish(onPaving,paved)
 }
 
 function canalBridge(world){
   const k=world.kit(273,320,0,'湖桥'),steel='#909491'
-  const path=southFootbridge.map(([x,z])=>[x-273,z-320]),edge=band(path,1.04,-1.04)
-  k.mesh(planGeometry(edge,.34),'#c4bdb1',0,-.29)
-  for(const side of [edge.slice(0,path.length),edge.slice(path.length)])for(let i=1;i<side.length;i++){
-    const [x,z]=side[i-1],[a,b]=side[i],len=Math.hypot(a-x,b-z),yaw=Math.atan2(z-b,a-x)
-    for(const y of [.18,.7,1.04])k.box((x+a)/2,y,(z+b)/2,len+.036,.063,.077,steel,yaw)
-    k.block((x+a)/2,(z+b)/2,len,.095,yaw)
-    const n=Math.ceil(len/.96)
-    for(let j=0;j<=n;j++)k.box(x+(a-x)*j/n,.56,z+(b-z)*j/n,.052,1.02,.052,steel)
+  // Leave the shore walk open between the two south landings.
+  const eastLanding=[276.74615133,325.45941697]
+  const spans=[southFootbridge.slice(0,2),[eastLanding,southFootbridge.at(-1)]]
+  k.group.userData.decks=[]
+  for(const [i,span] of spans.entries()){
+    const path=span.map(([x,z])=>[x-273,z-320]),edge=band(path,1.04,-1.04)
+    k.group.userData.decks.push({id:i?'canal/east':'canal',points:path,width:2.08})
+    k.mesh(planGeometry(edge,.34),'#c4bdb1',0,-.29)
+    for(const sign of [-1,1]){
+      const [[u,v],[a,b]]=band(path,sign*1.04)
+      // The east shore walk turns off the dry landing before the rails begin.
+      const t=i?1.75/Math.hypot(a-u,b-v):0
+      const x=u+t*(a-u),z=v+t*(b-v),len=Math.hypot(a-x,b-z),yaw=Math.atan2(z-b,a-x)
+      for(const y of [.18,.7,1.04])k.box((x+a)/2,y,(z+b)/2,len+.036,.063,.077,steel,yaw)
+      k.block((x+a)/2,(z+b)/2,len,.095,yaw)
+      const n=Math.ceil(len/.96)
+      for(let j=0;j<=n;j++)k.box(x+(a-x)*j/n,.56,z+(b-z)*j/n,.052,1.02,.052,steel)
+    }
+    const inside=footprint(edge)
+    k.floor((x,z)=>inside(x,z)?.05:null,edge)
   }
-  const inside=footprint(edge)
-  k.floor((x,z)=>inside(x,z)?.05:null,edge)
   k.finish()
 }
 
@@ -326,8 +372,10 @@ function bridge(world,x,z,len,lanes,red=true,yaw=0,width=7.84){
   const k=world.kit(x,z,yaw,red?'虹桥':'湖桥')
   const {box,block,cylinder}=k
   const steel='#9ca7a9',paint='#af292b',curb='#afa794'
+  k.group.userData.decks=[]
   for(let m=0;m<lanes;m++){
     const dx=(m-(lanes-1)/2)*9
+    k.group.userData.decks.push({id:`lake/${x}/${m}`,points:[[dx,-len/2],[dx,len/2]],width:width-.36})
     box(dx,-.235,0,width,.53,len,'#c4c0b6')
     for(let j=1;j<len;j++)box(dx,.034,j-len/2,width-.2,.009,.022,'#847f73')
     for(const s of [-1,1]){

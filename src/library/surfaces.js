@@ -1,7 +1,7 @@
 import * as T from 'three'
 import {axis,radius,floorHeight} from './layout.js'
 import {libraryInverse} from './placement.js'
-import {entranceFunctions,entranceStone,forecourt} from './entrance-light.js'
+import {entranceFunctions,entranceStone} from './entrance-light.js'
 import aoURL from '../assets/library/shared/floor-ao.webp'
 import leavesURL from '../assets/library/shared/leaves.webp'
 import bayURL from '../assets/library/lakeside/glass-environment.webp'
@@ -90,7 +90,6 @@ const finishes={
     outgoingLight=(outgoingLight*.82+reflected*.21)*(.54+.46*rim);
   `,
   '临湖铺装':contact,
-  '馆前广场铺装':forecourt,
   '主体':`
     float side = abs(localPos.x);
     float wall = side<13.5 ? localPos.z : ${radius}-distance(localPos.xz,vec2(${axis},${radius}));
@@ -141,8 +140,7 @@ export async function surfaceMaps(){
 
 export function shadeLibrary(building,{ao,bank,stone,relief,entranceLight,plaza,granite,flank},golden){
   const finishesByMesh=[]
-  const plazaPad=building.parent.getObjectByName('道路与绿化')?.children.find(o=>o.material?.name==='馆前广场铺装')
-  for(const mesh of plazaPad?[...building.children,plazaPad]:building.children){
+  for(const mesh of building.children){
     // The plain vertex-colour material is shared by the whole campus.
     const name=mesh.material.vertexColors?'主体':mesh.material.name
     if(!finishes[name]&&name!=='临湖不锈钢')continue
@@ -168,9 +166,9 @@ export function shadeLibrary(building,{ao,bank,stone,relief,entranceLight,plaza,
       shader.uniforms.granite={value:granite}
       shader.uniforms.golden=golden
       shader.uniforms.libraryInverse={value:libraryInverse}
-      shader.vertexShader='varying vec3 localPos; uniform mat4 libraryInverse;\n'+shader.vertexShader.replace('#include <begin_vertex>',`
+      shader.vertexShader='varying vec3 localPos;\n'+shader.vertexShader.replace('#include <begin_vertex>',`
         #include <begin_vertex>
-        localPos=${name==='馆前广场铺装'?'(libraryInverse*vec4(position,1.)).xyz':'position'};
+        localPos=position;
       `)
       shader.fragmentShader=`varying vec3 localPos;
         uniform sampler2D occlusion, bank, cladding, entranceLight, plaza, granite, flank;
@@ -179,7 +177,7 @@ export function shadeLibrary(building,{ao,bank,stone,relief,entranceLight,plaza,
         vec3 localDirection(vec3 direction){
           return normalize(mat3(libraryInverse)*(direction*mat3(viewMatrix)));
         }
-        ${name==='主体'||name==='馆前广场铺装'?entranceFunctions:''}
+        ${name==='主体'?entranceFunctions:''}
       `+shader.fragmentShader.replace('#include <opaque_fragment>',`${finishes[name]}
         #include <opaque_fragment>`)
     }

@@ -129,79 +129,14 @@ function weatherMap(){
   return texture(data,n)
 }
 
-// Preserve the plan UVs used for clipping and tests. Rotate only the finish,
-// including the normal, around the surveyed pedestrian and gate road axes.
+// Keep the same bond through an entire court, including connecting paths.
 const courses=`
   vec2 axis=vec2(1.,0.);
-  bool mall=abs(plan.y-59.-.103*plan.x)<25.;
-  if(mall)axis=plan.x>384.?vec2(.99756,.06983):vec2(.99474,.10246);
-  #ifdef THIRD_WALK
-    axis=vec2(.99396,.10978);
-  #endif
+  // The northern estates retain their original paving orientation.
+  if(plan.x< -350.&&abs(plan.y-59.-.103*plan.x)<25.)axis=vec2(.99474,.10246);
   if(herringbone)axis=vec2(axis.x-axis.y,axis.x+axis.y)*.70710678;
   mat2 frame=mat2(axis.x,-axis.y,axis.y,axis.x);
   vec2 groundUv=frame*vMapUv;
-  #ifdef THIRD_WALK
-    // Beyond the turning head the lawn-side courses have a half-slab bond.
-    if(dot(axis,plan)>147.)groundUv.x+=mod(floor(groundUv.y*blocks.y),2.)*.5/blocks.x;
-  #endif
-  float across=plan.y-59.-.103*plan.x;
-  // Keep the avenue's smaller, darker pavers outside the statue court.
-  vec2 court=abs(frame*(plan-vec2(198.88,78.35)));
-  bool aisle=mall&&plan.x>25.&&plan.x<379.&&(court.x>12.465||court.y>7.24);
-  // Narrow rectangular pavers beside the library, larger transverse
-  // courses under the trees, and big panels in the open granite courts.
-  if(aisle&&!herringbone&&blocks.y>4.){
-    if(plan.x>32.7&&plan.x<69.5&&across>1.3&&across<8.)groundUv*=vec2(3.52,2.42);
-    else if(across>5.65&&across<8.55&&plan.x>138.&&plan.x<225.)groundUv*=vec2(1.57,1.13);
-    else if(plan.x>350.8&&plan.x<374.8&&across>4.1){
-      groundUv=mat2(.7071,-.7071,.7071,.7071)*groundUv*vec2(1.,.5);
-    }else if((plan.x>266.&&plan.x<301.)||plan.x>331.)groundUv.y*=.61;
-    else if(plan.x<32.7)groundUv*=.49;
-  }
-`
-// Use the original stone and mortar maps for each course, varying the
-// finish only within the avenue. Preserve the other campus paving batches.
-const avenueTones=`
-  if(aisle&&blocks.y>4.){
-    vec3 tint=vec3(1.07,1.0,.88);
-    if(herringbone){
-      if(plan.x<136.)tint=vec3(1.28,1.35,1.14);
-    }else if(plan.x<32.7){
-      tint=vec3(.83,.795,.742);
-    }else if(plan.x>350.8&&plan.x<374.8&&across>2.){
-      float edge=abs(across-5.18);
-      float inset=length(fract(groundUv*blocks.xy)-.5);
-      tint=edge<.22?vec3(.85,.68,.55):vec3(.92,.88,.81)*(1.+.17*smoothstep(.24,.44,.7-inset+wear.y*.19));
-    }else if(plan.x>330.&&plan.x<351.&&across>2.4){
-      tint=vec3(.81,.75,.63);
-    }else if(((plan.x>177.&&plan.x<198.43)||(plan.x>205.7&&plan.x<219.64))&&across>5.5&&across<8.55){
-      tint=vec3(.67,.62,.54);
-    }else if(plan.x>272.&&plan.x<301.){
-      float d=abs(across-7.06);
-      if(abs(d-.56)<.145||abs(d-1.52)<.1)tint=vec3(.835,.661,.56);
-      else tint=vec3(.926,.851,.784);
-    }else if(plan.x>223.&&plan.x<330.&&across>5.64&&across<8.72){
-      tint=vec3(1.03,.89,.737);
-    }else if(plan.x>134.&&plan.x<177.&&across>5.4){
-      tint=vec3(1.46,1.315,1.18);
-    }
-    diffuseColor.rgb*=tint;
-    diffuseColor.rgb=mix(diffuseColor.rgb,vec3(dot(diffuseColor.rgb,vec3(.42,.42,.16))),.055);
-    diffuseColor.rgb*=1.+.19*wear.x+.068*wear.y;
-  }
-`
-// Light bounced by the two stone edges warms the shadowed path. Use sky
-// irradiance and the direct light term, so open squares and dusk stay darker.
-const avenueBounce=`
-  #if NUM_HEMI_LIGHTS > 0
-    if(aisle&&blocks.y>4.&&across>1.25&&across<8.8){
-      float fill=smoothstep(.48,.85,hemisphereLights[0].skyColor.g);
-      float shade=1.-smoothstep(.035,.52,reflectedLight.directDiffuse.g/max(.001,diffuseColor.g));
-      bool sideWalk=plan.x<178.||(plan.x>223.&&plan.x<266.)||(plan.x>301.&&plan.x<330.);
-      reflectedLight.indirectDiffuse+=diffuseColor.rgb*vec3(.48,.36,.258)*fill*(sideWalk?1.:.16)*(.29+.71*shade);
-    }
-  #endif
 `
 const slabTint=`
   vec2 course=groundUv*blocks.xy;
@@ -215,8 +150,7 @@ const slabTint=`
   vec3 cell=fract(id.xyx*vec3(.1031,.1030,.0973));
   cell+=dot(cell,cell.yzx+33.33);
   vec2 vein=fract((cell.xx+cell.yz)*cell.zy)-.5;
-  float strength=aisle?(herringbone?.68:.45):1.;
-  diffuseColor.rgb*=1.+visible*strength*blocks.z*(vein.x+vec3(.32,.04,-.29)*vein.y);
+  diffuseColor.rgb*=1.+visible*blocks.z*(vein.x+vec3(.32,.04,-.29)*vein.y);
 `
 
 export function groundSurfaces(finish){
@@ -224,7 +158,6 @@ export function groundSurfaces(finish){
   const slabs=bake('stone',512,[174,173,176],716)
   function material(kind,name,maps,period,roughness,strength,variation,color,blocks){
     const m=finish(kind,name,maps.map,period,color)
-    if(kind==='thirdWalk')m.defines.THIRD_WALK=1
     m.normalMap=maps.normalMap
     m.normalScale.setScalar(strength)
     m.roughness=roughness
@@ -249,9 +182,8 @@ export function groundSurfaces(finish){
         diffuseColor.rgb*=texture2D(map,groundUv).rgb;
         diffuseColor.rgb*=1.+groundScale.y*(wear.x+vec3(.28,0.,-.24)*wear.y);
         ${blocks?slabTint:''}
-        ${brick?`if(!mall)diffuseColor.rgb*=vec3(.92,.69,.64);
-          else if(plan.x>328.&&plan.x<380.)diffuseColor.rgb*=vec3(.34,.44,.39);`:''}
-        ${blocks?avenueTones:`if(turf&&plan.x>28.&&plan.x<380.&&abs(plan.y-59.-.103*plan.x)<16.){
+        ${brick?'diffuseColor.rgb*=vec3(.92,.69,.64);':''}
+        ${blocks?'':`if(turf&&plan.x>28.&&plan.x<380.&&abs(plan.y-59.-.103*plan.x)<16.){
           vec2 grass=texture2D(map,groundUv*.41+wear*.23).rg;
           diffuseColor.rgb*=vec3(1.53,1.37,.67)*(.71+.68*grass.g+.52*wear.y);
         }`}
@@ -263,8 +195,6 @@ export function groundSurfaces(finish){
         float nearWeight=1.-smoothstep(64.,576.,dot(vViewPosition,vViewPosition));
         normal=normalize(normal+mat3(viewMatrix)*vec3(slope.x,0.,-slope.y)*nearWeight);
       `)
-      if(blocks)shader.fragmentShader=shader.fragmentShader.replace('#include <lights_fragment_end>',
-        '#include <lights_fragment_end>\n'+avenueBounce)
     }
     return m
   }

@@ -3,9 +3,9 @@ import {zhixing,westRoad,contextRoads,gateRoad} from './plan.js'
 import {promenade,lakeRoad,mall,mallZ} from './library/site.js'
 import {avenueZ,brickLeft,walkLeft,bedLeft} from './avenue/layout.js'
 import {libraryPoint} from './library/placement.js'
-import {eastPoint} from './east-ground.js'
+import {eastPoint,eastSection} from './east-ground.js'
 import {mainTrack,southTrack,sportsPoint,trackStraight} from './sports-layout.js'
-import {westGateSite,gateSite,bellSite,bridgeSite,trainSite} from './survey.js'
+import {gateSite,bellSite,bridgeSite,trainSite} from './survey.js'
 import {classroomSite} from './teaching/sites.js'
 import * as T from 'three'
 import {canvasMap,rng,indexedGeometry} from './kit.js'
@@ -266,7 +266,7 @@ function route(points,radius) {
   return {length,coords,rate:n/length}
 }
 
-function population(world) {
+export function population(world) {
   const rng0=rng(381),members=[]
   const unresolved=[]
   function flow(label,type,count,speed,path,radius,grouped=false){
@@ -329,14 +329,20 @@ function population(world) {
   walk('图书馆广场',9,across(-17,17,-53,2).map(p=>libraryPoint(...p)),2)
   walk('二教门廊',8,along(210,-66.1,-55.77,1.73).map(p=>classroomSite.point(...p)))
   walk('机车博物园',8,across(418,481,-133.85,.61).map(p=>trainSite.point(...p)))
-  for(const s of [-1,1])walk(s<0?'南门北侧':'南门南侧',8,across(500,531,-113+s*8.36*unit,.267).map(p=>gateSite.point(...p)),.6,false)
+  for(const s of [-1,1]){
+    const lane=d=>[[466,-101.22+s*8.93+d],[485,-102.55+s*8.93+d],[494,-102.76+s*6.23+d],
+      ...[510,516.6].map(x=>gateSite.point(x,-113+s*8.36*unit+d)),
+      gateSite.point(517.5+d,-113+s*5.9)]
+    walk(s<0?'南门北侧':'南门南侧',8,[...lane(-.267),...lane(.267).reverse()],.6,false)
+  }
   walk('竢实扬华碑',8,[[334,-85.9],[334,-100.96],[346,-102.14],[346,-87.18]],1.8)
   walk('钟亭',4,[[-238,-33],[-248,-33],[-248,-43],[-238,-43]].map(p=>bellSite.point(...p)),3,false)
   // Use the stone landing between the Teaching 3 lawn and the bicycle bay.
   walk('三教入口',3,along(114.8,-62.4,-57.64,1.2).map(([x,z])=>[x+.104*(z+70.46),z]))
   for(const [x,z] of [[290,-74],[352,-66],[106,-80],[199,-94],[278,-99],[-137,-27]]) {
     const from=mallZ(x)
-    walk(x+'教学楼口',3,along(x,from+Math.sign(z-from)*2,z,1.2))
+    const lane=x===106?along(106.35,from-2,z,.94).map(([u,v])=>[u+.104*(v-from),v]):along(x,from+Math.sign(z-from)*2,z,1.2)
+    walk(x+'教学楼口',3,lane)
   }
   // Teaching 7 has four long beds. Use the openings on either side of
   // the second one, turning on the pavement beyond the ends.
@@ -346,12 +352,6 @@ function population(world) {
   walk('虹桥步行',18,rainbow(259,10,82,1.49),1.8)
   walk('虹桥东侧',11,rainbow(268,16,77,1.51))
   flow('虹桥骑行','bike',9,3.53,rainbow(250,11,82,1.47),2)
-  walk('二号湖桥',7,along(177,31,76,1.18).map(([x,z])=>[x+(z-51)*.11,z]))
-  walk('北湖桥',6,along(-149,53,91,1.11).map(([x,z])=>[x+(z-71)*.08,z]))
-  const bankRoute=points=>[...points.map(([x,z])=>[x,z-.56]),...points.slice().reverse().map(([x,z])=>[x,z+.56])]
-  walk('图书馆对岸',24,bankRoute(promenade.filter(([x])=>x>=-110&&x<=142)),3)
-  walk('湖边',14,bankRoute(promenade.filter(([x])=>x>=142&&x<=312)),2)
-  // Residential courtyards and cafeteria frontage.
   const lanes=(points,width)=>{
     const side=offset=>points.map(([x,z],i)=>{
       const [a,b]=points[max(0,i-1)],[c,d]=points[min(i+1,points.length-1)]
@@ -360,7 +360,14 @@ function population(world) {
     })
     return [...side(width),...side(-width).reverse()]
   }
-  const diningFront=[[148,263.9],[172,264],[190,261.4],[207,262.3],[224,265.8],[240,260.5]]
+  const secondBridge=[[174.8,31],[178.1,61],[179,69],[180.75,76]]
+  walk('二号湖桥',7,lanes(secondBridge,1.12))
+  walk('北湖桥',6,along(-149,53,91,1.11).map(([x,z])=>[x+(z-71)*.08,z]))
+  const bankRoute=points=>[...points.map(([x,z])=>[x,z-.56]),...points.slice().reverse().map(([x,z])=>[x,z+.56])]
+  walk('图书馆对岸',24,bankRoute(promenade.filter(([x])=>x>=-110&&x<=142)),3)
+  walk('湖边',14,bankRoute(promenade.filter(([x])=>x>=142&&x<=312)),2)
+  // Residential courtyards and cafeteria frontage.
+  const diningFront=[[148,263.9],[172,264],[190,261.4],[207,264.5],[219,265.8],[232,264],[240,260.5]]
   walk('三食堂',17,lanes(diningFront,.79))
   walk('天佑斋六栋',16,[[250.5,160],[251.1,177.42],[241.8,177.42],[241.8,178.55],
     [250.25,178.55],[250.4,211.3],[251.6,211.3],[252.2,180],[251.8,160]],.45,false)
@@ -369,7 +376,11 @@ function population(world) {
   walk('四食堂',12,lanes([[-247,250.6],[-224,251.3],[-210,252.1],[-191,254.1],[-174,254.5]],.85))
   walk('南区宿舍',17,lanes([[147,217.2],[159,213],[165,211.7],[174,211.7],[195,212.1],[213,211.8],
     [230,216.9],[234,219.04],[246,219.04],[251,219.6]],.34),.7)
-  walk('东门',13,along(-15.2,-247,-150,1.04).map(p=>eastPoint(...p)),1.2)
+  const eastWalk=[-247,-240,-232,-222,-153,-150].map(v=>{
+    const {centre,half}=eastSection(v)
+    return eastPoint(centre-half-2.65,v)
+  })
+  walk('东门',13,lanes(eastWalk,.85),1.2)
   for(const side of [-1,1]){
     const path=(z,d)=>[walkX(side,z)+side*d,z]
     walk(side<0?'旗台西侧步道':'旗台东侧步道',10,[path(-199,3.85),path(-83,3.85),path(-83,5.5),path(-199,5.5)],1)
@@ -377,7 +388,8 @@ function population(world) {
   }
   flow('生活区单车','bike',13,4.18,lanes([[273.4,111],[274.5,138],[275.1,161],[274.2,195],[274.6,218],[274.8,263]],1.24),1.5)
   flow('食堂单车','bike',8,3.79,lanes([[276,265.9],[291,267],[309,266],[315,264.3],[322,259.4],[328,255.7],[347,256.5],[356,265.5],[379,266.5]],1.1),1.4)
-  flow('南区单车','bike',10,4.27,along(121,130,290,1.05),1.2)
+  // The east walk follows the road. The parallel strip at x=121 is planted.
+  flow('南区单车','bike',10,4.27,lanes([[114,130],[114.17,145],[113.94,181],[113.76,222],[113.64,260],[113.69,287]],1.05),1.2)
   // Motor traffic stays on the asphalt network, away from the mall.
   flow('南门车道','car',2,5.93,lanes(gateRoad.slice(1),-1.04),2.1)
   flow('东门车道','car',6,7.33,lanes(contextRoads[1].slice(4,10),2.1),3.8)
@@ -387,7 +399,7 @@ function population(world) {
   walk('南端湖桥',6,lanes([[326,39],[328.9,59.7],[332.8,85]],.79))
   walk('东门广场',10,across(-30,-16,-255,1.22).map(p=>eastPoint(...p)),1.2)
   walk('综合楼门廊',7,along(-11,-187,-171,1.1),2)
-  walk('西门',9,along(111,310,323,1.45).map(p=>westGateSite.point(...p)),1.4)
+  walk('西门',9,across(90,115,305.7,.8),.8)
   walk('北门',10,lanes([[-353,-27.1],[-346,-27.3],[-332,-30.1],[-326,-32],[-320,-33.9],[-308,-39.9],[-294,-43.2]],.74),1.4)
   // Same local oval and rotation as the track texture in sports.js. Use
   // different lanes and pace for the two groups doing laps.
@@ -406,7 +418,7 @@ function population(world) {
   }
   // The two outer lanes stop before the zebra crossing and the gate posts.
   // Walkers use the narrow building-side path, clear of the shuttle lane.
-  const entry=gateRoad.slice(2,-2)
+  const entry=gateRoad.slice(2).filter(([x])=>x<=485)
   flow('南门骑行','bike',5,3.65,lanes([[415,-97.64],...entry,[490,-103]],-3.06),2.6)
   for(const [a,b,n] of [[70,97,2],[125,174,2],[225,264,1],[282,326,1]]){
     const aisle=[a,...mall.map(p=>p[0]).filter(x=>x>a&&x<b),b].map(x=>[x,a<270?avenueZ(x,(walkLeft+bedLeft)/2):mallZ(x)-7.02])

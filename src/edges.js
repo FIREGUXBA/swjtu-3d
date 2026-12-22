@@ -1,4 +1,8 @@
-import {lawnX,walkYaw} from './promenade.js'
+import {lawnX,walkYaw,onLane,plazaJoint,walkNormalOffset} from './promenade.js'
+import {band,groundTools,roundPaving} from './ground.js'
+import {lowKerb,drainGrate} from './avenue/index.js'
+import {libraryPoint,libraryYaw} from './library/placement.js'
+import {stairProfile} from './library/stairs.js'
 import {perimeter} from './plan.js'
 import {roadClearance} from './nature.js'
 import {rng} from './kit.js'
@@ -45,7 +49,7 @@ export function sportsAnnex(world){
 
 // Low wall sections, planting belts and the long parking strips on the west
 // side. Only the mapped perimeter is reproduced, with openings at the gates.
-export function edges(world,trees,{roadLine,stone,pave,light,bench}){
+export function edges(world,trees,stone){
   const inRoad=roadClearance()
   const k=world.kit(0,0,0,'校园边界'),{box,block}=k
   const rand=rng(1023)
@@ -78,7 +82,7 @@ export function edges(world,trees,{roadLine,stone,pave,light,bench}){
     [49,61.5,308,.3],[52,66,314.4,.34],[131,150,309.6,.78],[156,191,309.9,.84],
     [130,151,316,.72],[154,192.5,316.2,.8],[360.6,388.8,309.9,.47]]){
     const n=Math.round((hi-lo)/1.69),pitch=(hi-lo)/n
-    box((lo+hi)/2,-.042,z,hi-lo,.1,3.55,'#b5b3ac')
+    box((lo+hi)/2,-.042,z,hi-lo+.12,.1,3.55,'#b5b3ac').userData.surface={role:'parking'}
     for(let i=0;i<=n;i++){
       const u=lo+i*pitch
       box(u,.023,z,.052,.012,3.48,'#ede7d7')
@@ -107,12 +111,29 @@ export function edges(world,trees,{roadLine,stone,pave,light,bench}){
     }
   }
   // Gardens flanking the library axis and the alleys between teaching blocks.
-  roadLine([[lawnX(-77),-77],[lawnX(-121),-121]],28.6,stone,-.012)
+  // The centre strip is planted. The four aisles meet the crosswalk in front of the beds.
+  const pitch=5.42
+  const frame={x:lawnX(-100),z:-100,angle:walkYaw}
+  const {area}=groundTools(k)
+  const aisle=[-81,-121].map(z=>[lawnX(z),z])
+  const front=u=>libraryPoint(u,-60),back=u=>onLane(frame,u,-26)
+  const half=walkNormalOffset-2.7
+  area([plazaJoint(-half),plazaJoint(half),back(half),back(-half)],stone,-.004).userData.surface={
+    role:'plaza',id:'library-axis-garden',landing:true,routes:[
+      {role:'path',use:'plaza',width:7.8,points:[band(aisle,-14.3)[0],band(aisle,14.3)[0]]},
+      ...[-1.5,-.5,.5,1.5].map(j=>({role:'path',width:pitch-2.6,points:band(aisle,j*pitch)}))
+    ]
+  }
+  // The stair landing and all four aisles use one continuous stone field.
+  const foot=u=>libraryPoint(u,stairProfile.stairFoot)
+  area([foot(-35),foot(35),front(35),front(-23),[-16.6,-67],[-27,-67]],stone,-.004).userData.surface={role:'apron',landing:true}
+  for(const u of [-12,-6.02,0,6.02,12])drainGrate(k,...front(u),libraryYaw)
   for(let j=-2;j<=2;j++){
-    const z=-100,u=lawnX(z)+j*5.31,v=z+j*1.11
-    box(u,.04,v,2.6,.1,31,'#bab5a5',walkYaw)
-    box(u,.105,v,2.25,.05,30.6,'#798051',walkYaw)
-    for(let i=-2;i<=2;i++)trees.plant(u-1.32*i,v+6.16*i,10.1+1.4*rand(),2)
+    const point=(u,v)=>onLane(frame,j*pitch+u,v)
+    const ring=roundPaving([point(-1.3,-15.5),point(1.3,-15.5),point(1.3,15.5),point(-1.3,15.5)],1.23)
+    area(ring,'#71874c',-.004).userData.surface={role:'green',median:true}
+    lowKerb(k,ring,-.012)
+    for(let i=-2;i<=2;i++)trees.plant(...point(0,6.25*i),10.1+1.4*rand(),2,false,true)
   }
   for(const [x,z,w,d] of [[141,-143,15,59],[238,-143,24,58],[317,-138,24,40],[252,-7,17,55],
     [-208,-15,10,34]]){

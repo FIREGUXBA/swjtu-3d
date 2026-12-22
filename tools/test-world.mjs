@@ -8,10 +8,12 @@ import {trackStraight,trackKerb} from '../src/sports-layout.js'
 import {floorHeight as deck,towerPoint,towerTurn,towerHeight,sideCurve,wingPlan,arcPoint,canopy,floors,podiumCorner,podiumEdge,podiumEnd,westShift} from '../src/library/layout.js'
 import {shorePath,podiumPath,promenade,landingPath,northWalk,lakeRoad} from '../src/library/site.js'
 import {mapRoutes,southFootbridge} from '../src/plan.js'
-import {pavingCoverage} from '../src/ground.js'
+import {pavingCoverage,topFaces} from '../src/ground.js'
+import {checkPaving} from './ground/test-geometry.mjs'
 import {campusVisibility,entranceView} from '../src/visibility.js'
-import {avenuePoint,avenueZ} from '../src/avenue/layout.js'
-import {eastPoint} from '../src/east-ground.js'
+import {avenuePoint,avenueZ,gateBeds,gatePoint,railZ} from '../src/avenue/layout.js'
+import {eastPoint,eastSection} from '../src/east-ground.js'
+import {longWalks,byLibrary,onLane,walkX,lawnX,walkYaw} from '../src/promenade.js'
 import {sitePoint,thirdApproach,libraryPoint as lp,libraryPose,libraryXYZ,libraryLocal,libraryScale as scale,libraryYaw} from '../src/library/placement.js'
 import {stairPoint} from '../src/library/flank.js'
 import assert from 'node:assert/strict'
@@ -62,7 +64,7 @@ const {lakeside}=await import('../src/library/lakeside.js')
 const {libraryOcclusion,lakeBehindEntrance}=await import('../src/library/occlusion.js')
 const {spots} = await import('../src/spots.js')
 const {navigation} = await import('../src/navigation.js')
-const {addLife}=await import('../src/life.js')
+const {addLife,population}=await import('../src/life.js')
 const scene = new T.Scene()
 const world = makeWorld(scene)
 {
@@ -85,7 +87,11 @@ const world = makeWorld(scene)
 const textures = await assets()
 const water = landscape(scene,textures)
 const maps=await surfaceMaps(),trees=lakeTrees(scene,maps.leaves)
-const plants = campus(scene,world,textures,trees.replace)
+const roots=[]
+const plants = campus(scene,world,textures,t=>{
+  if(!t.planter&&t.x> -355)roots.push(t)
+  return trees.replace(t)
+})
 const updateTrees=trees.finish(),occlusion=libraryOcclusion(scene)
 const {addSpring}=await import('../src/spring.js')
 const {addRoom}=await import('../src/room.js')
@@ -121,6 +127,7 @@ console.log('PASS geometry:',meshes,'meshes,',triangles,'triangles,',plants,'pla
   // Test the batched geometry. The shared scratch vector is reused for normals
   // during batching, so checking UVs before that step misses a solid-colour road.
   const paved=scene.getObjectByName('道路与绿化').children.filter(m=>m.material.userData.ground&&m.material.userData.ground!=='stripe')
+  checkPaving(paved)
   const finishes=new Set()
   for(const mesh of paved){
     const {map,userData:{ground,tile}}=mesh.material,{position,uv}=mesh.geometry.attributes
@@ -147,10 +154,18 @@ console.log('PASS geometry:',meshes,'meshes,',triangles,'triangles,',plants,'pla
     return kind
   }
   assert.equal(at(-96,-188),undefined,'No paving in the inlet')
-  // Independent road markings and the west median in the aerial reference.
+  for(const x of [-7,26])for(const dx of [-1.4,0,1.4])for(let z=304;z<=307.5;z+=.5){
+    assert(['concrete','pave','stone'].includes(at(x+dx,z)),`Crossing landing at ${x+dx},${z}`)
+  }
+  // Keep the west crossing on asphalt, clear of both planted islands.
   for(const [x,z] of [[-40,-244.7],[81,-219.9],[182,-199.2],[260,-183.1],[350,-164.6],
     [440,-99.4],[480,-102.3],[98.8,174],[107.8,174],[289,102],[350,302.5]])assert.equal(at(x,z),'road',`carriageway ${x},${z}`)
   assert.equal(at(103.4,174),'lawn')
+  assert.equal(at(103.2,325.1),'lawn')
+  for(const z of [316.76,318.28,319.8])assert.equal(at(103.25,z),'road')
+  assert.equal(at(103.2,325.5),'lawn')
+  for(let x=254;x<=268;x+=.25)assert.equal(at(x,108.2),'stone',`Lake sidewalk at ${x}`)
+  assert.equal(at(260,112),'lawn')
   assert.equal(at(103,246),'road')
   const lot=scene.getObjectByName('道路与绿化')
   function lotHeight(u,v){
@@ -185,41 +200,59 @@ console.log('PASS geometry:',meshes,'meshes,',triangles,'triangles,',plants,'pla
     else if(kind)assert(paved.includes(o),'uncut pavement in '+o.parent.name)
   })
   const joints=[
-    [248,-85,'pave'],[79,-66,'granite'],[79.7,-59,'brick'],[80,-55,'road'],[83.85,-58.17,'brick'],[141,-69,'pave'],
-    [-14,-129,'road'],[-26,-129.8,'road'],[-10,-199,'concrete'],[-14,-200,'road'],[136,-155,'road'],
-    [249,106,'road'],[19,90,'road'],[-13,93,'road'],[97,101,'road'],[385,-16,'road'],[389,-16,'concrete'],[371,161.08,'pave']
+    [248,-85,'stone'],[79,-66,'stone'],[79.7,-59,'brick'],[80,-55,'road'],[83.85,-58.17,'brick'],[141,-69,'stone'],
+    [-14,-129,'road'],[-26,-129.8,'road'],[-10,-199,'stone'],[-14,-200,'road'],[136,-155,'road'],
+    [249,106,'road'],[19,90,'road'],[-13,93,'road'],[97,101,'road'],[385,-16,'road'],[389,-16,'stone'],[371,161.08,'stone']
   ]
   for(const [x,z,kind] of joints){
     ray.ray.origin.set(x,1,z)
     assert.deepEqual(ray.intersectObjects(paved,false).map(hit=>hit.object.material.userData.ground),[kind],`Paving layers at ${x},${z}`)
   }
   console.log('PASS single pavement at',joints.length,'junction samples')
-  for(const [x,z,finish] of [[305,302,'road'],[322,309,'lawn'],[322,315,'brick'],[300,314,'stone'],
-    [135,24,'thirdWalk'],[146,21,'road'],[150,25,'thirdWalk'],[162,27,'thirdWalk'],[175,25,'thirdWalk'],
-    [130.6,28.1,undefined],[140,30.3,undefined],[149,30.8,'concrete'],[152.9,30,'concrete'],[153.1,30,'stone'],
+  // Sweep both former slivers between the three bridge approaches.
+  for(const side of [-1,1])for(let z=22;z<35;z+=.25){
+    const x=254+(z-16)*.1+side*4.52
+    for(const offset of [-2.65,0,2.65])assert.equal(at(x+offset,z),'stone',`Rainbow landing at ${x+offset},${z}`)
+  }
+  for(const [x,z] of [[-203.2,207],[-202.95,211],[-312,252.5],[263,256],[243,276],[246.3,273.4],
+    [337,265.6],[314.05,188],[367.22,156.58],[370.55,156.6],[269.32,325.43],[58.89,-217.09],
+    [216.36,-213.42],[233.61,-210.08],[-50.09,-126.31],[29,102.2],[33.5,105.2],[91.98,125.26],[-69,-57]]){
+    assert.equal(at(x,z),'stone',`Continuous stone at ${x},${z}`)
+  }
+  for(const [x,z] of [[-480,-70],[-544,11],[-437,65],[-614,176],[-404,225]]){
+    assert.equal(at(x,z),'pave',`Residential court at ${x},${z}`)
+  }
+  assert.equal(at(253.7,212),'lawn')
+  assert.equal(at(302.7,186),'lawn')
+  assert.equal(at(-203,201.5),undefined)
+  assert.equal(at(262.95,309.9),'brick')
+  for(const [x,z,finish] of [[305,302,'road'],[322,309,'lawn'],[322,315,'brick'],[300,314,'brick'],
+    [135,24,'stone'],[146,21,'road'],[150,25,'stone'],[162,27,'stone'],[175,25,'stone'],
+    [130.6,28.1,undefined],[140,30.3,undefined],[149,30.8,'stone'],[152.9,30,'stone'],[153.1,30,'stone'],
     [92,21,undefined],[93.5,21,'stone'],[96,24,'stone'],[85.1,24.95,undefined],
-    [48,-61,'lawn'],[35.8,-59.54,'granite'],[48,-66.3,'pave'],[120,-78,'pave'],[343,-97,'brick'],
-    [98,272,'road'],[104,269,'lawn'],[108,273,'road'],[-215,309,'concrete'],[150,313,'concrete'],
-    [531,76,'road'],[501,38,'concrete'],[499,115.75,'brick'],[420,-107,'stone'],[424,-105,'lawn'],
-    [218,-345,'concrete'],[385,-195,'earth'],[476,-76,'earth'],[434.9,-60,'earth'],[476,-94.6,'granite'],
-    [464,-109.5,'stone'],[144,266,'pave'],[331,256,'pave'],[231,267,'brick'],[-220,272,'road'],
-    [249,-224,'stone'],[260.33,83.1,'stone'],[256.24,84.9,'granite'],[384,-135,'road']]){
+    [48,-61,'lawn'],[35.8,-59.54,'granite'],[48,-66.3,'stone'],[120,-78,'stone'],[343,-97,'stone'],
+    [98,272,'road'],[104,269,'lawn'],[108,273,'road'],[-215,309,'stone'],[150,313,'concrete'],
+    [531,76,'road'],[501,38,'stone'],[499,115.75,'stone'],[420,-107,'stone'],[424,-105,'stone'],
+    [218,-345,'concrete'],[385,-195,undefined],[476,-76,'earth'],[434.9,-60,undefined],[476,-94.6,'stone'],
+    [464,-109.5,'stone'],[144,266,'stone'],[331,256,'stone'],[231,267,'stone'],[-220,272,'road'],
+    [249,-224,'stone'],[260.33,83.1,'stone'],[256.24,84.9,'stone'],[384,-135,'road']]){
     assert.equal(at(x,z),finish,`Surface at ${x},${z}`)
   }
-  for(const [x,d,name] of [[38,8,'灰人字砖'],[60,8,'红灰人字砖'],[74.1,8,'红灰人字砖'],
-    [74.7,8,'红人字砖'],[113,-2.6,'灰人字砖'],[132,8,'红人字砖'],[136.7,8,'红人字砖'],
-    [136.96,8,'浅色分隔带'],[137.2,8,'灰人字砖'],[147,8,'灰人字砖'],[182,8,'灰人字砖'],
-    [126.08,8,'浅色分隔带'],[199,8,'灰人字砖'],[248,8,'灰人字砖'],[288,19,'灰人字砖']]){
-    const [u,v]=avenuePoint(x,d)
+  // Two older bare-earth traces are now within occupied building footprints.
+  for(const [x,z] of [[385,-195],[434.9,-60]])assert(world.blocked(x,z),`Missing foundation at ${x},${z}`)
+  // The shuttle route has a single bond through the former colour changes and cross strips.
+  for(const x of [38,60,74.1,74.7,126.08,132,136.7,136.96,137.2,147,182,199,248,288]){
+    const [u,v]=avenuePoint(x,8)
     ray.ray.origin.set(u,1,v)
-    assert.deepEqual(ray.intersectObjects(paved,false).map(hit=>hit.object.material.name),['人文大道·'+name])
+    assert.deepEqual(ray.intersectObjects(paved,false).map(hit=>hit.object.material.name),['人文大道·红人字砖'])
   }
+  for(const [x,d] of [[113,-2.6],[288,19]])assert.equal(at(...avenuePoint(x,d)),'stone')
   for(const x of [70,84,94,111,123,132,175,235,257]){
     for(const d of [-1.33,2,5.47])assert.equal(at(...avenuePoint(x,d)),'lawn')
-    assert.equal(at(...avenuePoint(x,-2.61)),'brick')
+    assert.equal(at(...avenuePoint(x,-2.61)),'stone')
   }
   const bricks=paved.filter(o=>o.material.name.startsWith('人文大道·')&&o.material.userData.ground==='brick')
-  const brickLane=pavingCoverage([...bricks,...paved.filter(o=>o.material.name==='人文大道·浅色分隔带')])
+  const brickLane=pavingCoverage(bricks)
   let sections=0
   for(let x=29.84;x<294.4;x+=.25){
     for(const d of [5.56,6.32,7.95,8.41,9.39,10.58,11.25]){
@@ -229,9 +262,8 @@ console.log('PASS geometry:',meshes,'meshes,',triangles,'triangles,',plants,'pla
     }
     sections++
   }
-  const herringbone=pavingCoverage(bricks)
   for(const x of [39,63,84,106.94,118,140,148,162,181,206.84,234,267,282]){
-    for(const d of [5.49,5.54,11.27,11.32])assert.equal(herringbone(...avenuePoint(x,d)),d>5.52&&d<11.29)
+    for(const d of [5.49,5.54,11.27,11.32])assert.equal(brickLane(...avenuePoint(x,d)),d>5.52&&d<11.29)
   }
   for(const [x,d] of [[88,2],[108,12],[120,13.6],[148,13.4],[110.8,-9.2]]){
     ray.ray.origin.set(x,1,avenueZ(x,d))
@@ -243,22 +275,125 @@ console.log('PASS geometry:',meshes,'meshes,',triangles,'triangles,',plants,'pla
   for(const x of [94.86,95.36,95.92,96.42,118.99,119.6,120.23,120.83])assert(world.blocked(x,avenueZ(x,12.16)))
   const heights=[6,5.52,5.31].map(d=>{
     ray.ray.origin.set(109.7,.09,avenueZ(109.7,d))
-    return ray.intersectObject(lot).find(hit=>!hit.object.material.transparent).point.y*METRES
+    // The raycaster sees whole foliage cards, including the cut-out pixels.
+    return ray.intersectObject(lot).find(({object:{material:m}})=>!m.transparent&&!m.alphaTest).point.y*METRES
   })
   assert(heights[0]<.01&&heights[1]>.09&&heights[1]<.1&&heights[2]<heights[1]&&heights[2]>.06)
   console.log('PASS library to Teaching 1:',sections,'brick lane sections, 5 raised lawns, 8 parked bikes, paving / curb / turf (mm)',heights.map(h=>Math.round(1000*h)))
   for(const x of [90.21,106.35,116,129])for(let d=-1.3;d<5.5;d+=.2){
     const [u,z]=avenuePoint(x,d)
-    assert.equal(at(u,z),'granite',`Crossing finish at ${u},${z}`)
+    assert.equal(at(u,z),'stone',`Crossing finish at ${u},${z}`)
     assert(!world.blocked(u,z),`Blocked crossing at ${u},${z}`)
   }
-  console.log('PASS avenue: square tiles, both herringbone walks, grass beds and four open crossings')
-  // Sample the cross-joints on both sides of the statue and the return to the drain.
+  console.log('PASS avenue: continuous stone and brick walks, grass beds and four open crossings')
+  // The forecourt is a continuous slab field outside the stone plinth.
   for(const u of [-9,-3,4,10])for(const v of [-4.29,-1.43,1.43,4.29]){
     const c=Math.cos(.103),s=Math.sin(.103)
     assert.equal(at(198.88+u*c+v*s,-78.35-u*s+v*c),'stone')
   }
   assert.equal(at(196.72,-86.17),'stone')
+  const hard=pavingCoverage(paved.filter(m=>!['lawn','earth'].includes(m.material.userData.ground)))
+  assert(roots.length>0)
+  for(const {x,z} of roots)assert(!hard(x,z),`Plant rooted in paving at ${x},${z}`)
+  const courses=new Set()
+  for(const {type,course} of population(world).members){
+    if(type==='run'||courses.has(course))continue
+    courses.add(course)
+    for(const {x,z} of course.coords)assert(hard(x,z)||world.height(x,z)>0,`${type} off pavement at ${x},${z}`)
+  }
+  console.log('PASS planting and travel:',roots.length,'roots clear of paving,',courses.size,'supported routes')
+  for(const t of [.1,.5,.9,1.1]){
+    const [x,z]=diningSite.point(186,285-13.32+1.5*t)
+    ray.ray.origin.set(x,1,z)
+    const top=ray.intersectObject(scene.getObjectByName('天佑斋南区'))[0].point.y*METRES
+    assert(Math.abs(top-world.height(x,z))<.0001&&Math.abs(top-Math.min(.1,-.004+.104*t))<.0001,'Dining entrance ramp')
+  }
+  const roadSurface=paved.find(o=>o.material.userData.ground==='road')
+  const grade=roadSurface.localToWorld(new T.Vector3().fromBufferAttribute(roadSurface.geometry.attributes.position,0)).y
+  const terrain=scene.children.find(o=>o.userData.terrain)
+  assert(Math.abs(terrain.geometry.attributes.position.getY(0)-grade)<1e-7,'Grass and paving meet at grade')
+  let markings=0
+  scene.traverse(o=>{
+    if(o.material?.userData.ground!=='stripe')return
+    topFaces(o,(a,b,c)=>{
+      for(const {x,y,z} of [a,b,c]){
+        assert(Math.abs((y-grade)*METRES-.002)<1e-6,`Paint height at ${x},${z}`)
+        assert(hard(x,z),`Unsupported paint at ${x},${z}`)
+      }
+      assert(hard((a.x+b.x+c.x)/3,(a.z+b.z+c.z)/3),'Unsupported marking centre')
+      markings++
+    })
+  })
+  assert(markings>0)
+  console.log('PASS line markings:',markings,'triangles supported, 2 mm above pavement')
+  function openWalk(p){
+    assert(hard(...p)&&!world.blocked(...p),`Interrupted walk at ${p}`)
+  }
+  const motor=pavingCoverage(paved.filter(m=>m.material.userData.ground==='road'))
+  const turf=pavingCoverage(paved.filter(m=>m.material.userData.ground==='lawn'))
+  for(const s of [-1,1])for(const [a,b] of gateBeds){
+    for(let x=a+.4;x<b-.4;x+=.25){
+      assert(turf(...gatePoint(x,s*5.84)),`Missing soil under south gate trees at ${x}`)
+      openWalk(gatePoint(x,s*8.1))
+    }
+  }
+  for(const s of [-1,1]){
+    for(const d of [2.65,3.55,4.7,5.75])assert.equal(at(...gateSite.point(515.7,-113+s*d)),'stone')
+    for(let x=515.5;x<517.6;x+=.1)openWalk(gateSite.point(x,-113+s*8.36/METRES))
+  }
+  for(let x=401;x<479;x+=.25)for(const d of [.75,1.9,3.1])openWalk([x,railZ(x)+d])
+  for(const [x,z,yaw,span] of [[383.25,-117.7,-1.55,7.84],[385.56,-78.6,-1.57,7.38]]){
+    for(const d of [-1.525,0,1.525])for(let u=-span/2;u<=span/2;u+=.08){
+      assert(motor(x+d*Math.cos(yaw)+u*Math.sin(yaw),z-d*Math.sin(yaw)+u*Math.cos(yaw)),`Crosswalk outside road at ${x},${z}`)
+    }
+  }
+  for(const side of [-1,1])for(let d=-2.2;d<=2.2;d+=.1){
+    assert.equal(at(...avenuePoint(200.057+side*2.22,1.192+d)),'granite')
+    assert.equal(at(...avenuePoint(200.057+d,1.192+side*2.22)),'granite')
+  }
+  const court={x:lawnX(-100),z:-100,angle:walkYaw}
+  for(const j of [-1.5,-.5,.5,1.5])for(let v=-25;v<=40;v+=.25){
+    for(const d of [-.7,0,.7])openWalk(onLane(court,j*5.42+d,v))
+  }
+  for(const {side,start,end} of longWalks){
+    for(let z=end;z<=start;z+=.25)openWalk([walkX(side,z),z])
+    const x=side<0?-25.5:9.9
+    for(let v=-11;v<7;v+=.2)openWalk(eastPoint(x,v))
+    for(let v=-240;v<=-20;v+=.25){
+      const {centre,half}=eastSection(v)
+      for(const d of [1.55,2.5,3.45]){
+        const p=eastPoint(centre+side*(half+d),v)
+        openWalk(p)
+        assert(!motor(...p),`Carriageway cuts east walk at ${p}`)
+      }
+      const lane=eastPoint(centre+side*(half-3),v)
+      assert(motor(...lane)&&!world.blocked(...lane),`East avenue blocked at ${lane}`)
+    }
+    for(let v=-266.9;v< -240;v+=.2){
+      const {centre,half}=eastSection(v)
+      const t=Math.max(0,Math.min(1,(-v-247)/9))
+      const u=(centre+side*(half+2.5))*(1-t)+(-4.39+side*18.8)*t
+      for(const d of [-.8,0,.8])openWalk(eastPoint(u+d,v))
+      if(v< -255)for(const d of [-1,0,1]){
+        const p=eastPoint(-4.39+side*6.14+d,v)
+        assert(motor(...p)&&!world.blocked(...p),`East gate clearance at ${p}`)
+      }
+    }
+  }
+  assert.equal(at(...eastPoint(-7.35,-132.4)),'lawn')
+  assert.equal(at(...eastPoint(-4.39,-257)),'stone')
+  console.log('PASS library tree court, both flag walks, Zhixing crossings, sculpture bypass and east gate portals')
+  for(let x=70;x<377;x+=.2)for(const d of [-6.65,-7.205,-7.75])openWalk(avenuePoint(x,d))
+  for(const x of [106.35,198.6,277.5,280.6,315.75,353.63,356.95,360.25]){
+    for(let d=-16.75;d< -6.65;d+=.15)openWalk(avenuePoint(x,d))
+  }
+  for(let z=-114.7;z< -104.5;z+=.15)openWalk([446.35-(z+114.7)*.06,z])
+  // Check the actual pavement through all three arches, including the pier depth.
+  for(let x=512.5;x<=515.5;x+=.25)for(const d of [-8.36,-2.9,0,2.9,8.36]){
+    const p=gateSite.point(x,-113+d/METRES)
+    assert.equal(at(...p),Math.abs(d)>4?'stone':'road',`Gate at ${p}`)
+    assert(!world.blocked(...p),`Gate pier at ${p}`)
+  }
   const aisles=[
     [[98.5,265],[98.5,318],[95,325]],[[108.3,265],[108.3,319],[112,325]],
     [[130,312.6],[184,313],[190,313],[193.7,310.9],[196.3,307]],
@@ -328,11 +463,11 @@ console.log('PASS geometry:',meshes,'meshes,',triangles,'triangles,',plants,'pla
 
   const library=scene.getObjectByName('图书馆'),roads=scene.getObjectByName('道路与绿化')
   const hedge=scene.getObjectByName('馆前花池枝叶')
-  const stone=roads.children.find(m=>m.material.name==='馆前广场铺装')
+  const stone=roads.children.find(m=>m.material.name==='浅色花岗岩'),shared=stone.material
   const wall=library.children.find(m=>m.material.vertexColors)
   const glass=library.children.find(m=>m.material.name==='门厅玻璃')
   const sign=library.children.find(m=>m.material.name==='馆名金字')
-  const names=[stone,wall,glass,sign],materials=names.map(m=>m.material)
+  const names=[wall,glass,sign],materials=names.map(m=>m.material)
   assert.equal(maps.entranceLight.flipY,false)
   assert.equal(maps.entranceLight.minFilter,T.LinearFilter)
   assert.equal(maps.entranceLight.colorSpace,T.NoColorSpace)
@@ -353,6 +488,7 @@ console.log('PASS geometry:',meshes,'meshes,',triangles,'triangles,',plants,'pla
   assert(lakeBehindEntrance(view))
   bay.update(view,4,false);assert(hedge.visible)
   bay.setLow(true);bay.update(view,5,true);assert(!hedge.visible)
+  assert.equal(stone.material,shared,'The library quality switch preserves shared campus paving')
   names.forEach((m,i)=>assert.notEqual(m.material,materials[i]))
   bay.setLow(false);bay.update(view,6,false)
   names.forEach((m,i)=>assert.equal(m.material,materials[i]))
@@ -360,7 +496,7 @@ console.log('PASS geometry:',meshes,'meshes,',triangles,'triangles,',plants,'pla
   view.position.set(...libraryXYZ(1.28,4.51,-29));view.lookAt(...libraryXYZ(0,3,8));view.updateMatrixWorld();assert(!lakeBehindEntrance(view))
   view.position.set(0,2,70);view.updateMatrixWorld();assert(!lakeBehindEntrance(view))
   bay.update(view,7,false);assert(!hedge.visible)
-  console.log('PASS library entrance: scoped stone, glass and letters, hedge LOD and clear views past the wings')
+  console.log('PASS library entrance: shared stone, glass and letters, hedge LOD and clear views past the wings')
 }
 
 {
@@ -1082,9 +1218,10 @@ walk(346,-85)
 walk(334,-85)
 walk(325,-91)
 walk(302,-88.1)
-walk(299.9,-89.1)
-walk(299.9,-94.4)
-walk(264,-90.2)
+// Cross the planted row at the gap beside the last bench, then use the through walk.
+walk(...avenuePoint(301.5,1.5))
+walk(...avenuePoint(301.5,-7.2))
+walk(...avenuePoint(264.65,-7.2))
 walk(264.6,-83.3)
 walk(224,-79.35)
 walk(210,-79)
@@ -1131,7 +1268,6 @@ const redWalk=[29.9,66,106,144,175,201,229,256,288.6].map(x=>avenuePoint(x,7.95)
 assert(nav.pose([...redWalk[0],redWalk[1][0],1.68,redWalk[1][1]],true))
 for(const point of [...redWalk,avenuePoint(288.6,21),[290,-67.75],...redWalk.toReversed()])walk(...point)
 console.log('PASS uninterrupted walk: library > Teaching 3 > Teaching 2 > Teaching 1 portico and back')
-const {longWalks,byLibrary,onLane,walkX}=await import('../src/promenade.js')
 for(const path of longWalks){
   const {length,start,end,side}=path
   const check=(z)=>[walkX(side,z),z]

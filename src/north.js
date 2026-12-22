@@ -2,8 +2,9 @@ import * as T from 'three'
 import {tileMap,rng,localBox} from './kit.js'
 import {facade} from './teaching/buildings.js'
 import {band,groundTools} from './ground.js'
+import {arcSteps} from './ground-lines.js'
 import {estates,campusBuildings,buildingWings} from './north-buildings.js'
-import {northRoads,labPoint,labYaw,labDrive} from './north-roads.js'
+import {northRoads,northLakeFork,lakeCrossing,labPoint,labYaw,labDrive} from './north-roads.js'
 export {campusBuildings,northRoads}
 
 const cream='#e4dbca', chalk='#f2eae0', brick='#9e5946', ochre='#b98c64'
@@ -135,53 +136,78 @@ function drawWing({box,block},[x,z,w,d,a],h,floors,color){
 
 function drawRoads(q) {
   const {roadLine,area,pad}=groundTools(q)
-  for(const [path,width,paved,height=paved?.014:.001,surface] of northRoads) {
-    const route=surface==='labDrive'?[...path.slice(0,4),...labDrive,...path.slice(12)]:path
-    const tapered=route.some(p=>p.length>2)
-    function strip(extra,material,y){
-      if(!tapered)return roadLine(route,width+2*extra,q.mat(material),y)
+  for(const [i,[path,width,role='courtyard',level,surface,ends]] of northRoads.entries()) {
+    const id=`northRoads[${i}]`,asphalt=!['path','courtyard','apron'].includes(role)&&surface!=='concrete'
+    const height=level??(asphalt?.014:.001)
+    // Keep the original planting stations. The hospital turn branches from
+    // the existing walk at x=-415, which already runs to the street.
+    const route=surface==='labDrive'?[...path.slice(0,4),...labDrive,...path.slice(12)]:
+      surface==='hospitalTurn'?path.slice(1):path
+    function strip(points,extra,material,y,meta){
       const edge=side=>(w=width)=>side*(w/2+extra)
-      area(band(route,edge(1),edge(-1)),q.mat(material),y).userData.walkway=true
+      const mesh=area(band(points,edge(1),edge(-1)),q.mat(material),y)
+      mesh.userData.walkway=true
+      mesh.userData.surface=meta
     }
-    strip(paved?.41:.22,curb,height-.004)
+    // Only the estate perimeter and hospital through walks have their own kerbs.
+    if(role==='courtyard'||role==='apron'){
+      strip(route,.22,apron,height,{role,id})
+      continue
+    }
+    // The concrete service aisle and the bays are cast in the same slab.
+    if(surface==='concrete'){
+      strip(route,.22,curb,height,{role,id,points:route,width,ends})
+      continue
+    }
+    strip(route,asphalt?.41:.22,curb,height-.004,{role:'kerb',id:id+'.kerb'})
     if(surface==='courtTurn'){
-      // Share a cross-section at the start of the pale parking apron.
-      for(const [part,mat] of [[route.slice(0,2),road],[route.slice(1),curb]]){
-        area(band(part,(w=width)=>w/2,(w=width)=>-w/2),q.mat(mat),height).userData.walkway=true
-      }
-    }else strip(0,surface==='concrete'?curb:paved?road:apron,height)
+      const aisle=route.slice(0,2),turn=route.slice(1)
+      strip(aisle,0,road,height,{role,id,points:aisle,width,ends:['实验室墙前的服务车道以半圆形路面收尾',null]})
+      // The final tangent sets the kerb direction and shares the concrete walk.
+      strip(turn,0,curb,height,{role,id:id+'.turn',points:turn.slice(0,-1),width})
+    }else if(role==='parking'||role==='junction')strip(route,0,road,height,{role,id})
+    else strip(route,0,asphalt?road:apron,height,{role,id,
+      points:surface==='outerWalk'?route.slice(0,2):route,width,ends,use:surface==='outerWalk'?'link':undefined})
   }
   // The lake-side branch leaves the broad junction east of the estate road.
-  roadLine([[-337,-30],[-342,-23],[-351,-17],[-358,-11],[-365,-2],[-370,8],[-372,18],[-372.3,25]],5.4,q.mat(road),-.012)
+  roadLine([northLakeFork,[-342,-23],[-351,-17],[-358,-11],[-365,-2],[-370,8],[-373,18],[...lakeCrossing,6.3]],5.4,q.mat(road),-.012,0,{role:'branch',id:'north.lake'})
+  // The parked row beside the kindergarten opens onto the estate road.
+  area([[-395,176.8],[-383,175.2],[-376.4,172.6],[-373,178],[-372,184.5],[-378,184],[-386,182],[-394,182.8]],
+    q.mat(curb),-.012).userData.surface={role:'parking',id:'north/kindergarten-parking'}
   // The striped splitter opens into a single paved throat.
-  area([[-369,-47],[-365,-47],[-365,-41],[-361,-36],[-354,-32],[-347,-32],
-    [-345,-27],[-352,-21],[-359,-23],[-367,-26],[-374,-28]],q.mat(road),.012)
+  area([[-366.5,-45],[-365,-44],[-364,-40],[-361,-36],[-354,-32],[-347,-32],
+    [-345,-27],[-352,-22],[-359,-23],[-367,-26],[-374,-28]],q.mat(road),.012).userData.surface={role:'junction'}
   // Wind tunnel service yard. Its parking bays and pale approach are on
   // the laboratory grid, at an angle to the street leading to the gate.
-  const lab=(points,material=curb)=>area(points.map(p=>labPoint(...p)),q.mat(material),-.023)
+  const lab=(points,role,material=curb)=>{
+    area(points.map(p=>labPoint(...p)),q.mat(material),-.023).userData.surface={role}
+  }
+  // Take the full vehicle apron up to the wind tunnel wall along the skewed rear lane.
+  lab([[-12.7,62],[-10.9,14],[-9.8,14],[-10.2,62]],'parking')
+  lab([[0,-1.1],[1.25,-1.1],[.8,22],[0,22]],'apron',apron)
   // The service aisle ends at the lab wall. Round its closed end on the
   // same centre and radii as the two parallel edges of the aisle.
   for(const [radius,material,y] of [[3.91,curb,-.016],[3.5,road,-.012]]){
-    area(Array.from({length:13},(_,i)=>{
-      const t=i*Math.PI/12
+    const steps=arcSteps(radius,Math.PI)
+    const cap=area(Array.from({length:steps+1},(_,i)=>{
+      const t=i*Math.PI/steps
       return labPoint(-3.4+radius*Math.cos(t),-32-radius*Math.sin(t))
-    }),q.mat(material),y).userData.walkway=true
+    }),q.mat(material),y)
+    cap.userData.walkway=true
+    cap.userData.surface={role:material===road?'junction':'kerb'}
   }
   lab([[-9.25,36],[-8,31],[-6,27],[-2,25],[12,25],[12,28],[0,28],[-3,30],
-    [-3.6,34],[-3.6,56],[-4,57.5],[-5.3,59],[-7,59.5],[-9.25,59.5]])
-  lab([[19,-35],[24,-42],[27.8,-42],[27.5,-3.7],[26,0],[19,0]])
-  lab([[24,-44],[46,-49],[53,-50],[54,-48],[54,-43],[51,-41.4],[28,-41.7]],apron)
-  lab([[19,0],[27,-3.7],[57,-3.7],[61,-3],[65,0],[61,3.6],[27,3.6],[23,4.5],[19,4.5]])
-  // The outer road forks on the straight after the northwest bend.
-  area([[-336.2,-133.4],[-333.1,-135],[-329.6,-137.5],[-326.4,-140.8],[-325,-141.25],[-319.2,-137.6],
-    [-318,-136.4],[-315.5,-136.2],[-313.5,-136.7],[-321,-132.8],[-332,-130]],q.mat(road),.015)
+    [-3.6,34],[-3.6,56],[-4,57.5],[-5.3,59],[-7,59.5],[-9.25,59.5]],'parking')
+  lab([[19,-35],[24,-42],[28.8,-42],[28.2,-3.7],[26,0],[19,0]],'plaza')
+  lab([[24,-44],[46,-49],[53,-50],[56.7,-48],[56.7,-40.9],[28,-41.4]],'apron',apron)
+  lab([[19,0],[27,-4.45],[57,-3.9],[61,-3],[65,0],[61,3.6],[27,3.6],[23,4.5],[19,4.5]],'plaza')
   for(let j=0;j<=11;j++)pad(...labPoint(-5.25,36+j*1.81),3.14,.067,q.mat('#ede7d7'),labYaw,.002)
   // Ease the end of the Zhixing sidewalk into the narrower gate verge.
-  area([[-238,-51.5],[-234,-53.6],[-230.5,-55.8],[-227.2,-57.94],[-224,-59.9],[-223,-54],[-235,-50]],q.mat(apron),-.03)
+  area([[-238,-51.5],[-234,-53.6],[-230.5,-55.8],[-227.2,-57.94],[-224,-59.9],[-223,-54],[-235,-50]],q.mat(apron),-.03).userData.surface={role:'apron'}
   // Flare the walk across the width of the dining hall doors.
   const [x,z,a]=dining,c=Math.cos(a),s=Math.sin(a)
   area([[-5.7,22.5],[5.7,22.5],[5.7,25.5],[4.8,26.6],[3,27.8],[1.7,30],
-    [-1.7,30],[-3,27.8],[-4.8,26.6],[-5.7,25.5]].map(([u,v])=>[x+c*u+s*v,z-s*u+c*v]),q.mat(apron),-.013)
+    [-1.7,30],[-3,27.8],[-4.8,26.6],[-5.7,25.5]].map(([u,v])=>[x+c*u+s*v,z-s*u+c*v]),q.mat(apron),-.013).userData.surface={role:'apron'}
   for(const [x,z] of [[-246,-47.1],[-232.4,-49.8]]){
     for(let j=-5;j<=5;j++)pad(x+j*.104,z+j*.535,2.28,.27,q.mat('#ede7d7'),.192,.025)
   }
@@ -192,8 +218,8 @@ function northGate(q) {
   const [x,z,a]=gate,ca=Math.cos(a),sa=Math.sin(a)
   const piece=localBox(box,x,z,a)
   for(const footprint of buildingWings([x,z,0,0,a],gateSolids))block(...footprint)
-  piece(0,-.036,0,19.8,.099,9.6,curb)
-  piece(0,-.011,0,7.25,.06,10,road)
+  piece(0,-.036,0,19.8,.099,9.6,curb).userData.surface={role:'apron'}
+  piece(0,-.011,0,7.25,.06,10,road).userData.surface={role:'junction'}
   for(const side of [-1,1]){
     const p=side*4.19
     piece(p,2.87,0,.87,5.74,2.54,stone)
@@ -302,7 +328,7 @@ function otherBuildings(q) {
         box(u,2.32,v,width,4.64,depth,slate,yaw)
         block(u,v,width,depth,yaw)
       }
-      part(0,-.066,v-4,span+6,.157,8,apron)
+      part(0,-.066,v-4,span+6,.157,8,apron).userData.surface={role:'apron'}
     }
   }
 }

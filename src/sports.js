@@ -1,6 +1,7 @@
 import * as T from 'three'
-import {canvasMap,planGeometry,indexedGeometry,rod as beam} from './kit.js'
-import {groundTools,ribbon,roundPaving} from './ground.js'
+import {canvasMap,planGeometry,indexedGeometry,rod as beam,surface} from './kit.js'
+import {groundTools,ribbon,roundPaving,soften} from './ground.js'
+import {arcSteps} from './ground-lines.js'
 import {localUnits, METRES} from './scale.js'
 import {mainTrack,southTrack,trackKerb,trackLaneWidth,trackStraight,sportsPoint} from './sports-layout.js'
 
@@ -252,9 +253,10 @@ function arena(world) {
   const disc=(r,y,h,m)=>{
     const o=C(0,y,0,r*arenaRadius,r*arenaRadius,h,m,80)
     o.scale.z=arenaAspect
+    return o
   }
   // The photographed silver dome has a dark raised circular skylight.
-  disc(24.7,-.092,.22,paved)
+  disc(24.7,-.092,.22,paved).userData.surface={role:'plaza'}
   disc(18.3,5.38,10.8,windowBlue)
   disc(18.71,2.16,2.04,ivory)
   disc(18.93,3.23,.31,slate)
@@ -284,7 +286,7 @@ function arena(world) {
     }
   }
   // Entrance landing with paired balustrades. The exterior stair is climbable.
-  B(cx,-.07,-17.93,23,.154,11.8,paved)
+  B(cx,-.07,-17.93,23,.154,11.8,paved).userData.surface={role:'apron'}
   for(let i=0;i<18;i++) {
     const h=3.38*(i+1)/18
     B(cx,h/2,-23.8+(i+.5)*.41,13.86,h,.41,ivory)
@@ -338,8 +340,10 @@ function innovation(world) {
   const courtyard=[[[12.7,-4.9],[17,-14.58],[21.1,-16.5],[26.5,-14.1],[29.35,-10.73],[28.7,-7.16],[22.1,1.1]],
     [[6.65,6.15],[11.35,-1.25],[19.8,4.1],[14.92,11.94]]]
   const studio=[[-34.8,-14.8],[-25.8,-9.6],[-26.2,21.7],[-8.1,28.4],[-13.4,37.6],[-34.5,30.6]]
-  const plaza=[[-37,-35],[34,-52],[49,-47],[42,13],[30,18],[12,29],[-11,43],[-38,37]]
-  prism(k,plaza,-.15,.026,paved)
+  // Round the end of the planted verge back onto the lake sidewalk.
+  const plaza=[...soften([[-37,-35],[-21,-38.83],[-21,-40.33],[-24,-40.3]],.74),
+    [-24,-41],[-14,-41],[34,-52],[49,-47],[42,13],[30,18],[12,29],[-11,43],[-38,37]]
+  prism(k,plaza,-.15,.026,paved).userData.surface={role:'plaza'}
   function body(points,top,hole) {
     prism(k,points,0,top-.18,windowBlue,hole)
     prism(k,points,3.73,4.12,dark,hole)
@@ -515,79 +519,100 @@ const eastCourts={x:61,z:267,angle:.595}
 
 function pedestrianLinks(world) {
   const k=world.kit(0,0,0,'体育区步道')
-  const stone='#c7c4b8'
   const {area}=groundTools(k)
-  function path(points,width,top=.011,material=stone) {
+  function path(id,points,width,top=.011,material=paved,role='path',axis=points) {
     const strip=area(roundPaving(ribbon(points,width),width*1.35),material,top)
+    strip.userData.surface={role,id:'sports-'+id,points:axis,width}
     strip.userData.walkway=true
   }
   const place=(site,points)=>points.map(([u,v])=>sportsPoint(site,u,v))
-  function plaza(points,material=stone,top=.017,hole) {
-    area(points,material,top,hole)
+  function plaza(points,top=.017,hole) {
+    area(points,paved,top,hole).userData.surface={role:'plaza'}
   }
 
   // Athletic concourse, approaches from the lake and the paved spectator apron.
   // The outer drive follows the construction fence and flares east of the bend.
-  path([[-94,213],[-95,203],[-94,196],[-91,189],[-86,182],[-78,176],[-69,172],
+  const stadiumFork=[-94.7,201]
+  path('outer-drive',[[-94,213],[-95,203],stadiumFork,[-94,196],[-91,189],[-86,182],[-78,176],[-69,172],
     [-60,169],[-49,167.5],[-39,167.5],[-29,168],[-19,170],[-9,173],[2,177.5],
     [12,183.5],[22,191.5],[30,200],[36,209],[39.5,218],[40.5,227],[39,236],
-    [35,245],[29,252],[22,255],[15,256],[11,259]],5.8,.011,paved)
+    [35,245],[29,252],[22,255],[15,256],[11,259]],5.8,.011,paved,'internal')
   // Narrow inner walk between the planted verge and the rubber apron.
-  path(place(mainTrack,[[-57,16],[-60,4],[-60,-4],[-57,-13],[-51,-21],[-43,-27],[-33,-32],
+  const innerWalk=place(mainTrack,[[-57,16],[-60,4],[-60,-4],[-57,-13],[-51,-21],[-43,-27],[-33,-32],
     [-22,-36],[-10,-38],[8,-38.5],[19,-37],[30,-34],[41,-29],[50,-23],[57,-15],[61,-7],
-    [62,0],[60,9],[57,16],[56,20]]),2.3,.012,paved)
+    [62,0],[60,9],[57,16],[55.65,21.5]])
+  path('inner-walk',innerWalk,2.3,.012,paved)
   // Street approaches sit above the footway but below the carriageway.
-  path([[-150,197],[-139,199],[-124,201],[-108,201],[-94,201]],5.4,-.018,paved)
-  path([[-34,171],[-31,160],[-28,144],[-25,126],[-22,109],[-19,94]],5.2,-.018)
-  path([[-12,93],[-14,102],[-17,122],[-17,139],[-13,153],[-5,163],[4,168],[17,171],[28,170],[41,163],[47,155]],4.2,-.018)
-  path([[19,89],[19,103],[23,112]],5.1,-.018)
-  path([[60,103],[67,95],[73,93],[83,93],[90,96],[94,100],[98,102]],3.2,-.018)
-  // Follow the gaps between the three fan-shaped annexes.
-  path([[59,102],[51,110],[50,115],[55,123],[59,133],[59,146],[56,155],[52,163],
-    [63,170],[76,177],[90.8,187]],4.2,-.021,'#787b7a')
-  path([[59,133],[68,130.5],[79.5,126.5]],2.35,.011,paved)
-  path([[59,148],[70,149],[82,149.75]],1.85,.011,paved)
-  path([[-117,201],[-114,208],[-109,214],[-101,213],[-96,211],[-87,212]],4.1,.013,paved)
-  path([[-117,201],[-116,216],[-114,233],[-113,242],[-110,244],[-105,244],[-99,248],[-99,259],[-98,264],[-94,265],[-89,265],[-80,258]],3.35,-.02)
-  path([[-140,199],[-139,224],[-139,278],[-139,296]],3.1,-.02)
-  plaza(roundPaving([[42,89],[69,89],[65,101],[56,107],[45,118],[32,108]],3),stone,-.017)
+  path('stadium-drive',[[-150,197],[-139,199],[-124,201],stadiumFork],5.4,-.018,paved,'internal')
+  // Follow the bend beyond both short tangents of the automatic junction.
+  area([...soften([[-104,203.7],[-99.85,203.7],[-98.44,206.85],[-97,209.55]],2.4),
+    [-96,202],[-96,195],...soften([[-96.36,194.8],[-98.18,198.3],[-104,198.3]],2.4)],paved,.011)
+    .userData.surface={role:'internal'}
+  path('lake-approach',[[-34,171],[-31,160],[-28,144],[-25,126],[-22,109],[-19,94]],5.2,-.018,paved,'access')
+  const arenaTurn=[47,155],arenaFork=[47,161]
+  path('arena-walk',[[-13+4.7*Math.sin(.13),91.8+4.7*Math.cos(.13)],[-14,102],[-17,122],[-17,139],[-13,153],[-5,163],[4,168],[17,171],[28,170],[41,163],arenaTurn],4.2,-.018)
+  path('arena-entry',[[19,89],[19,103],[23,112]],5.1,-.018,paved,'access')
+  path('lake-corner',[[60,103],[67,95],[73,93],[83,93],[90,96],[94,100],[98,102]],3.2,-.018)
+  // The two roof gaps open onto the narrow verge walk west of the avenue.
+  const annexFork=[58.4,147.8]
+  const annexNorthExit=[90.4,126.4],annexSouthExit=[91,149.6]
+  path('annex-drive',[[59,102],[51.5,110],[50.5,114.5],[54.8,123],[59,133],[59,146],annexFork,[56,155],[52,163],
+    [63,170],[76,177],[90.8,187]],4.2,-.021,'#787b7a','internal')
+  path('annex-1-2',[[59,133],[68,130.5],[79.5,126.5],[85,126],annexNorthExit],2.35,.011,paved,'access')
+  path('annex-2-3',[annexFork,[70,149],[82,149.75],annexSouthExit],1.85,.011,paved,'access')
+  const standEntry=[[-117,201],[-114,208],[-109,213.6],[-101,212.85],[-96,211.25],innerWalk[0]]
+  path('stand-entry',[...standEntry,[-87,212]],4.1,.013,paved,'access',standEntry)
+  path('court-walk',[[-117,201],[-116,216],[-114,233],[-112.8,241.7],[-110,244],[-105,244.25],[-99.4,248],[-99,259],[-97.7,263.9],[-94,265],[-89,264.7],[-80,258]],3.35,-.02)
+  path('court-perimeter',[[-140,199],[-139,224],[-139,296]],3.1,-.02,
+    paved,'path',[[-140,199],[-139,224],[-139,293.07]])
+  // One continuous forecourt around the stair landing and the entrance walk.
+  plaza(roundPaving([[42,89],[69,89],[65,101],[56,107],[50,117],[45,118],[19,112],[13,108.1],
+    [18.3,107.65],[16.45,102],[16.45,96],[21.55,96],[21.55,102.4],[32,101.4]],3),-.017)
   plaza(roundPaving([[-13,150],[-5,153],[9,163],[22,169],[20,175],[11,178],[-4,172],[-17,168]],4))
-  path([[53,162],[47,161],[46,165],[42,174],[34,187],[32,198],[32,213]],5.4,.011,paved)
-  path([[47,154],[47,162]],4.2,-.018)
-  path([[37,231],[47,237],[64,239],[78,242],[87,242],[98,240]],6.4,-.018,'#787b7a')
-  path([[45,236],[42,249],[37,259],[31,265],[23,270]],5.15,.011,paved)
-  path([[88,95],[88,112],[91,130],[91,153],[91,179],[91,202],[93,226],[93,241]],3.5,-.019,'#cbc5b9')
-  plaza(roundPaving([[-58,110],[-49,110],[-44,115],[-44,123],[-48,138],[-57,137],[-54,124]],2.25),'#a98a62',-.024)
-  plaza(roundPaving([[42,242],[51,244],[47,254],[40,263],[33,260],[33,254],[38,248]],2.3),'#a98a62',.014)
-  const arrivalIsland=Array.from({length:24},(_,i)=>{
-    const a=i*tau/24
+  path('annex-approach',[[52.5,162],arenaFork,[45.65,165],[42,174],[34,187],[32,198],[32,203]],5.4,.011,paved,'access')
+  path('arena-link',[arenaTurn,arenaFork],4.2,-.018,paved,'apron')
+  path('west-gate-drive',[[37,231],[47,237],[64,239.3],[78,241.75],[87,242],[98,240]],6.4,-.018,'#787b7a','internal')
+  // The spectator plaza takes over at the outer corner of the last seating bay.
+  path('tennis-approach',[[45,236],[42,249],[37,259],[32,265]],5.15,.011,paved,'access')
+  const avenueWalk=[[88,95],[88,112],annexNorthExit,[91,130],annexSouthExit,[91,179],[91,202],[93,226]]
+  path('avenue-walk',[...avenueWalk,[93,241]],3.5,-.019,paved,'sidewalk',[...avenueWalk,[93,237]])
+  // Close the taper between the two walks below the last row of trees.
+  plaza([...soften([[89.8,111],[90.48,116],[91.86,116],[91.78,111]],.68),
+    [93,111],[93,126],[89,126],[89,111]])
+  area(roundPaving([[-58,110],[-49,110],[-44,115],[-44,123],[-48,138],[-57,137],[-54,124]],2.25),'#a98a62',-.024).userData.surface={role:'soil'}
+  area(roundPaving([[42,242],[51,244],[47,254],[40,263],[33,260],[33,254],[38,248]],2.3),'#a98a62',.014).userData.surface={role:'soil'}
+  const segments=arcSteps(8.1,tau)
+  const arrivalIsland=Array.from({length:segments},(_,i)=>{
+    const a=i*tau/segments
     return sportsPoint({x:-52.5,z:284.3,angle:.34},8.1*Math.cos(a),5.4*Math.sin(a))
   })
-  plaza(roundPaving([[-105,212],[-94,210],[-87,209],[-85,215],[-96,221],[-103,220]],1.1),stone,.021)
-  plaza(roundPaving([[-105,212],[-87,209],[-78,228],[-63,242],[-46,254],[-24,265],[2,268],[27,262],
+  area(roundPaving([[-105,212],[-94,210],[-87,209],[-85,215],[-96,221],[-103,220]],1.1),paved,.021).userData.surface={role:'apron'}
+  plaza(roundPaving([[-105,212],[-87,209],[-78,228],[-63,242],[-46,250],[-24,257],[2,259],[27,256],
     [32,254],[34,260],[36,267],[21,281],[4,283],[-5,284],[-12,286],[-28,286],[-30,294],
-    [-69,294],[-70,270],[-81,260],[-91,243],[-102,228]],2.2),
-    '#cbc5b9',.017,arrivalIsland)
+    [-69,294],[-70,270],[-81,260],[-91,243],[-102,228]],2.2),.017,arrivalIsland)
 
-  // The blue and green margins are continuous around their individual courts.
-  plaza([[-137,226.5],[-115,226.5],[-115,245],[-101,246.5],[-101,267],[-91,267],[-91,276],
-    [-69.5,276],[-69.5,288],[-137,288]],'#47917b',.013)
-  plaza(place(eastCourts,[[-10,-15],[7,-15],[7,-13],[22,-13],[22,14],[7,14],[7,23.5],[-10,23.5]]),'#416aad',.013)
+  // Match the painted rubber without the extra ground darkening of batched solid colours.
+  area([[-137,226.5],[-115,226.5],[-115,245],[-101,246.5],[-101,267],[-91,267],[-91,276],
+    [-69.5,276],[-69.5,288],[-137,288]],surface(courtColours.west[0],null),.013)
+  area(place(eastCourts,[[-10,-15],[7,-15],[7,-13],[22,-13],[22,14],[7,14],[7,23.5],[-10,23.5]]),'#416aad',.013)
 
   // Internal south-field paving, inside the surrounding public roads.
-  plaza(place(southTrack,[[-40,-78.5],[-39,-83],[-32,-83],[-30,-78.5],[-15,-78.5],[-7,-88],[10,-88],[28,-67],
+  area(place(southTrack,[[-40,-78.5],[-39,-83],[-32,-83],[-30,-78.5],[-15,-78.5],[-7,-88],[10,-88],[28,-67],
     [43.5,-50],[43.5,-35],[-40,-35]]),'#b57358',.014)
   // Only fragments of the northern practice area are visible below the trees.
-  plaza(place(southTrack,[[-1,-87.5],[6.5,-87.5],[6.5,-79.5],[-1,-79.5],[-1,-82],[2,-82],[2,-85],[-1,-85]]),courtColours.south[1],.018)
-  plaza(place(southTrack,[[8,-87],[10,-87],[16,-79],[8,-79]]),courtColours.south[1],.018)
-  path(place(southTrack,[[-43,26],[-49,17],[-52,7],[-52,-4],[-50,-14],[-46,-24],[-42,-31],[-40,-34],[-15,-34],[15,-34],[41,-34],[43,-32],
-    [43,-28],[46,-23],[51,-20]]),2.5,.011,paved)
-  plaza(place(southTrack,[[-40,-33],[-40,-21],[-46,-14],[-50,-6],[-51,3],[-49,13],[-43,23],
-    [-43,28],[-49,20],[-53,9],[-54,-3],[-52,-16],[-48,-26],[-44,-31]]),'#71874c',.006)
+  area(place(southTrack,[[-1,-87.5],[6.5,-87.5],[6.5,-79.5],[-1,-79.5],[-1,-82],[2,-82],[2,-85],[-1,-85]]),courtColours.south[1],.018)
+  area(place(southTrack,[[8,-87],[10,-87],[16,-79],[8,-79]]),courtColours.south[1],.018)
+  path('south-track',place(southTrack,[[-43,26],[-49,17],[-52,7],[-52,-4],[-50,-14],[-46,-24],[-42,-31],[-39.8,-33.8],[41,-34],[42.7,-31.8],
+    [43.25,-28],[46,-23],[51,-20]]),2.5,.011,paved)
+  area(place(southTrack,[[-40,-33],[-40,-21],[-46,-14],[-50,-6],[-51,3],[-49,13],[-43,23],
+    [-43,28],[-49,20],[-53,9],[-54,-3],[-52,-16],[-48,-26],[-44,-31]]),'#71874c',.006).userData.surface={role:'green',id:'sports-south-track-verge'}
   plaza(roundPaving(place(southTrack,[[-35,38],[-12,38],[0,39],[14,38],[32,38],[24,45],[20,45],
-    [10,55],[-4,62],[-17,62],[-18,46],[-25,46],[-34,44]]),3),paved)
-  path([[434,269],[439,269],...place(southTrack,[[-32,42],[-25,42]])],4.6,-.014,paved)
-  path([[522,298.8],[527,302],[531,303],[537,302]],4.1,-.018,paved)
+    [10,55],[-4,62],[-17,62],[-18,46],[-25,46],[-34,44],[-37,45],[-36,43],[-34.6,41]]),3))
+  // Keep the paved entrance flares. The campus walks already supply their shared axes.
+  const [southStandDoor]=place(southTrack,[[-25,42]])
+  path('south-stand-entry',[[434,269],[439,269],[445.9,269.4],southStandDoor],4.6,-.014,paved,'apron')
+  const southStandLink=[[527,302],[531,303],[537,302]]
+  path('south-stand-link',[[522,298.8],...southStandLink],4.1,-.018,paved,'apron')
   k.finish()
 }
 export function buildSports(world) {

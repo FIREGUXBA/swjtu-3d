@@ -1,5 +1,5 @@
 import * as T from 'three'
-import {METRES,localUnits} from './scale.js'
+import {METRES,grade,localUnits} from './scale.js'
 
 const palette = new Map(), pipes = new Map()
 const cube = new T.BoxGeometry()
@@ -84,6 +84,8 @@ export function batch(group){
   const pieces=[]
   group.traverse(o=>{
     if(!o.isMesh || Array.isArray(o.material) || o.isInstancedMesh || o.userData.keep) return
+    // The campus partition needs the original outlines, local frames and route IDs.
+    if(o.material.userData.ground&&o.material.userData.ground!=='stripe')return
     const m=o.material.userData.plain?mergedMat:o.material
     let bin=bins.get(m)
     if(!bin) bins.set(m,bin={vs:0,is:0,items:[]})
@@ -104,6 +106,11 @@ export function batch(group){
       nmat.getNormalMatrix(matrix)
       const g=o.geometry, a=g.attributes, c=o.material.color
       const count=a.position.count
+      // All paint, including the tops of box-shaped parking stripes, sits 2 mm above grade.
+      if(material.userData.ground==='stripe'){
+        const top=g.type==='BoxGeometry'?o.scale.y/2:0
+        matrix.elements[13]=(grade+.002)/(group.userData.modelScale??1)-top
+      }
       for(let j=0;j<count;j++){
         const k=v+j
         p.fromBufferAttribute(a.position,j).applyMatrix4(matrix).toArray(pos,3*k)
@@ -128,7 +135,7 @@ export function batch(group){
     }
     const g=indexedGeometry({position:pos,normal:norm,uv,color:colors},new T.BufferAttribute(idx,1))
     const mesh = new T.Mesh(g,material)
-    mesh.castShadow=!material.transparent && !material.isMeshBasicMaterial
+    mesh.castShadow=!material.transparent && !material.isMeshBasicMaterial && material.userData.ground!=='stripe'
     mesh.receiveShadow=true
     mesh.matrixAutoUpdate=false
     group.add(mesh)
@@ -155,6 +162,7 @@ export function spatialGrid(size){
 
 export function makeWorld(scene) {
   const obstacles=spatialGrid(12), floors=spatialGrid(3), unbounded=[]
+  const footprints=[]
   let finishGround
   function obstruct(x,z,w,d,r=0,top=Infinity) {
     const b={x,z,w:w/2+.19,d:d/2+.19,c:Math.cos(r),s:Math.sin(r),top}
@@ -221,7 +229,12 @@ export function makeWorld(scene) {
       },
       block(x,z,w,d,r=0,top=Infinity){
         if(site){[x,z]=site.point(x,z);r+=site.yaw;w*=site.scale;d*=site.scale}
-        obstruct(ox+(x*c+z*s)*step,oz+(z*c-x*s)*step,w*step,d*step,r+yaw,top*scale)
+        const a=ox+(x*c+z*s)*step,b=oz+(z*c-x*s)*step
+        obstruct(a,b,w*step,d*step,r+yaw,top*scale)
+        if(top===Infinity&&Math.min(w,d)*step>=2.5&&w*d*step*step>=30){
+          const u=Math.cos(r+yaw)*step/2,v=Math.sin(r+yaw)*step/2
+          footprints.push({name,ring:[[-w,-d],[w,-d],[w,d],[-w,d]].map(([i,j])=>[a+i*u+j*v,b-i*v+j*u])})
+        }
       },
       floor(f,outline){
         const placement=site
@@ -257,7 +270,7 @@ export function makeWorld(scene) {
       finish(){finishGround?.(group);scene.add(batch(group));group.scale.set(step,scale/METRES,step);group.updateMatrix();return group}
     }
   }
-  return {kit,blocked,height,obstruct,setGround:prepare=>{finishGround=prepare}}
+  return {kit,blocked,height,obstruct,footprints,setGround:prepare=>{finishGround=prepare}}
 }
 export function rng(seed) {
   let n=seed

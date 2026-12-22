@@ -1,5 +1,6 @@
 import {facade} from './teaching/buildings.js'
 import {localBox} from './kit.js'
+import {ribbon,roundPaving,soften} from './ground.js'
 import {eastYaw as angle,eastPoint as pos,eastSurface,teachingGround,laboratoriesGround,parkGround,researchGround} from './east-ground.js'
 
 const focus=(u,y,v)=>{
@@ -38,8 +39,9 @@ export const eastSpots=[
 ]
 
 const pale='#e8e6da', silver='#c3c8c7', bronze='#a17857', dark='#2d4654', slate='#526370'
-const siding='#8c999d', blue='#5b8595', lime='#8caa56', foliage='#628441', paving='#cbc8bf'
+const siding='#8c999d', blue='#5b8595', lime='#8caa56', foliage='#628441'
 const white='#f4f2e9', steel='#819096', roof='#b1b7b6'
+const paving='#cbc8bf', lawn='#71874c'
 
 function frame(q){
   // Object ownership is consumed before batching by the architecture exporter.
@@ -77,18 +79,28 @@ function frame(q){
   }
   const block=(u,v,w,d,r=0)=>q.block(...point(u,v),w*scaleU,d*scaleV,yaw+r)
   const wing=(u,v,w,d,n,t='cream',accent=silver,rise=4)=>q.wing(...point(u,v),w*scaleU,d*scaleV,n,t,accent,yaw,rise)
-  const land=(u,v,w,d,m=paving,y=-.017,r=0)=>q.foot(...pos(u,v),w,d,m,y,angle+r)
-  const ground=(points,m,y)=>eastSurface(q,points.map(p=>pos(...p)),m,y)
+  const land=(u,v,w,d,m=paving,y=-.017,role='plaza')=>q.foot(...pos(u,v),w,d,m,y,angle,{role})
+  const ground=(points,m,y,surface)=>eastSurface(q,points,m,y,surface,pos)
   const tree=(u,v,h=10,type=0)=>q.tree(...point(u,v),type,h)
   function row(u,v,du,dv,n,h=9,type=0){
     for(let j=0;j<n;j++)tree(u+j*du,v+j*dv,h+(j%4)*.7,type)
   }
-  function path(u,v,x,z,w=3,m=paving,y=-.006){
-    land((u+x)/2,(v+z)/2,Math.hypot(x-u,z-v)+.15,w,m,y,-Math.atan2(z-v,x-u))
+  function path(u,v,x,z,w=3,m=paving,y=-.006,role='path',spans=[[u,v,x,z]]){
+    // Surveyed slabs may continue under a newer building or the next approach.
+    const routes=role==='inlay'?[]:spans.map(([a,b,c,d,use])=>({role,points:[pos(a,b),pos(c,d)],width:w,use}))
+    const surface=routes.length>1?{role,routes}:routes[0]??{role}
+    return q.foot(...pos((u+x)/2,(v+z)/2),Math.hypot(x-u,z-v)+.15,w,m,y,angle-Math.atan2(z-v,x-u),surface)
   }
-  function garden(u,v,w,d,n=2){
-    q.foot(...point(u,v),w*scaleU,d*scaleV,silver,.071,yaw)
-    q.foot(...point(u,v),(w-.32)*scaleU,(d-.32)*scaleV,foliage,.106,yaw)
+  function garden(u,v,w,d,n=2,diagonal=false){
+    q.foot(...point(u,v),w*scaleU,d*scaleV,paving,.071,yaw,{role:'kerb'})
+    if(diagonal){
+      // Round the ends of the planted beds back from the diagonal walk.
+      const dx=6.85,dz=10.8,width=1.38,offset=Math.hypot(dx,dz)*width/2
+      const a=w/2-.16,b=d/2-.16
+      for(const k of [-1,1])ground(roundPaving([[u+k*a,v+k*b],[u+k*a,v+k*(offset-a*dz)/dx],
+        [u+k*(offset-b*dx)/dz,v+k*b]],2.8),lawn,.056,{role:'green'})
+      path(u-dx,v+dz,u+dx,v-dz,width,paving,.109)
+    }else q.foot(...point(u,v),(w-.32)*scaleU,(d-.32)*scaleV,lawn,.106,yaw,{role:'green'})
     for(let i=0;i<n;i++)tree(u+w*((i+.5)/n-.5),v+d*(i%2?.21:-.21),7+i%4,i%2?0:2)
   }
   // Sign and glazed screen attached to the elevation. The side entrances
@@ -188,7 +200,7 @@ function campusWest(f){
   entry(-49.25,-68.75,6.1,'K5  工程训练基地A栋')
   mark('K5 工程训练基地A栋')
   for(const [x,v,w,d] of [[-165,-36,2.8,58],[-166,-99,2.5,37],[-40,-90,2.1,34]]){
-    land(x,v,w,d,foliage,.048)
+    land(x,v,w,d,lawn,.048,'green')
     row(x,v-d*.43,0,8.2,Math.floor(d/8),9.2,2)
   }
   garden(-123,-25,10,12,2)
@@ -214,7 +226,7 @@ function campusWest(f){
   entry(-104,-32,8.8,'10 号教学楼',0,.76)
   sign('10',-85.9,18.1,-12.19,3.1,3.2,white,slate)
   mark('10号教学楼')
-  land(-113,-30,18,10,pale,.001)
+  land(-113,-30,18,10,paving,.001)
   // An actual opening beneath No. 11 leads into the light court.
   mark()
   fit(-52,-40.3,22.08,32,-60.45,-47.7,22.45,33.35,.024)
@@ -233,7 +245,9 @@ function campusWest(f){
   box(-52,4.91,-24.43,8.39,.39,1.17,pale)
   sign('11 号教学楼',-52,6.32,-24.22,6.88,1.09,white,slate)
   mark('11号教学楼')
-  path(-60.2,-55,-60.2,-15,5.3,'#ddd6c7',.005)
+  land(-57.5,-46,1,11,paving,-.005,'apron')
+  path(-60.2,-55,-60.2,-15,5.3,paving,.005,'access',[[-60.2,-55,-60.2,-17]])
+    .userData.surface.ends=['十一教门洞通入内院，步道在两侧花池之间收口',null]
   // The pond in front of No. 11 is part of the inlet in nature.js.
   garden(-68.6,-16,2.32,5,1)
   row(-124,-15,6.5,0,3,9,3)
@@ -307,9 +321,9 @@ function campusEast(f){
   for(const h of [6.2,11.6,17.1])box(171.5,h,-87.6,6.4,.57,12.26,silver)
   entry(x,-73.18,11.42,'川藏铁路研究中心')
   mark('川藏铁路研究中心')
-  land(x,-72.05,15,2.53,pale,.007)
+  land(x,-72,17.4,2.8,paving,.007,'apron')
   for(let i=0;i<4;i++)garden(154.3+5.08*i,-102.5,4.15,5.48,1)
-  garden(160,-76.87,12.32,1.74,2)
+  garden(160,-76.9,12.32,1.82,2)
   for(const [u,w] of [[77,25],[133,34],[178,15]]){
     for(const side of [-1,1])garden(u+side*(2+w*.25),-17,w*.5-4,2.56,Math.max(1,Math.floor(w/12)))
   }
@@ -392,12 +406,15 @@ function materials(f){
   }
   entry(373.85,-80.3,17.4,'环境与生物材料交叉技术创新中心')
   mark('环材中心 · 入口与连廊')
-  path(375,-79.4,375,-9,8,pale,.007)
-  path(347,-42,411,-42,4.7,silver,.009)
+  path(375,-79.4,375,-9,8,paving,.007,'access')
+    .userData.surface.ends=['环材中心中央步道通至入口雨棚下，门面中心在 (373.85, −80.3)',
+      '中央步道越过临路步道后止于临街树列的设计线（v=−9.2）']
+  path(347,-42,411,-42,4.7,paving,.009,'path',[[349.4,-42,411,-42]])
+    .userData.surface.ends=['环材中心庭院横道止于西翼裙房外墙（u=349.05）',
+      '横道另一端抵达东翼中部裙房，末端铺面与 v=−43.21 的墙面相接']
   for(const x of [363,392])for(const z of [-57.5,-28.75]){
-    garden(x,z,14,22.2,2)
+    garden(x,z,14,22.2,2,true)
     row(x-5,z-8,0,8.6,3,6.5,2)
-    path(x-6.85,z+10.8,x+6.85,z-10.8,1.38,paving,.122)
   }
   row(365,-9.2,9.7,0,8,9,3)
 }
@@ -452,22 +469,27 @@ function park(f,q,east){
     mark('郫都先进制造科创园 · 连廊')
   }
   function court(u,v,w,d){
-    land(u,v,w,d,foliage,.032)
+    const cross=4,spine=3.2,sideWalk=1.72,span=(w-spine)/2,offset=d*.39
     for(const i of [-1,1]){
-      path(u-w*.5,v+i*d*.39,u+w*.5,v+i*d*.39,1.72,pale,.058)
+      for(const [lo,hi] of [[cross/2,offset-sideWalk/2],[offset+sideWalk/2,d/2]]){
+        for(const side of [-1,1])land(u+side*(span+spine)/2,v+i*(lo+hi)/2,span,hi-lo,lawn,.032,'green')
+      }
+      path(u-w*.5,v+i*offset,u+w*.5,v+i*offset,sideWalk,paving,.058)
       row(u-w*.43,v+i*d*.27,w*.123,0,8,7.4,2)
       for(let j=-2;j<=2;j++)box(u+j*w*.158,.47,v+i*d*.15,w*.13,.77,.64,lime)
     }
-    path(u-w*.53,v,u+w*.53,v,4,pale,.071)
-    path(u,v-d*.53,u,v+d*.53,3.2,silver,.074)
+    const transverse=path(u-w*.53,v,u+w*.53,v,cross,paving,.071)
+    if(east)transverse.userData.surface.ends=['科创园东侧庭院横道止于广场西缘（u=54），与门厅标牌之间隔着保留水池',null]
+    path(u,v-d*.53,u,v+d*.53,spine,paving,.074)
   }
   parkGround(f,east)
   if(!east){
     land(-88.5,-174,118,96,paving,-.026)
     path(-153,-140,-81,-140,3.1,paving,-.008)
     path(-117,-216,-117,-125,3.1,paving,-.007)
-    path(-93,-152,-29,-152,2.73,paving,-.008)
-    path(-91,-183,-91,-125,3.41)
+    path(-93,-152,-29,-152,2.73,paving,-.008,'path',[[-85.3,-152,-29,-152]])
+      .userData.surface.ends=['科创园西侧组团庭院边的横道被 05 号楼截断，外墙在 u=−85.62',null]
+    path(-91,-183,-91,-125,3.41,paving,-.006,'path',[[-91,-183,-91,-155.5,'paving'],[-91,-141.5,-91,-125]])
     office(-128.8,-182.3,14.4,42.12,8)
     office(-131.5,-150.56,18.5,10.8,5)
     office(-104.54,-209.48,16.2,16.5,8)
@@ -492,11 +514,16 @@ function park(f,q,east){
   }else{
     land(98,-173,88,95,paving,-.026)
     land(161,-194,59,50,paving,-.025)
-    path(97,-222,97,-118,3.7,paving,-.007)
+    path(97,-222,97,-118,3.7,paving,-.007,'path',[
+      [97,-222,97,-216,'paving'],[97,-200,97,-193.6,'paving'],[97,-177.85,97,-118]
+    ])
     path(34,-196.93,141,-196.93,3.11)
-    path(130,-172,182,-172,3.7,paving,-.008)
+    path(130,-172,182,-172,3.7,paving,-.008,'path',[[131.6,-172,182,-172]])
+      .userData.surface.use='paving'
     path(137,-172,137,-118,3.2,paving,-.007)
-    path(137,-132,181,-172,2.88,paving,-.011)
+    // Land the diagonal at the same junction as the cross path and the perimeter walk.
+    const diagonal=soften([[137,-132],[177.5,-169],[182,-172]],1.2)
+    f.ground(ribbon(diagonal,2.88),paving,-.011,{role:'path',width:2.88,points:diagonal})
     path(34,-125,137,-125,3.15,paving,-.008)
     for(const [u,v,w,d,n] of [
       [61,-208.5,15.3,15.2,8],[81.3,-208.46,15,15.13,7],[101,-208,15.11,15.52,5],
@@ -512,7 +539,9 @@ function park(f,q,east){
       [60,-197.4,7.32,8],[95,-197,7.24,9.2]
     ])link(u,v,w,d)
     court(72,-161,34,25.55)
-    path(36.5,-161,43,-161,3.5,pale,.069)
+    // Meet the north–south walk at u=34 and keep the pond-side limit fixed.
+    path(34,-161,43,-161,3.5,paving,.069,'access')
+      .userData.surface.use='apron'
     mark()
     box(40,.83,-168.2,1.11,1.66,10.4,steel)
     box(40,1.71,-168.2,1.27,.12,10.54,silver)

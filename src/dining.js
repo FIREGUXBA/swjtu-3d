@@ -1,6 +1,6 @@
 import * as T from 'three'
 import { canvasMap, rng } from './kit.js'
-import { METRES } from './scale.js'
+import { grade, METRES } from './scale.js'
 
 // Reference photographs and distinctions between old and renovated features
 // are recorded in docs/modeling.md. Coordinates match residence().
@@ -142,7 +142,17 @@ function hallKit(q,x0,z0,depth) {
     return {strip,barrier,len}
   }
   function landing(){
-    q.floor((x,z)=>Math.abs(x-x0)<10.6&&z>=z0-11.82&&z<z0+6.5?.1:null,[x0-10.6,z0-11.82,x0+10.6,z0+6.5])
+    // Ease the 10 cm entrance rise over 2.66 m. Stop the landing at the indoor tile edge.
+    const toe=z0-13.32,run=1.5,rise=.1-grade
+    const ramp=B(0,grade,-13.32+run/2,20.92,1,run,'#c3b9a9')
+    ramp.geometry=ramp.geometry.clone()
+    const p=ramp.geometry.attributes.position
+    for(let i=0;i<p.count;i++)if(p.getY(i)>0)p.setY(i,rise*(p.getZ(i)+.5))
+    ramp.geometry.computeVertexNormals()
+    ramp.userData.raisedStone=true
+    B(0,.015,-11.06,20.92,.17,1.52,'#c3b9a9').userData.raisedStone=true
+    q.floor((x,z)=>Math.abs(x-x0)<10.46&&z>=toe&&z<z0+6.5?Math.min(.1,grade+rise*(z-toe)/run):null,
+      [x0-10.46,toe,x0+10.46,z0+6.5])
   }
   return {B,C,stop,text,segment,landing}
 }
@@ -152,7 +162,7 @@ function wings(k,w,number) {
   const brick=number===5?'#b97e62':number===4?'#a34b3b':clay
   const top=number===3?15.55:13.6
   const span=number===3?10.56:9.5
-  B(0,-.048,-11.26,w+.27,.14,6.03,'#d1c2ab')
+  B(0,-.048,-11.26,w+.27,.14,6.03,'#d1c3ac').userData.surface={role:'apron'}
   B(0,top+.14,.63,w+.14,.35,18.25,tile)
   B(0,top+.35,.63,w-.45,.12,17.8,'#999f9b')
   B(0,top+.97,2,w*.36,1.31,5.82,'#c3c2b6')
@@ -313,8 +323,6 @@ function entrance(k) {
   }
   B(0,3.46,-10.64,3.32,.79,.31,'#194756')
   text('粟 园   ·   三食堂',0,3.46,-10.81,3.04,.612,'#ffebbf')
-  B(0,.003,-10.27,20.92,.17,3.1,'#c3b9a9')
-  B(0,.054,-12.06,12,.11,.52,'#b9ad9c')
   landing()
   // Service lift, fitted in front of the original wing.
   B(13.64,8.43,-10.03,2.71,16.86,2.52,teal)

@@ -168,9 +168,9 @@ function bench(q,x,z){
   for(let j=-1;j<=1;j++)q.box(x,.501,z+j*.212,2.27,.092,.187,'#996c50')
   q.block(x,z,2.08,.58)
 }
-function court(q,x,z,w,d){
-  q.foot(x,z,w,d,paving,.012)
-  q.foot(x,z,w-2.4,d-2.4,'#71874c',.019)
+function court(q,x,z,w,d,extra=0){
+  q.foot(x,z,w+2*extra,d+2*extra,paving,.012,0,{role:'plaza'})
+  q.foot(x,z,w-2.4,d-2.4,'#71874c',.019,0,{role:'green'})
   for(const f of [-1,1]){
     q.tree(x+f*(w*.27),z+d*.13*f,2,8)
     bench(q,x+f*(w*.23),z+f*(d*.5-.78))
@@ -265,8 +265,9 @@ function southHalls(q){
       q.box(stem,21.4,mid,5.1,.14,span,roof)
       q.box(stem-.4,3.4,stemZ-stemD/2,5.4,6.8,3.7,cream)
     })
-    court(q,cx,187,Math.abs(inner-outer)-15.8,16.4)
-    court(q,(stem+bend)/2,238.8,13.2,16.6)
+    // Carry the outer rim to the looping walks without moving the beds or benches.
+    court(q,cx,187,Math.abs(inner-outer)-15.8,16.4,1.8)
+    court(q,(stem+bend)/2,238.8,13.2,16.6,n===1?2.7:1.7)
     cycleRack(q,outer-8*dir,179,6.2)
   }
   q.row(342.5,174,0,8,3,2,9)
@@ -365,7 +366,9 @@ function postgrads(q,north){
         q.box(x,h+2.83,z,7.36,.33,5.71,cream)
         entrance(local(q,x,z+7.04),graduate(n),1,h*.54)
         if(n!==8)cycleRack(q,x-6,z+14.1,7.44)
-        q.foot(x,z+13.4,13.6,7.5,paving,.015)
+        // The two middle platforms meet the lane directly along their full width.
+        const back=z+9.65,front=n===9||n===10?141.7:z+17.15
+        q.foot(x,(front+back)/2,13.6,front-back,paving,.015,0,{role:'apron'})
       }else if(n>=4){
         // Four rotated cross-shaped towers with the characteristic blue
         // number sign, a vertical blue window strip and recessed roof terrace.
@@ -388,7 +391,7 @@ function postgrads(q,north){
           for(let j=-1;j<=1;j++)k.box(f*1.4,h+1.82,j*2.55,.31,3.35,.3,cream)
         }
         k.box(0,h+3.49,0,6.62,.3,8.31,cream)
-        q.foot(x,z,24.5,28.1,'#c1b9ab',.006)
+        q.foot(x,z,24.5,28.1,paving,.006,0,{role:'plaza'})
       }else{
         // The two newer blocks are staggered slabs on the site plan.
         const h=13*3.24
@@ -401,18 +404,18 @@ function postgrads(q,north){
         }
         q.box(x,h*.51,z+5.41,6.78,h*.981,.44,cream)
         entrance(local(q,x,z+5.68),graduate(n),1,20.44)
-        q.foot(x,z,38.4,14.87,paving,.013)
+        q.foot(x,z,38.4,14.87,paving,.013,0,{role:'plaza'})
         if(n===2){
           q.wing(301.4,132.42,6.83,8.17,2,'glass',cream,0,4)
-          q.foot(301,132,30.12,7.1,stone,.012)
+          q.foot(301,132,30.12,7.1,paving,.012,0,{role:'apron'})
         }
       }
-      q.foot(x,z+10.31,4.2,6.47,paving,.017)
+      q.foot(x,z+10.21,4.2,6.67,paving,.017,0,n>=4&&n<=7?{role:'apron'}:{role:'access',use:'apron'})
     })
   }
   if(!north){
     for(const x of [151.4,185.5,218.4]){
-      q.foot(x,129.5,2.25,21.8,paving,.02)
+      q.foot(x,129.5,2.25,21.8,paving,.02,0,{role:'courtyard'})
       for(const z of [125,136.5])q.tree(x+1.5,z,0,8)
     }
     q.row(265.2,108,0,5.2,10,3,7)
@@ -481,7 +484,7 @@ function swimming(q){
       q.wing(x,z,w,d,2,'cream',cream,0,4.35)
       q.box(x,8.98,z,w-.23,.27,d-.23,'#9daca6')
     }
-    q.foot(-159.5,116.1,10.4,10.5,paving,.014)
+    q.foot(-159.5,116.1,10.4,10.5,paving,.014,0,{role:'plaza'})
     q.entry(u,126.97,6)
     sign(q,'西南交通大学',u,6.28,127.08,7.2,1.68)
   })
@@ -524,7 +527,8 @@ function market(q,north){
       const [x,z,w,d]=bays[frontage],direction=n>=6?1:-1
       const v=z+direction*(d/2+.36),r=direction<0?pi:0
       const outside=distance=>v+direction*distance
-      q.foot(x,outside(2.2),w+.52,4.4,paving,.009)
+      // The shopfront projects .36 beyond the wall. Carry paving beneath it to the footprint.
+      q.foot(x,outside(2.02),w+.52,4.76,paving,.009,0,{role:'apron'})
       const count=Math.max(1,Math.floor(w/5.76)),unit=w/count
       for(let j=0;j<count;j++){
         const u=x-w*.5+(j+.5)*unit

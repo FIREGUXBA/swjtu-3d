@@ -3,7 +3,7 @@ import {batch,canvasMap,rng,rod} from '../kit.js'
 import {METRES} from '../scale.js'
 import {mallZ} from '../library/site.js'
 import {grassHeight} from './index.js'
-import {avenueZ,avenuePoint,gateLine,brickLeft,brickRight} from './layout.js'
+import {avenueZ,avenuePoint,gateLine,railZ,brickLeft,brickRight} from './layout.js'
 import {standingFigure,archPortrait,glassBust,springBust} from './sculptures.js'
 
 const {PI,sin,cos}=Math, sides=[-1,1], yaw=Math.atan(.104), forward=PI/2+yaw
@@ -273,17 +273,21 @@ function gateFurniture(put,print){
     put([[x,z,r+PI/2]],m=>banners(m,print))
     // The ribbed columns alternate with the trees. There is no second
     // pair blocking the crossing landing or the gate's turning walks.
-    for(const u of [424.84,443.52,461.64,476.14])lights.push(gate(u,s*4.81))
+    for(const u of [425,443.72,461.5,476])lights.push(gate(u,s*4.81))
   }
   put(lights,gateLamp)
-  put([gate(482.58,-4.61)],cameraArm)
-  put([gate(461,-4.88),gate(426.02,4.89),gate(412.1,-4.91)],bin)
+  put([gate(476,-6.4)],cameraArm)
+  put([gate(460.4,-5.9),gate(425,6.15),gate(415.2,-5.63)],bin)
+  put([421,430,439,455,468,481].map(x=>{
+    const [u,v,r]=gate(x,-7.41)
+    return [u,v,r+PI]
+  }),seats)
   const panels=[]
   // Brick line behind the verge, with a walk-through at x=447.
   for(const [start,n] of [[400.4,22],[449.1,15]]){
     const rail=i=>{
       const x=start+i*3.58*cos(.047)/METRES
-      return [x,-114.46-(x-412)*Math.tan(.047),.047]
+      return [x,railZ(x),.047]
     }
     for(let j=0;j<n;j++)panels.push(rail(j+.5))
     put([rail(n)],railPier)
@@ -298,7 +302,7 @@ function avenueLights(put,world){
   const discs=[],green=[],arms=[]
   for(const s of sides){
     for(const x of [33.1,44.1,53.4,64.1,72.2,82.8,93.4,s>0?99.12:101.4,s>0?112.24:113.8,124.2,134.8,148.6,159,169.4,179.9,
-      190.65,207.4,218.6,228.8,239.6,254.2,264.1,282.7,293.3,303.9,314.7,325.4,332,344.6,354,364.35,374.5]){
+      190.65,207.4,218.6,228.8,239.6,254.2,264.1,282.7,293.3,303.9,s>0?314.7:312,325.4,332,344.6,354,364.35,374.5]){
       if(s>0&&(x<75||x>330||x===190.65||x===207.4||x===228.8||x===293.3))continue
       const arm=s>0&&x<160
       const wide=x>=179&&x<=224||x>268&&x<300
@@ -363,7 +367,7 @@ function libraryWalk(put){
 
   // Keep the centre ball in the gap between the two shuttle lanes.
   const balls=[[33.47,-63.99],at(83.85,12.28),at(80.54,12.28)]
-  for(const x of [33.3,74.42,144.08])for(const d of [brickLeft+.175,brickLeft+3.15,brickRight+.42]){
+  for(const x of [33.3,74.42,144.08])for(const d of [brickLeft+.175,brickLeft+3.15,brickRight+(x===33.3?.15:.42)]){
     const site=[...avenuePoint(x,d),yaw]
     balls.push(site)
     if(x===144.08)put([site],k=>{
@@ -391,28 +395,16 @@ function libraryWalk(put){
     at(127.13,6.25),at(143.27,6.25),at(150.46,10.5),at(158.32,6.3)],cover)
 }
 
-// The grey seats are splayed folded panels. The short returns form two low
-// L-shaped groups at either end of the longer bench facing the walk.
 function seats(k){
-  function folded(x,z,w,h,d,r=0){
-    const g=new T.BoxGeometry(w,h,d),p=g.attributes.position
-    for(let i=0;i<p.count;i++)if(p.getY(i)<0){
-      p.setX(i,p.getX(i)*(1-.148/w))
-      p.setZ(i,p.getZ(i)*(1-.11/d))
-    }
-    g.computeVertexNormals()
-    k.mesh(g,h>.5?0x9ba7b0:0xa9b4bb,x,h/2,z,r)
-    k.box(x,.018,z,w-.19,.051,d-.162,0x444e54,r)
-    k.block(x,z,w,d,r)
-  }
-  folded(0,0,3.14,.452,.609)
-  k.box(0,.626,-.19,1.712,.41,.188,0x9daab3).rotation.x=-.139
   for(const s of sides){
-    folded(s*2.97,-.58,.79,.445,1.79)
-    folded(s*3.71,-1.087,.792,.797,.81)
-    folded(s*5.127,-.973,1.936,.445,.719)
-    folded(s*5.783,-.231,.744,.79,.798)
+    k.box(s*.88,.205,0,.19,.41,.54,iron)
+    k.box(s*.88,.62,-.27,.06,.62,.063,iron).rotation.x=-.12
   }
+  for(let i=0;i<5;i++){
+    k.box(0,.424,(i-2)*.118,2.42,.068,.106,0xab7952)
+    if(i<3)k.box(0,.619+i*.113,-.208-i*.014,2.42,.099,.058,0x946645).rotation.x=-.12
+  }
+  k.block(0,0,2.42,.62)
 }
 
 function skyline(k){
@@ -445,8 +437,8 @@ function skyline(k){
   const g=new T.ExtrudeGeometry(p,{depth:1.48,curveSegments:8,bevelThickness:.028,bevelSize:.025,bevelSegments:3})
   const paint=new T.MeshStandardMaterial({color:0x344dbe,emissive:0x09114b,roughness:.34,metalness:.12})
   k.mesh(g,paint,0,.082,-.74)
-  k.box(0,.03,0,11.27,.094,1.25,0x525763)
-  k.block(0,0,11.4,1.48)
+  k.box(0,.03,0,11.54,.094,1.68,0x525763)
+  k.block(0,0,11.54,1.68)
 }
 
 // Shared print sheet for wayfinding signs and gate banners.
@@ -528,8 +520,8 @@ export function avenueFurniture(k,world,plaque){
   put([[60.55,-62.13,forward]],archPortrait)
   put([[...at(111.5,-9.75,yaw),grassHeight]],glassBust)
   put([[157.65,avenueZ(157.65,12.73),PI+yaw,grassHeight]],m=>springBust(m,plaque))
-  put([[35.78,-59.54,PI+yaw]],skyline)
-  put([[295.4,-90.47,PI+yaw]],seats)
+  put([[36.99,-59.66,PI+yaw]],skyline)
+  put([270.25,288.6,293,297.4,306.7,318.1].map(x=>[...avenuePoint(x,-1.31),yaw]),seats)
   libraryWalk(put)
   const print=artwork()
   put([[133.38,avenueZ(133.38,13.04),PI+yaw,grassHeight]],m=>guidepost(m,print))

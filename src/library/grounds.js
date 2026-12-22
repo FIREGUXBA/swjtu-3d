@@ -2,27 +2,50 @@ import * as T from 'three'
 import {car} from '../life.js'
 import {rng} from '../kit.js'
 import {METRES} from '../scale.js'
-import {sitePaths,parkingEntry,parking,thirdForecourt,sideCourt,rearSteps,shorePath,plazaOutline,lakeRoad} from './site.js'
-import {libraryPoint,parkingYaw,sitePoint} from './placement.js'
+import {axis,hallWidth,lakeZ,thirdSite} from '../teaching/third/layout.js'
+import {sitePaths,parkingEntry,parking,sideDrive,thirdForecourt,sideCourt,rearSteps,shorePath,podiumPath,northWalk,sideStairPath,plazaOutline,lakeRoad} from './site.js'
+import {libraryPoint,libraryScale,parkingYaw,sitePoint} from './placement.js'
+import {entranceLane} from './layout.js'
+import {stairProfile} from './stairs.js'
 import {groundTools,ribbon,soften} from '../ground.js'
 
-// The irregular boundary leaves a tree belt between the low wing and the
-// bays. Share the asphalt, granite and paving batches with the campus roads.
-export function libraryGrounds(k,{road,stone,pave,plant,light,bench}){
+// Keep the route outlines separate, but share one stone finish across the
+// forecourts, stair aprons and pedestrian paths on both sides of the library.
+export function libraryGrounds(k,{road,stone,plant,light,bench}){
   const {box,block,cylinder}=k,random=rng(751)
   const {area:surface}=groundTools(k)
-  surface(soften(parking,2.7,true),road,-.014)
-  const plaza=stone.clone()
-  plaza.name='馆前广场铺装'
-  surface(plazaOutline,plaza,-.011)
-  surface(thirdForecourt,pave,-.023)
-  surface(sideCourt,stone,-.017)
-  surface([[35.6,-34.2],[39.7,-33.6],[38.92,-30.7],[35,-31.15]],stone,-.022)
-  surface(rearSteps,stone,-.018)
+  // The entrance continues past the islands. The second aisle runs midway
+  // between the paired rows, with a cross aisle beyond the planted noses.
+  surface(soften(parking,2.7,true),road,-.014).userData.surface={role:'parking',routes:[
+    {id:'library.parking.east',role:'internal',points:[parkingEntry.at(-1),sitePoint(34,15)],width:7,
+      ends:[null,'东排停车道止于停车场临湖斜边，外侧为湖岸步道']},
+    {id:'library.parking.middle',role:'internal',points:[sitePoint(20.8,-50.5),sitePoint(20.8,3)],width:4.16,
+      ends:[null,'两排停车岛之间的车道在临湖斜列车位前收口']},
+    {id:'library.parking.cross',role:'internal',points:[sitePoint(9,-50.5),sitePoint(34,-50.5)],width:3.8}
+  ]}
+  surface(plazaOutline,stone,-.011).userData.surface={role:'plaza',routes:[
+    {id:'library.mainSteps',role:'access',use:'link',width:2*(entranceLane-stairProfile.bedHalf)*libraryScale,
+      points:[libraryPoint(entranceLane,-60),libraryPoint(entranceLane,stairProfile.stairFoot)],
+      ends:[null,'馆前广场的入口通道止于中央花池旁的大台阶，拾级可至阅览厅']}
+  ]}
+  surface(thirdForecourt,stone,-.023).userData.surface={role:'plaza'}
+  surface(sideCourt,stone,-.017).userData.surface={role:'plaza'}
+  surface([[35.6,-34.2],[39.7,-33.6],[38.92,-30.7],[35,-31.15]],stone,-.022).userData.surface={role:'apron'}
+  surface(rearSteps,stone,-.018).userData.surface={role:'apron',routes:[
+    {id:'teaching.third.lakeEntry',role:'access',use:'link',width:hallWidth*4/30,
+      points:[thirdSite.point(axis,-40),thirdSite.point(axis,lakeZ-1.8-5*.185)],
+      ends:[null,'湖岸步道接三教玻璃中庭入口，五级台阶从此处起步']}
+  ]}
   // Offset the whole polyline, with mitred corners, so the paving is a
   // continuous strip even around the two tight turns at the stair foot.
-  for(const [path,width] of sitePaths){
-    surface(ribbon(soften(path,width*.8),width),path===parkingEntry?road:path===shorePath?stone:pave,-.006)
+  for(const [i,[path,width]] of sitePaths.entries()){
+    const points=soften(path,width*.8)
+    const role=path===parkingEntry?'internal':path===sideDrive?'sidewalk':
+      [shorePath,podiumPath,northWalk].includes(path)?'path':'access'
+    surface(ribbon(points,width),path===parkingEntry?road:stone,-.006).userData.surface={
+      id:`library.sitePaths.${i}`,role,points,width,
+      use:path===parkingEntry?'parking':path===sideStairPath?'apron':undefined
+    }
   }
   const stripe='#ebe9d7',kerb='#aaa99e'
   const paint=[0xecede8,0x405367,0xb5bdc1,0x713938,0x263240].map(car)
@@ -38,8 +61,8 @@ export function libraryGrounds(k,{road,stone,pave,plant,light,bench}){
     const [x,z]=sitePoint(...from),[a,b]=sitePoint(...to)
     const yaw=Math.atan2(z-b,a-x),length=Math.hypot(x-a,z-b)
     const line=(t,w,d)=>box(x+(a-x)*t,.007,z+(b-z)*t,w,.019,d,stripe,yaw)
-    for(let i=0;i<=count;i++)line(i/count,.055,2.92)
-    for(const side of [-1,1])box((x+a)/2+side*Math.sin(yaw)*1.45,.008,(z+b)/2+side*Math.cos(yaw)*1.45,length,.019,.053,stripe,yaw)
+    for(let i=0;i<=count;i++)line(i/count,.055,2.92).userData.surface={role:'inlay'}
+    for(const side of [-1,1])box((x+a)/2+side*Math.sin(yaw)*1.45,.008,(z+b)/2+side*Math.cos(yaw)*1.45,length,.019,.053,stripe,yaw).userData.surface={role:'inlay'}
     for(const i of occupied){
       const t=(i+.5)/count
       parked(x+(a-x)*t,z+(b-z)*t,yaw+(flipped?Math.PI:0))
@@ -59,21 +82,21 @@ export function libraryGrounds(k,{road,stone,pave,plant,light,bench}){
   }
   for(let i=0;i<7;i++){
     const [a,b]=sitePoint(26.5,-19.82+.44*i)
-    box(a,.009,b,7.22,.02,.18,stripe,parkingYaw)
+    box(a,.009,b,7.22,.02,.18,stripe,parkingYaw).userData.surface={role:'inlay'}
   }
   // Low planted noses and slender separators terminate both pairs of rows.
   for(const [u,from,to] of [[15.1,-45,-12],[26.5,-45,-20],[26.5,-17,9]]){
     const [x,z]=sitePoint(u,(from+to)/2)
-    box(x,.05,z,1.27,.14,to-from,kerb,parkingYaw)
-    box(x,.13,z,1.03,.065,to-from,'#748052',parkingYaw)
+    box(x,.05,z,1.27,.14,to-from,kerb,parkingYaw).userData.surface={role:'kerb'}
+    box(x,.13,z,1.03,.065,to-from,'#748052',parkingYaw).userData.surface={role:'green'}
   }
   // The round kerb meets the straight section at its half-width.
   const offset=Math.sqrt(1.86**2-(1.27/2)**2)
   for(const [u,v] of [[15.1,-12],[26.5,9]]){
     for(const end of [-45-offset,v+offset]){
       const [a,b]=sitePoint(u,end)
-      cylinder(a,.051,b,1.84,1.86,.14,kerb,18)
-      cylinder(a,.123,b,1.65,1.66,.055,'#647c43',18)
+      cylinder(a,.051,b,1.84,1.86,.14,kerb,18).userData.surface={role:'kerb'}
+      cylinder(a,.123,b,1.65,1.66,.055,'#647c43',18).userData.surface={role:'green'}
       for(const d of [-1,0,1])plant(...sitePoint(u+d,end),1.44,0,true,true)
     }
   }
@@ -81,6 +104,7 @@ export function libraryGrounds(k,{road,stone,pave,plant,light,bench}){
   const [cx,cz]=libraryPoint(45,-25.8)
   for(const [y,r,h,col] of [[.15,4.68,.37,kerb],[.37,4.32,.13,'#587337']]){
     const ring=cylinder(cx,y,cz,r,r,h,col,32)
+    ring.userData.surface={role:col===kerb?'kerb':'green'}
     ring.scale.z=.71;ring.rotation.y=-.47
   }
   block(cx,cz,7.9,5.2,-.47)
@@ -89,7 +113,7 @@ export function libraryGrounds(k,{road,stone,pave,plant,light,bench}){
     const shrub=cylinder(cx+3.36*r*Math.sin(a),.8,cz+2.44*r*Math.cos(a),.61,.96,.83+random()*.6,j%3?'#647a41':'#445f37',8)
     shrub.rotation.y=a
   }
-  // Leave the full red walk and its granite edging clear behind the arch.
+  // Keep the walk and its kerb clear behind the arch.
   for(const [x,z] of [[40,-49.34],[44,-49.76],[48,-50.18],[54,-50.8],[63,-51.74],[55,-48],[47,-47],
     [56,-26],[60,-19],[63,-12],[65,-6],[65,0],[70,5],[76,8]]){
     plant(x,z,7.5+random()*3,3)

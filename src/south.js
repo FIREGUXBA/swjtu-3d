@@ -218,8 +218,6 @@ function seventh(world){
   const {box,solid,slab,block,pipe,floor,label}=k
   box(0,.02,0,67.6,.16,54.2,stone)
   floor(67.6,54.2,.1)
-  for(let j=-10;j<=10;j++)box(j*3.16,.103,0,.025,.005,53.7,'#ada99f')
-  for(let j=-8;j<=8;j++)box(0,.104,j*3.16,66,.005,.028,'#ada99f')
   // The architectural rendering shows two planted terraces curving inwards
   // around a shared atrium, and a square skylight carried by tree columns.
   const spline=new T.CatmullRomCurve3([
@@ -638,64 +636,94 @@ function paths(world){
   const {box}=q
   const dark='#777e7e',edge='#c0b9ad',bare='#a98a62'
   function ground(x,z,w,d,c,y=.008,r=0){box(x,y-.047,z,w,.094,d,c,r)}
-  function link(points,width,c=stone,y=.018){
-    const outline=ribbon(points,width)
-    area(width<1?outline:roundPaving(outline,width*1.3),c,y)
+  function link(id,points,width,c,y=.018,meta={}){
+    const strip=area(roundPaving(ribbon(points,width),width*1.3),c,y)
+    strip.userData.surface={role:'path',id:'south-'+id,points,width,...meta}
   }
   function area(points,c,y=.004){
-    q.mesh(planGeometry(points),c,0,y)
+    return q.mesh(planGeometry(points),c,0,y)
   }
 
   // Canteen approach connects the retained proposal to the on-site paths.
-  area(roundPaving([[331,14.9],[372,14.9],[368,24.9],[331,24.9]],2),stone,-.018)
-  link([[368,3],[377,1]],2.6,stone,-.018)
-  link([[319,-34],[340,-36],[358,-37],[378,-39],[385,-38]],2.4,edge,-.018)
+  area(roundPaving([[331,14.9],[372,14.9],[368,24.9],[331,24.9]],2),edge,-.018).userData.surface={role:'plaza'}
+  link('canteen',[[368,3],[377,1]],2.6,edge,-.018,{role:'apron'})
+  // Teaching 0 encloses the old crossing. The canteen and teaching walls leave z=-15.3 to -20.8 open.
+  link('canteen-walk',[[322,-35],[326.5,-34.7],[326.5,-21],[327.5,-19],[330,-18],[374,-18],
+    [376.5,-18.9],[377.6,-21],[378,-39],[382,-38.43]],2.4,edge,-.018)
+  area([[377.6,-21],[378,-39],[382,-38.43],[379.3,-24.86],[378.4,-20.5]],edge,-.018).userData.surface={role:'apron'}
 
   // Worn garden paths between the entrance road and the perimeter of the courts.
-  area(roundPaving([[399,-85],[423,-88],[446,-89],[464,-91],[477,-91],[479,-86],[480,-79],[483,-71],
-    [476,-70],[468,-71],[463,-72],[460,-79],[445,-82],[430,-82],[417,-80],[406,-81]],2.2),bare)
-  area(roundPaving([[431,-66],[437,-64],[443,-61],[441,-56],[438,-54],[434,-54],[433,-60]],1.8),bare)
-  area([[435,-47],[444,-47],[449,-44],[454,-43],[457,-38],[455,-31],[451,-29],[447,-31],[443,-35],[438,-36],[432,-40]],bare)
-  link([[387,-43],[401,-45],[411,-43],courtPoint(-26,-18.3),courtPoint(15,-18.3),
+  area(roundPaving([[399,-87],[408,-88],[423,-89],[446,-89],[464,-91],[477.9,-91.8],[479,-86],[480,-79],[483,-71],
+    [476,-70],[468,-71],[463,-72],[460,-79],[445,-82],[430,-82],[417,-80],[406,-81]],2.2),bare).userData.surface={role:'soil'}
+  area(roundPaving([[431,-66],[437,-64],[443,-61],[441,-56],[438,-54],[434,-54],[433,-60]],1.8),bare).userData.surface={role:'soil'}
+  area([[435,-47],[444,-47],[449,-44],[454,-43],[457,-38],[455,-31],[451,-29],[447,-31],[443,-35],[438,-36],[432,-40]],bare).userData.surface={role:'soil'}
+  const courtCorner=courtPoint(-26,-18.3),gardenJunction=[450,-39]
+  link('court-perimeter',[[387,-43],[401,-45],[411,-43],courtCorner,courtPoint(15,-18.3),
     courtPoint(26,-17),courtPoint(30.8,-11)],2.25,edge,-.018)
-  link([[478,-88],[480,-80],[481,-74],[485,-70],[493,-70]],1.7,bare)
-  link([[450,-39],[453,-45],[457,-53],[460,-59],[464,-67],[469,-78]],1.28,bare)
-  link([[442,-42],[436,-47],[428,-53],[417,-56],[402,-59],[388,-61]],1.24,bare,-.018)
-  link([[455.5,-50],[463.4,-51],hongzheApproach],2.12,edge)
-  link([courtPoint(30.8,-12.2),courtPoint(30.8,13.8)],3.4,edge,.012)
+  // Keep the link in the existing bare strip before turning north to the gate footway.
+  const gateGardenFork=[478.9,-82.5]
+  link('gate-garden',[[477.6,-93.2],[478,-88],gateGardenFork],1.7,bare)
+  link('garden-diagonal',[gardenJunction,[453,-45],[457,-53],[460,-59],[464,-67],[469,-78],
+    [472.6,-81.5],gateGardenFork],1.28,bare)
+  // The two garden traces share the court perimeter between the glass frontage and the brick wing.
+  link('garden-frontage',[gardenJunction,[446,-40.9],[442,-41.25],[440.4,-40.12],courtCorner],1.24,bare,-.018)
+  link('garden-crossing',[[415.3,-41.01],[415.3,-44],[414.5,-54.8],[412.5,-56.9],[402,-59],[388,-61]],1.24,bare,-.018)
+  link('hongzhe',[[455.5,-50],[463.4,-51],hongzheApproach],2.12,edge,.018,{role:'apron'})
+  const courtSide=[courtPoint(30.8,-11),courtPoint(30.8,13.8)]
+  link('court-side',[courtPoint(30.8,-12.2),courtSide[1]],3.4,edge,.012,{points:courtSide})
 
   // The central aisle, the crossings between roofs, and the paved turning area.
   // Taper the turning apron onto the axis of the court entrance.
-  const entrance=ribbon([courtPoint(-35,15.6),courtPoint(-13,15.4),courtPoint(12.5,14.05)],3.15)
+  const courtFork=courtPoint(12,14.08)
+  const courtYard=[418.74,76.3]
+  const axis=[courtPoint(-35,15.6),courtPoint(-13,15.4),courtFork]
+  const entrance=ribbon(axis,3.15)
   area([[385.8,-21],[388.1,-18.8],[389.2,-18.2],[391,-17.95],[393.4,-17.72],...entrance.slice(1,-1).reverse(),
     [396,-12.31],[395.1,-12.74],[394.3,-12.86],[392.2,-12.95],[390.3,-12.75],
-    [388.6,-12.22],[386.8,-11.1],[385.3,-9.8],[384.4,-9]],edge,-.014)
-  link([courtPoint(12,14.05),courtPoint(11.55,20),courtPoint(11.4,82),courtPoint(9,90)],2,edge,.006)
-  link([courtPoint(-12,15.3),courtPoint(-12,83.5),courtPoint(33,84),[423,76.8]],2.15,edge,.011)
-  link([courtPoint(11.4,14.05),courtPoint(29,13.85),courtPoint(36.9,13.6),[462,20],[469,33.8]],2,edge,.014)
-  link([courtPoint(36.9,13.6),courtPoint(36.9,75),[418,79]],2.45,edge,.009)
+    [388.6,-12.22],[386.8,-11.1],[385.3,-9.8],[384.4,-9]],edge,-.014).userData.surface={
+     role:'access',id:'south-court-entry',width:3.15,points:[[385.1,-15,Math.hypot(1.4,12)],[390.3,-15.35,5.2],...axis]
+   }
+  link('court-aisle',[courtFork,courtPoint(11.55,20),courtPoint(11.4,82),courtPoint(9,90)],2,edge,.006)
+  link('court-west',[courtPoint(-12,15.3),courtPoint(-12,83.5),[413.04,77.4],courtYard,[423,75.3]],2.15,edge,.011)
+  const courtEast=courtPoint(36.9,13.6)
+  link('court-crossing',[courtFork,courtSide[1],courtEast,[462,20],[465,24.5],[469,33.8]],2,edge,.014)
+  link('court-east',[courtEast,courtPoint(36.9,75),courtYard,[418,79]],2.45,edge,.009,
+    {points:[courtEast,courtPoint(36.9,75),courtYard]})
   area(roundPaving([[359,68],[377,69],[389,67],[401,75],[414,78],[418,78],[422,76],
-    [421,79],[416,81],[405,84],[392,82],[375,76],[366,78],[359,83]],4),dark,.017)
+    [421,79],[416,81],[405,84],[392,82],[375,76],[366,78],[359,83]],4),dark,.017).userData.surface={role:'junction'}
 
   // The service lane turns south at the red roofs. The two pale yards
   // are separated by the buildings, with a narrow passage to the east.
-  link([[447,34],[449,45],[452,56],[452,65],[444,75],[436,83],[430.8,91.1],
-    [427.8,95.9],[415.2,106.9],[417.5,112],[418.6,120.1],[423,125.3],[432.3,126.4],[443,126.5],[454,126.1],[461.6,126.5]],2.8,edge)
+  link('red-roof-lane',[[447,34],[449,45],[452,56],[452,65],[444,75],[436,83],[430.8,91.1],
+    [427.8,95.9],[415.2,106.9],[417.5,112],[418.6,120.1],[423,125.3],[432.3,126.4],[443,126.5],[454,126.1],[461.6,126.5]],2.8,edge,.018,{role:'internal'})
   // Keep the service road continuous through both yards, clear of the bays.
-  link([[390,77],[400,79],[414,79.7],[421,78],[427,73],[440,59],[447,53],[453,51],[460,46],
-    [469,40],[477,37.1],[479.6,36.9],[484,40.4],[491,43.4],
-    [508.9,46.3],[522.4,43.3],[534,41],[540,39.5]],3.24,dark,.019)
-  area(roundPaving([[467.3,34],[485,26.8],[490,33.7],[484,39.8],[479,36.9],[469.7,40.1]],1),edge,.009)
+  link('service-road',[[403,80.7],[408,80.8],[414,79.7],[421,78],[427,73],[440,59],[447,53],[453,51],[460,46],
+    [469,40],[477,37.1],[479.6,37.35],[484,40.4],[491,43.4],
+    [508.9,46.3],[522.4,43.3],[534,41],[540,39.5]],3.24,dark,.019,{role:'internal'})
+  area(roundPaving([[467.3,34],[485,26.2],[490,33.7],[484,39.8],[479,36.9],[469.7,40.1]],1),edge,.009).userData.surface={role:'parking'}
   area(roundPaving([[493.4,29.8],[502.2,25.6],[506.9,22.4],[510.9,43.2],[510.5,46.3],[501,54.4],
-    [497,56],[491.1,51.5],[487.7,46.2],[491,42.6]],2),edge,.007)
-  link([[503.6,7.8],[506.4,17.3],[508.9,32.2],[510.5,46.3],[501,54.4],[494.4,59.6],[491.85,64.45],
-    [495,66.2],[502.3,68.5],[506.8,71.2],[509.2,74.4],[512.3,74]],2.62,edge,.008)
+    [497,56],[491.1,51.5],[487.7,46.2],[491,42.6]],2),edge,.007).userData.surface={role:'plaza'}
+  // The paving overlaps the bridge. Join the pedestrian routes at its two deck ends.
+  const fanFork=[498.2,67.2]
+  // The north end reaches the east wall of the orange-roofed courtyard wing (S48).
+  const passage=[[500.12,10.65],[503.65,10.9],[506.4,17.3],[508.9,32.2],[510.5,46.3],[501,54.4],[494.4,59.6],[492.2,64.25],
+    [495,66.2],fanFork,[502.3,68.5],[506.8,71.2],[509.2,73.8]]
+  link('east-passage',[...passage,[512.3,74]],2.62,edge,.008,{role:'access',points:[...passage,[511,74]]})
   area(roundPaving([[513,7.3],[528.1,4.3],[536,3],[537,7.1],[530.2,8.3],[529.8,18.1],[525.7,18.4],
-    [524.7,9.1],[514,11.6]],1.4),stone,-.027)
-  link([[524.8,-1],[526.4,7.3],[528,17.4],[535.1,16],[538.2,15.2]],2.2,edge,-.028)
+    [524.7,9.1],[514,11.6]],1.4),edge,-.027).userData.surface={role:'apron'}
+  // Turn within the apron before the long wing's corner at (528.1,14.48).
+  link('east-buildings',[[525.95,.45],[526.4,7.3],[527.2,12.1],[528.2,12.85],[529.7,13.2],
+    [530.9,15.8],[532,16.45],[535.1,16],[538.2,15.2]],2.2,edge,-.028,{role:'access',
+      ends:['网球场东侧楼一层短翼的临院外墙在 z≈−0.2，通道止于墙前',null]})
   // Radial spaces on the outside of the bend, stopping short of the bridge.
   area([[523.4,76.5],[524.3,69.9],[527.9,62.7],[532.3,58.6],[534.3,60.5],[534.7,73.3],
-    [541.2,73.6],[549.3,73],[551.5,81.9],[539.6,83.3],[528.5,84.8],[524.9,82.5]],dark,.009)
+    [541.2,73.6],[549.3,73],[551.5,81.9],[539.6,83.3],[528.5,84.8],[524.9,82.5]],dark,.009).userData.surface={
+    role:'parking',routes:[
+      {role:'access',use:'link',id:'south-bridge-landing',width:2.3,points:[[524.2,74],[529,74]],
+        ends:[null,'东桥头在停车场共用铺面上止于内道西缘（z=74，轴线 x=531.5，半宽 2.5）']},
+      {role:'internal',id:'south-parking-aisle',width:5,points:[[532,70],[531.5,74],[532,78.5],[540,78.4,9.6],[550.4,77.45,9.2]]}
+    ]
+  }
   const bays=[[525,82.4],[524.6,80.6],[524.2,78.8],[524,77],[524.4,75.1],[524.7,73.3],
     [525,71.6],[525.6,69.8],[526.3,68.1],[527,66.4],[527.9,64.8],[529,63.3],[530.2,61.9],[531.5,60.6]]
   function spaces(row,depth){
@@ -706,39 +734,48 @@ function paths(world){
       ground(x+dx/2,z+dz/2,depth,.075,'#ede7d7',.026,angle)
       ends.push([x+dx,z+dz])
     }
-    link(ends,.08,'#ede7d7',.026)
+    area(ribbon(ends,.08),'#ede7d7',.026)
   }
   spaces(bays,3.88)
   spaces(Array.from({length:8},(_,i)=>[469.5+i*1.5,34.29-i*.61]),3.2)
   // Red-roofed courtyard, planting islands and the path around the fan.
-  area(roundPaving([[396,108],[423.6,84.2],[433,89.8],[430.3,99.5],[421.6,108.3],[418,117.2],[424.1,126.7],
-    [418.8,128.4],[414.9,124.3],[406.4,123.8],[399.1,118.9]],3),edge,.002)
-  area(roundPaving([[427,99],[425.9,104.8],[426.6,107.5],[422.9,108.3],[419.2,109.1],[417.5,107.2]],1.6),'#71874c',.009)
-  // The marked bays share the concrete surface of the courtyard.
-  area([[402.6,112.6],[409.6,106.7],[415.1,113.3],[407.7,119.3]],edge,.009)
-  for(let j=0;j<=4;j++)ground(404.6+1.77*j,115.8-1.51*j,8.26,.09,'#ede7d7',.022,-.87)
-  for(let j=0;j<3;j++)ground(405.5+j*2.48,109.8+j*3.1,9.19,.09,'#ede7d7',.022,.7)
+  area(roundPaving([[396,108],[423.6,84.2],[433,89.8],[428.8,99.2],[418.2,107.8],[420.1,117.2],[424.1,126.7],
+    [418.8,128.4],[414.9,124.3],[406.4,123.8],[399.1,118.9]],3),edge,.002).userData.surface={role:'plaza'}
+  // Carry the reversing aisle to the service drive, with a clear walk around the walls.
+  const bay=(u,v)=>[405.07+u*Math.cos(.7)+v*Math.sin(.7),116.32-u*Math.sin(.7)+v*Math.cos(.7)]
+  area(roundPaving([bay(-.4,-3.25),bay(15,-3.25),bay(14,0),bay(12,3.6),bay(-.4,3.6)],.8),edge,.009).userData.surface={role:'parking'}
+  for(let j=0;j<=5;j++)ground(...bay(j*1.68,1.6),.07,3.2,'#ede7d7',.002,.7)
+  ground(...bay(4.2,3.2),8.47,.07,'#ede7d7',.002,.7)
   area(roundPaving([[447.2,80.4],[456.1,80.8],[465.3,83.6],[463.2,101.2],[459.1,126],[448.2,126],
-    [440.1,120.4],[443.4,109.3]],2),stone,.003)
-  link([[458,83],[464.9,86],[470.3,88.4],[476.7,89.1],[484.8,86.4],[491.6,81.3],[496.2,73.8],[498.2,67.2]],2.46,edge,.015)
-  link([[464.9,86],[463.5,97.1],[462.5,108.9],[460.3,120.8],[457.8,126]],3.42,dark,.013)
+    [440.1,120.4],[443.4,109.3]],2),edge,.003).userData.surface={role:'plaza'}
+  // The pool junction clears the projecting corner of the last terraced building.
+  const poolJunction=[476.7,90.65]
+  link('fan-walk',[[462.9,85.13],[464.9,86],[470.3,88.4],poolJunction,[484.8,86.4],[491.6,81.3],[496.2,73.8],fanFork],2.46,edge,.015)
+  link('fan-drive',[[464.9,86],[463.5,97.1],[462.5,108.9],[460.3,120.8],[457.8,126]],3.42,dark,.013,{role:'internal'})
   // Follow the coping of each pool. Keep the land between the pools open.
-  const redPath='#b26b53'
-  link([[461,126.5],[474,125.9],[486,126.7],[489.36,127.3],[490.8,120.2],[492.7,118.4],[495,117.2],
-    [499.3,115.72],[506.6,118.1],[514.6,121.1],[518.1,122.2]],1.55,redPath,.016)
-  area([[517.2,121.4],[518.2,120.8],[519.9,121.6],[520.35,122.9],[518.6,123.2],[517.1,122.6]],stone,.02)
-  // Split the loop at the two junctions so neither offset crosses itself.
-  link([[497.8,116.2],[497.65,112.3],[494.3,110],[494.1,107.9],[497.7,96.5],[499.2,94.2],
-    [501.1,93.8],[511.3,97.5],[512,99.7],[511.8,100.5]],1.04,stone,.012)
-  link([[512,99.7],[508.7,112.4],[507.1,114.4],[504,113.9],[497.65,112.3]],1.04,stone,.013)
-  link([[494.1,107.9],[488.1,103.7],[485.1,98.8],[481.3,93.1],[476.7,89.1]],1.26,bare,.01)
-  link([[462.5,108.9],[471.5,102],[475.8,105.6],[477,111.9],[482.1,115.5],[491.3,119.7]],1.18,bare,.01)
-  link([[511.9,100],[515.2,103.4],[512.1,115.6],[517.6,118],[518.6,122]],1.52,redPath,.011)
+  const poolCrossing=[491.32,119.71],poolShore=[497.8,116.24],poolLanding=[518.1,122.2]
+  link('pool-shore',[[461,126.5],[474,125.9],[486,126.7],[489.36,127.3],[490.8,120.2],poolCrossing,[492.7,118.4],[495,117.2],
+    poolShore,[499.3,115.72],[506.6,118.1],[514.6,121.1],poolLanding],1.55,edge,.016)
+  area(roundPaving([[516.15,120.8],[517.2,121.1],[517.07,120.05],[518.65,120.65],
+    [520.35,121.6],[520.35,123.1],[518.6,123.2],[516.15,122.39]],1.1),edge,.02).userData.surface={role:'apron'}
+  const poolEast=[511.92,100.02],poolWest=[497.65,112.3]
+  link('pool-loop',[poolShore,poolWest,[494.3,110],[494.1,107.9],[497.7,96.5],[499.2,94.2],
+    [501.1,93.8],[511.3,97.5],poolEast],1.04,edge,.012)
+  const poolReturn=[poolEast,[508.7,112.4],[507.1,114.4],[504,113.9],poolWest]
+  link('pool-return',[[511.84,99.4],...poolReturn,[497.22,112.19]],1.04,edge,.013,{points:poolReturn})
+  link('pool-north-walk',[[494.1,107.9],[488.1,103.7],[485.1,98.8],[481.3,93.1],poolJunction],1.26,bare,.01)
+  // Let the paved shore take precedence over the dirt surface up to the shared route node.
+  const crossing={role:'path',id:'south-pool-crossing',points:[[462.5,108.9],[471.5,102],[475.8,105.6],
+    [477,111.9],[482.1,115.5],poolCrossing],width:1.18}
+  area(roundPaving(ribbon(crossing.points,crossing.width),crossing.width*1.3),bare,.01)
+    .userData.surface={role:'soil',routes:[crossing]}
+  const eastWalk=[poolEast,[515.2,103.4],[512.1,115.6],[517.6,118],poolLanding]
+  link('pool-east-walk',[[511.44,99.52],...eastWalk],1.52,edge,.011,{points:eastWalk})
   // Southeast stand access and the apron beyond the diagonal joint.
   area([[521.5,303.5],[525,300],[530,302.5],[536.5,306.5],[538,310],
-    [534,312],[528,311.5],[522,309]],edge,.006)
+    [534,312],[528,311.5],[522,309]],edge,.006).userData.surface={role:'apron'}
   area([[537,304],[545,301],[555,303],[557,307],[556,311],[552,312],
-    [549,315.5],[541,317],[538,313]],edge,.007)
+    [549,315.5],[541,317],[538,313]],edge,.007).userData.surface={role:'apron'}
   q.finish()
 }
 

@@ -4,7 +4,9 @@ import {gateSite,trainSite,engineLabels} from './survey.js'
 import {classroomSite} from './teaching/sites.js'
 import {floorHeight} from './library/layout.js'
 import {libraryXYZ,libraryScale,libraryYaw} from './library/placement.js'
-import {avenueZ,brickRight} from './avenue/layout.js'
+import {avenueZ,brickRight,railZ} from './avenue/layout.js'
+import {gateRoad} from './plan.js'
+import {band} from './ground.js'
 import * as T from 'three'
 import {rng,canvasMap,rod} from './kit.js'
 
@@ -32,20 +34,25 @@ export function details(world,plaque){
       sign(line2,u,1.49,v,1.22,.225,'#b8def0',null,a)
     }
   }
-  directory(479,-111,1.57,'机车博物园','铁路文化')
+  directory(450.6,railZ(450.6)+.4,.047,'机车博物园','铁路文化')
   directory(227,-69,Math.PI,'二号教学楼','教学区')
   directory(28,-46,Math.PI,'图书馆','犀  湖')
   directory(274,72,0,'虹   桥','教学区')
   directory(-239,-35,1.57,'唐山钟','北  湖')
   k.atSite(gateSite,()=>{for(const s of [-1,1]){
     directory(515.7,-113+s*5.52/METRES,Math.PI/2,s>0?'出  口':'入  口','非机动车道')
-    for(let j=0;j<6;j++){
-      const x=511-j*2.85,z=-113+s*4.2
+  }})
+  // Set the bollards out from the tapered asphalt, clear of both arch walks.
+  const taper=gateRoad.filter(([x])=>x>=485&&x<=501)
+  for(const s of [-1,1]){
+    const edge=band(taper,w=>s*(w/2+.52))
+    for(let i=3;i<edge.length;i+=3){
+      const [x,z]=edge[i]
       cylinder(x,.38,z,.063,.087,.76,'#505456',10)
       cylinder(x,.615,z,.075,.076,.085,'#f9c548',10)
+      block(x,z,.174,.174)
     }
-    box(517,-.002,-113+s*6.35,20,.018,.07,'#eed581')
-  }})
+  }
   const rim=new T.TorusGeometry(.329,.028,5,24)
   const wire=new T.TorusGeometry(.303,.012,4,24)
   const tire='#20262c',steel='#89939b'
@@ -82,11 +89,11 @@ export function details(world,plaque){
     const x=187.12+i*.56
     bike(x,avenueZ(x,12.43)+rnd()*.15,i,1.35)
   }
-  for(const [x,z,n] of [[305,-72,5],[34,-39,5],[-41,-43,5]]){
+  for(const [x,z,n] of [[305,-72,5],[30,-36.55,5],[-41,-43,5]]){
     for(let i=0;i<n;i++)bike(x+rnd()*.36,z+i*.86,i)
   }
   // Shared bicycles grouped along the sides of the teaching entrances.
-  for(const [x,z,n] of [[273.05,-98.7,5],[103.4,-81.6,4]]){
+  for(const [x,z,n] of [[273.05,-98.7,5],[98,-78.55,4]]){
     for(let i=0;i<n;i++)bike(x+i*.56,z-i*.059+rnd()*.19,i+1,1.08+rnd()*.21)
   }
   // Two small clusters flank the path to the glass doors (02:07 and 03:06).

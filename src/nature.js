@@ -2,6 +2,7 @@ import {creek,branch,basins,perimeter,mapRoutes,contextRoads,southFootbridge} fr
 import {lakeRoad,mall,promenade,sitePaths} from './library/site.js'
 import {northRoads} from './north-roads.js'
 import * as T from 'three'
+import {grade,METRES} from './scale.js'
 import {Water} from 'three/addons/objects/Water.js'
 import {canvasMap,rng,spatialGrid,indexedGeometry,dataTexture} from './kit.js'
 import {libraryPoint} from './library/placement.js'
@@ -101,9 +102,8 @@ export function landscape(scene,textures){
   const grass=new T.ShapeGeometry([ground,...islands.map(ring=>new T.Shape(xy(ring)))])
   textures.soil.repeat.set(.058,.058)
   const lawn=new T.Mesh(grass,new T.MeshLambertMaterial({map:textures.soil,color:new T.Color(.87,1.59,1.34)}))
-  // Leave two depth values for the paving even at grazing camera angles.
-  lawn.material.polygonOffset=true
-  lawn.material.polygonOffsetUnits=2
+  lawn.userData.terrain={water:[rim,inlet,...streams].map(r=>r.map(p=>[p.x,p.z])),
+    islands:islands.map(r=>r.map(p=>[p.x,p.z])),opening:atriumOpening}
   // Use the plan outline to mute the surrounding land at survey altitude.
   const boundary=canvasMap(2048,1536,(c,w,h)=>{
     c.fillStyle='#000';c.fillRect(0,0,w,h)
@@ -132,7 +132,7 @@ export function landscape(scene,textures){
       diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.365,.438,.347),.75*aerial*(1.-inside));
     `)
   }
-  lawn.position.y=-.035
+  lawn.position.y=grade/METRES
   lawn.rotation.x=-PI/2
   lawn.receiveShadow=true
   scene.add(lawn)
@@ -140,7 +140,7 @@ export function landscape(scene,textures){
   for(const poly of [rim,inlet,...islands,...streams]) for(let i=0;i<poly.length;i++){
     const {x,z}=poly[i]
     const a=edges.length/3,b=i+1===poly.length?a-i*2:a+2
-    edges.push(x,-.78,z,x,-.035,z)
+    edges.push(x,-.78,z,x,grade/METRES,z)
     faces.push(a,b,b+1,a,b+1,a+1)
   }
   const geo=indexedGeometry({position:edges},faces)
@@ -313,10 +313,27 @@ export function forest(scene,world,tex,replaceTree){
     candidates.push({x,z,h,w,type,bush,planter,ang:random()*PI})
   }
   const rnd=random
-  function finish(onPaving){
+  function finish(onPaving,paved){
     // The district builders may request plants before adjoining roads exist.
     // Register collision only for trunks which will actually be rendered.
-    const data=candidates.filter(t=>!world.blocked(t.x,t.z)&&(t.planter||!onPaving(t.x,t.z)))
+    const data=candidates.filter(t=>{
+      const {x,z}=t
+      if(world.blocked(x,z))return false
+      if(t.planter)return true
+      if(onPaving(x,z))return false
+      if(x< -356.5&&z> -140&&z<310)return true
+      const clear=(u,v)=>!paved(u,v)&&!paved(u-.3,v)&&!paved(u+.3,v)&&!paved(u,v-.3)&&!paved(u,v+.3)
+      if(clear(x,z))return true
+      // Move a misplaced root to the nearest verge, stopping within the original crown span.
+      for(let r=.75;r<=Math.min(6,t.w);r+=.75)for(let i=0;i<16;i++){
+        const u=x+r*Math.cos(i*PI/8),v=z+r*Math.sin(i*PI/8)
+        const cell=Math.round(u/2)+'/'+Math.round(v/2)
+        if(seen.has(cell)||inRoad(u,v)||world.blocked(u,v)||wet(u,v)||!clear(u,v))continue
+        seen.add(cell);t.x=u;t.z=v
+        return true
+      }
+      return false
+    })
     for(const t of data)if(!t.bush)world.obstruct(t.x,t.z,.33,.33)
     const batches=new Map()
     // The crossed tree cards turn edge-on directly overhead. Use one extra

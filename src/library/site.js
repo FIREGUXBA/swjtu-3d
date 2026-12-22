@@ -1,5 +1,6 @@
 import {libraryPoint,sitePoint} from './placement.js'
 import {westShift} from './layout.js'
+import {stairPoint} from './flank.js'
 
 // Lot stations use the fixed Teaching 3 grid. The two tower approaches
 // and the side court follow the library's local plan instead.
@@ -17,15 +18,17 @@ export const thirdForecourt=survey([[40,-62],[57,-62],[57,-76],[76,-78],[76,-62]
 const westLanding=(x,z)=>[x+westShift[0],z+westShift[1]]
 const westFork=westLanding(-66,14.8)
 export const landingPath=[...local([westLanding(-61.7,12.4),westFork,[-73.4,12.8],[-77,11.5],[-85,8]]),[-78,-33],[-86,-35],[-102,-31],[-117,-24]]
-export const shorePath=[...survey([[2,8],[5,11],[13,15],[26,20],[36,25],[44,27],[56,28],[72,29],[95,31]]),[162,28],[175,29],[176,41]]
+// At z=29 the bridge approach from [175,23] to [176,41] is at x=175⅓.
+export const shorePath=[...survey([[2,8],[5,11],[13,15],[26,20],[36,25],[44,27],[56,28],[72,29],[95,31]]),[162,28],[175+1/3,29]]
 export const podiumPath=survey([[-10,-39],[-7,-31],[-2,-25],[1,-18],[3,-9],[4,-2],[3,2],[2,8]])
+export const sideStairPath=[...local([stairPoint(0),stairPoint(-2.24)]),sitePoint(2.5,5)]
 export const northWalk=local([westFork,westLanding(-67,4),[-65,-7],[-55,-17],[-42,-26],[-33,-32]])
 export const sideCourt=local([[26,-39],[42,-40],[51,-34],[58,-28],[61,-22],[57,-15],[41,-5],[26,-14]])
 export const plazaOutline=local([[-35,-60],[35,-60],[35,-29],[26,-29],[26,-10],[-26,-10],[-26,-29],[-35,-29]])
 export const rearSteps=survey([[42,22],[92,22],[96,28],[91,31],[68,32],[51,30],[42,26]])
 export const sitePaths=[
   [parkingEntry,7],[sideDrive,5.4],[landingPath,4.1],[northWalk,3.3],[podiumPath,2.8],[shorePath,3.6],
-  [[...local([[61,16.3],[66,16.1],[72,13.5]]),shorePath[0]],2.9],
+  [sideStairPath,2.12],
   [local([[44,-32],[49,-42],[54,-53],[54,-66]]),3.5]
 ]
 export const promenade=[[-355,83],[-348,91],[-338,96],[-329,100],[-320,103],[-306,106],[-292,104],[-281,101],

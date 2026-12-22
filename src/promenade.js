@@ -2,12 +2,19 @@ import {libraryPoint,libraryLocal,libraryScale,libraryYaw} from './library/place
 
 // Digitised from the green on the flagstaff side of the library plaza.
 // Keep the two straight centre lines in one place for people, trees and map.
-const slope=.215
+const slope=.215,walkOffsetX=16.54
 export const lawnX=z=>35.2-(z+211.7)*slope
-export const walkX=(side,z)=>lawnX(z)+16.54*side
+export const walkX=(side,z)=>lawnX(z)+walkOffsetX*side
 export const walkYaw=-Math.atan(slope)
 export const flagZ=-211.7,flagX=lawnX(flagZ)
 const cos=Math.cos(walkYaw)
+export const walkNormalOffset=walkOffsetX*cos
+// Intersect each long joint with the transverse course at the library.
+export function plazaJoint(offset){
+  const [x,z]=libraryPoint(0,-60)
+  const d=(offset-(x-lawnX(z))*cos)/Math.cos(libraryYaw-walkYaw)
+  return [x+d*Math.cos(libraryYaw),z-d*Math.sin(libraryYaw)]
+}
 export const longWalks=[-1,1].map(side=>{
   const start=side<0?-72:-74,end=side<0?-216:-210
   const z=(start+end)/2
@@ -35,7 +42,7 @@ export function flowerWalk(x,z){
   if(z< -212||z> -25)return false
   const [u,v]=libraryLocal(x,z)
   if(v>=-48&&v<=-26)return Math.abs(Math.abs(u)-21.72)<3.2
-  return z< -72&&Math.abs(Math.abs(x-lawnX(z))-16.54)<3.5
+  return z< -72&&Math.abs(Math.abs(x-lawnX(z))-walkOffsetX)<3.5
 }
 // This interaction is local. A landmark selection, aerial camera or flyover
 // on its own must never reveal the season control.
