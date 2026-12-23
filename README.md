@@ -162,6 +162,16 @@ GLB 包含 75 个建筑分组和 211 张内嵌贴图，适合分组查看、编�
 **欢迎大家提 PR。** 如果你熟悉犀浦，欢迎指出楼号、门洞、路口和步道的细节。碰到走不通的地方，可以在 [Issues](https://github.com/mukiiiina/swjtu-3d/issues) 里留下地标、朝向和复现步骤。提交代码前请看[贡献指南](CONTRIBUTING.md)。
 
 项目可用于非商业学习、修改、分享和展示。未经另行书面许可，请勿用于售卖模型、付费服务、商业推广或商业项目交付。分享时请注明作者和项目地址，保留许可和素材署名。具体范围见 [LICENSE](LICENSE)。因含非商业限制，本项目采用源码可用许可。第三方依赖、照片及贴图沿用[各自的许可](THIRD_PARTY.md)。
+## 🤝 Contributors
+
+感谢所有参与「漫游犀浦」建设的贡献者！
+
+<a href="https://github.com/mukiiiina">
+  <img src="https://github.com/mukiiiina.png" width="64" alt="mukiiiina">
+</a>
+<a href="https://github.com/FIREGUXBA">
+  <img src="https://github.com/FIREGUXBA.png" width="64" alt="FIREGUXBA">
+</a>
 
 ## 支持作者
 
