@@ -1,4 +1,22 @@
 import * as T from 'three'
+import {canvasMap} from './kit.js'
+import shieldPaths from './assets/swjtu-shield.js'
+import {METRES} from './scale.js'
+
+export const shieldWidth=height=>height*225.92081/253.08148/METRES
+let shieldMaterial
+export function universityShield(){
+  if(shieldMaterial)return shieldMaterial
+  const map=canvasMap(914,1024,(c,w,h)=>{
+    c.scale(w/225.92081,h/253.08148)
+    shieldPaths.forEach((path,i)=>{
+      c.fillStyle=i===1||i===2?'#0075b8':'#fff'
+      c.fill(new Path2D(path),'evenodd')
+    })
+  })
+  shieldMaterial=new T.MeshStandardMaterial({map,alphaTest:.4,roughness:.52,emissiveMap:map,emissive:0x414141})
+  return shieldMaterial
+}
 
 // Project motif: a single arch and its reflection on the lake.
 export function crest(ground='#e8e5d8'){

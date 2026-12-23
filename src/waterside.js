@@ -1,20 +1,24 @@
 import {inlet,island,wet,lakeLine} from './nature.js'
 import {rng} from './kit.js'
+import {observationDeck,promenade} from './library/site.js'
+import {westGateSite} from './survey.js'
 import * as T from 'three'
 
 // Fill in the small island, the inlet beside the offices, shoreline paths and the west exit.
-export function waterside(world,trees){
+export function waterside(world,trees,onDeck){
   const k=world.kit(0,0,0,'湖岸栈道与西门')
   const {box,cylinder,block}=k, rand=rng(1697)
   const trunk='#503f30',paving='#cbbeac',steel='#4d5a59'
   function line(x,z,X,Z,y,w,h,c){
     const a=Math.atan2(z-Z,X-x)
-    box((x+X)/2,y,(z+Z)/2,Math.hypot(X-x,Z-z)+.04,h,w,c,a)
+    return box((x+X)/2,y,(z+Z)/2,Math.hypot(X-x,Z-z)+.04,h,w,c,a)
   }
   for(const bank of [island,inlet]){
     for(let j=0;j<bank.length;j++){
       const a=bank[j], b=bank[(j+1)%bank.length]
-      line(a.x,a.z,b.x,b.z,-.39,.39,.89,rand()>.5?'#887968':'#766c63')
+      const covered=onDeck(a.x,a.z)||onDeck(b.x,b.z)||onDeck((a.x+b.x)/2,(a.z+b.z)/2)
+      const edging=line(a.x,a.z,b.x,b.z,covered?-.56:-.39,.39,.89,rand()>.5?'#887968':'#766c63')
+      if(!covered)edging.userData.surface={role:'kerb'}
       if(j%2)continue
       for(const s of [-1,1]){
         const dx=b.z-a.z,dz=a.x-b.x,r=1/Math.hypot(dx,dz)
@@ -25,15 +29,15 @@ export function waterside(world,trees){
     }
   }
   for(let i=0;i<70;i++){
-    const x=-317+rand()*24,z=29+rand()*15
+    const x=-324+rand()*24,z=5+rand()*15
     if(!wet(x,z))trees.plant(x,z,5+rand()*7,i%3?0:1)
   }
   // Close-set reeds and weathered stone edges vary the hard line at the water.
   for(let i=0;i<lakeLine.length;i++){
     const a=lakeLine[i],b=lakeLine[(i+1)%lakeLine.length]
-    if((Math.abs(a.x)<65&&a.z<29)||Math.abs(a.x+206)<6||Math.abs(a.x-259)<15||Math.abs(a.x-184)<5)continue
-    if(a.z>60&&a.x>-126&&a.x<52){
-      line(a.x,a.z,b.x,b.z,-.41,.28,.91,'#968671')
+    if(onDeck(a.x,a.z)||onDeck(b.x,b.z)||(Math.abs(a.x)<72&&a.z<29)||Math.abs(a.x+149)<6||Math.abs(a.x-259)<15||Math.abs(a.x-177)<5||Math.abs(a.x-329)<6)continue
+    if(a.z>41&&a.x>-97&&a.x<52){
+      line(a.x,a.z,b.x,b.z,-.41,.28,.91,'#968671').userData.surface={role:'kerb'}
     }
     if(rand()<.62)continue
     const dx=b.x-a.x,dz=b.z-a.z,r=1/Math.hypot(dx,dz)
@@ -45,27 +49,38 @@ export function waterside(world,trees){
     }
   }
   // Wooden observation deck set back from the path along the south shore.
-  for(let j=0;j<80;j++)box(-55.89+j*.2,.062,85.08,.195,.15,5.24,j%3?'#ac8058':'#b78c64')
-  for(const z of [82.61,87.44])line(-56,z,-40,z,.05,.23,.25,trunk)
+  const [cx,cz]=observationDeck,railZ=cz-2.41
+  const deckEdge=cz+.08+2.62,walkStation=promenade.find(([x])=>x===cx),accessWidth=2.32
+  line(cx,deckEdge,...walkStation,-.05,accessWidth,.08,paving).userData.surface={role:'apron'}
+  for(let i=0;i<80;i++)box(cx+(i-39.5)*.2,.062,cz+.08,.197,.15,5.24,'#b0845c')
+  for(const z of [cz-2.39,cz+2.44])line(cx-8,z,cx+8,z,.05,.23,.25,trunk)
   for(let i=0;i<13;i++){
-    const x=-55.91+i*1.31
-    cylinder(x,.64,82.59,.047,.054,1.13,steel,9)
-    if(i<12)for(const y of [.52,.89,1.16])line(x,82.59,x+1.31,82.59,y,.038,.062,steel)
+    const x=cx-7.91+i*1.31
+    cylinder(x,.64,railZ,.047,.054,1.13,steel,9)
+    if(i<12)for(const y of [.52,.89,1.16])line(x,railZ,x+1.31,railZ,y,.038,.062,steel)
   }
-  block(-48,82.59,16,.11)
-  k.floor((x,z)=>x>=-56&&x< -40&&z>82.43&&z<87.72?.13:null)
+  block(cx,railZ,16,.11)
+  k.floor((x,z)=>Math.abs(x-cx)<8&&Math.abs(z-cz-.08)<2.62?.13:null,[cx-8,cz-2.54,cx+8,cz+2.7])
   // Shelters beside the western approach. The through street stays open.
-  for(const s of [-1,1]){
-    const x=111+s*8
-    box(x,1.46,320,3,2.92,3.7,'#9e5441')
-    box(x,1.86,320,3.04,1.23,3.74,'#40565e')
-    box(x,3.18,320,4.22,.53,4.62,'#f1e4cc')
-    block(x,320,3.1,3.8)
-    for(const d of [-1,1])box(x+d*1.43,1.59,321.91,.15,3.1,.17,steel)
-    box(x+s*8,.79,320,12,1.62,.83,'#b68564')
-    block(x+s*8,320,12,.83)
-    k.sign(s<0?'西 南 交 通 大 学':'犀 浦 校 区   ·   西 门',x+s*8,.94,320.43,8.8,.94,'#fff6d9')
-  }
-  for(let j=0;j<12;j++)box(106.7+j*.78,.023,330,.44,.018,3.58,'#f8f3e6')
+  k.atSite(westGateSite,()=>{
+    for(const s of [-1,1]){
+      const x=111+s*10.8
+      box(x,1.46,320,5.86,2.92,3.08,'#9e5441')
+      box(x,1.86,320,5.92,1.23,3.14,'#40565e')
+      box(x,3.18,320.12,6.98,.53,3.51,'#f1e4cc')
+      block(x,320,5.92,3.16)
+      for(const d of [-1,1])box(x+d*2.88,1.59,321.61,.15,3.1,.17,steel)
+      box(x+s*8,.79,320,10.2,1.62,.83,'#b68564')
+      block(x+s*8,320,10.2,.83)
+      k.sign(s<0?'西 南 交 通 大 学':'犀 浦 校 区   ·   西 门',x+s*8,.94,320.43,8.8,.94,'#fff6d9')
+      // Only the top and shadow of this span are visible in the mosaic.
+      const u=111+s*12.65
+      box(u,3.37,287.25,.7,6.74,1.73,'#975c47')
+      block(u,287.25,.7,1.73)
+    }
+    box(111,6.86,287.25,27.2,.96,2.34,'#915441')
+    box(111,7.38,287.25,27.2,.18,2.42,'#704539')
+    box(111,7.54,287.25,27.1,.18,.91,'#cfab85')
+  })
   k.finish()
 }

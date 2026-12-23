@@ -3,11 +3,15 @@ import {createElement,DoorOpen,LampDesk,Laptop,Blinds,AirVent,Image as Photo} fr
 import {METRES} from './scale.js'
 import {spots} from './spots.js'
 import {photoBoard,printPhoto,takePhoto} from './postcard.js'
+import {dormSite} from './survey.js'
+import {flip,reveal} from './flip.js'
 
 const $=id=>document.getElementById(id)
 const icons={door:DoorOpen,lamp:LampDesk,laptop:Laptop,curtain:Blinds,ac:AirVent,photo:Photo}
 const preferences='xipu-108-room-v1',printKey='xipu-108-postcard-v1'
 const defaults='我的宿舍'
+const doorInside=dormSite.pose([247.14,180.05,245.7,1.61,180])
+const doorMarker=dormSite.xyz(245+1.38/METRES,1.75/METRES,180)
 const clean=s=>typeof s==='string'?Array.from(s.trim()).slice(0,8).join(''):''
 const read=k=>{try{return JSON.parse(localStorage.getItem(k))}catch{return null}}
 const write=(k,data)=>{try{localStorage.setItem(k,JSON.stringify(data));return true}catch{return false}}
@@ -15,6 +19,7 @@ let toastTimeout
 export function say(text){
   const toast=$('toast')
   toast.textContent=text;toast.hidden=false
+  reveal(toast)
   clearTimeout(toastTimeout)
   toastTimeout=setTimeout(()=>toast.hidden=true,1900)
 }
@@ -63,8 +68,17 @@ export function residence({room,nav,camera,draft,canvas,query}){
     image.src=data.src
   }
   pin(!preview&&read(printKey))
-  const bedroom=()=>nav.walking&&nav.id===9&&camera.position.x>245.7&&camera.position.x<250.31&&Math.abs(camera.position.z-180)<1.28
-  const byDoor=()=>nav.walking&&nav.id===9&&Math.abs(camera.position.x-245)<.8&&Math.abs(camera.position.z-180)<1.45
+  const dormPosition=()=>dormSite.local(camera.position.x,camera.position.z)
+  function bedroom(){
+    if(!nav.walking||nav.id!==9)return false
+    const [x,z]=dormPosition()
+    return x>245.7&&x<250.31&&Math.abs(z-180)<1.28
+  }
+  function byDoor(){
+    if(!nav.walking||nav.id!==9)return false
+    const [x,z]=dormPosition()
+    return Math.abs(x-245)<.8&&Math.abs(z-180)<1.45
+  }
   function seeDoor(){
     if(nav.id===9&&nav.walking)nav.pose(door.view)
   }
@@ -121,7 +135,7 @@ export function residence({room,nav,camera,draft,canvas,query}){
     if(room.set(i.id,next,reduce.matches||paused)===false)return say('请先离开门口再关门')
     busyUntil=performance.now()+1250
     if(look){
-      const view=i.id==='door'&&bedroom()?[247.14,180.05,245.7,1.61,180]:i.view
+      const view=i.id==='door'&&bedroom()?doorInside:i.view
       nav.pose(view)
     }
     const ok=save()
@@ -191,21 +205,23 @@ export function residence({room,nav,camera,draft,canvas,query}){
     const here=bedroom(),near=byDoor()
     const level=draft.visible?'':here?'room':near?'door':''
     if(level!==lastRoom){
+      const play=flip('#place,#mobile-map,#joystick,#mini,#objects,#hint')
       lastRoom=level
       document.body.classList.toggle('at-home',level==='room')
       dock.hidden=level!=='room'
       marks.hidden=!level
+      play()
     }
     target=null
     if(!level)return
     const points=[]
     const height=innerHeight,width=innerWidth
     const top=height<530?100:width>740?105:118,bottom=height-(height<530?95:width>740?121:190)
+    const [xCam]=dormPosition()
     for(const i of items){
       describe(i)
       const point=i.dot
       if(nav.flying||(!here&&i!==door)){point.hidden=true;continue}
-      const xCam=camera.position.x
       // The wardrobe hides the desk from the threshold and from the balcony.
       if((i.id==='lamp'||i.id==='laptop')&&(xCam<247.12||xCam>248.93)){
         point.hidden=true;continue
@@ -217,7 +233,7 @@ export function residence({room,nav,camera,draft,canvas,query}){
       // In portrait the wall switch is just outside the camera. Keep the
       // action on the doorway when the user is facing it from the hall.
       if(i===door&&near&&!here&&(Math.abs(pos.x)>1-edge*2/width||pos.y<-.5)){
-        pos.set(245+1.38/METRES,1.75/METRES,180).project(camera)
+        pos.fromArray(doorMarker).project(camera)
       }
       const x=(1+pos.x)*width*.5,y=(1-pos.y)*height*.5
       if(pos.z<0||pos.z>1||x<36||x>width-edge||y<top||y>bottom){

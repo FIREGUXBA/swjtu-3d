@@ -1,35 +1,29 @@
 import * as THREE from 'three'
-import {columnOffset,hallHalfWidth,walkHeight} from './layout.js'
+import {dataTexture} from '../kit.js'
+import {columnOffset,floors,walkHeight} from './layout.js'
 
 const ivory='#eeeade', joint='#667178', graphite='#38464d'
 
-// The final height pass stretches the shaft in one piece. Thirteen repeats
-// on the finished 23.4 m shaft keep the joints 1.8 m apart across the hall.
+// A single rolled-metal sleeve with joints at about 1.8 m intervals.
 function brushedSilver(){
   const pixels=new Uint8Array(128*4).fill(255)
   pixels.set([54,61,66,255, 94,101,107,255, 221,227,230,255])
   pixels.set([192,198,203,255],127*4)
-  const map=new THREE.DataTexture(pixels,1,128)
+  const map=dataTexture(pixels,1,128)
   map.colorSpace=THREE.SRGBColorSpace
-  map.wrapT=THREE.RepeatWrapping
-  map.repeat.y=13
-  map.generateMipmaps=true
-  map.magFilter=THREE.LinearFilter
-  map.minFilter=THREE.LinearMipmapLinearFilter
-  map.needsUpdate=true
-  return new THREE.MeshStandardMaterial({map,color:'#edf1f3',metalness:.41,roughness:.29})
+  map.wrapS=THREE.ClampToEdgeWrapping
+  map.repeat.y=16
+  return new THREE.MeshStandardMaterial({name:'银灰柱身',map,color:'#edf1f3',metalness:.41,roughness:.29})
 }
 const cladding=brushedSilver()
 
 // The deck and soffit close the ends. Avoid internal caps between sleeves.
 const sleeve=(bottom,top=bottom)=>new THREE.CylinderGeometry(top,bottom,1,24,1,true)
 const foot=sleeve(.455,.43),base=sleeve(.43),rim=sleeve(.43,.39),shaft=sleeve(.39),cap=sleeve(.39,.46)
-export function column(kit,x,z,stainless,head=20.327,yaw=0){
+export function column(kit,x,z,stainless,yaw=0){
+  const head=floors[5]-.98
   function piece(bottom,top,geometry,m){
-    const mesh=new THREE.Mesh(geometry,kit.mat(m))
-    mesh.position.set(x,(bottom+top)/2,z)
-    mesh.scale.y=top-bottom
-    kit.group.add(mesh)
+    kit.mesh(geometry,m,x,(bottom+top)/2,z).scale.y=top-bottom
   }
   piece(walkHeight,.51,foot,graphite)
   piece(.51,1.37,base,'#505a60')
@@ -40,14 +34,16 @@ export function column(kit,x,z,stainless,head=20.327,yaw=0){
   kit.block(x,z,.8,.8,yaw)
 }
 
-// Join the straight bays on the normals of the lake parabola, including the
-// return of the existing reading balcony. Only deform private copies of the
-// unit cube, leaving Y to the BoxGeometry height pass in build.js.
-function mitres({xy,part,w},s){
+// Share the same radial cuts as the walkway. The inner return next to the
+// hall has a straight cut where the screens meet the end of the balcony.
+function mitres({xy,part,w},offset){
   const [x0,z0]=xy(0,0),[x1,z1]=xy(1,0)
   const angle=Math.atan2(z1-z0,x1-x0)
-  const cut=x=>angle-Math.atan(.02*(x-s*hallHalfWidth))
-  const a=cut(x0),b=cut(x1)
+  const cut=(x,z)=>{
+    const [u,v]=offset([x,z],1)
+    return angle-Math.atan2(x-u,v-z)
+  }
+  const a=cut(x0,z0),b=cut(x1,z1)
   const at=(t,n)=>t+n*((1-t)*Math.sin(a)+t*Math.sin(b))/w
   function strip(y,h,back,front,m){
     const mid=(back+front)/2
@@ -118,7 +114,7 @@ function bladeProfile(axis){
 const frontBlade=bladeProfile(0),returnBlade=bladeProfile(2)
 
 function screen({part,w},bottom,top){
-  const width=w*.88,frame='#885937',blade='#b37c4d'
+  const width=w*.92,frame='#8e653e',blade='#be9060'
   for(const dir of [-1,1]){
     const edge=.5+dir*(width-.068)/(2*w)
     part(dir<0?bottom+.045:top-.045,.09,1.48,frame,.79,width)
@@ -128,8 +124,7 @@ function screen({part,w},bottom,top){
   for(const f of [-.25,0,.25]){
     part((top+bottom)/2,top-bottom-.18,.071,frame,1.371,.036,.5+f*width/w)
   }
-  // Open returns on both sides. A blade stops at each corner stile so no
-  // horizontal faces overlap. Above the hall the Y scale grows by 1.37.
+  // Open returns on both sides. A blade stops at each corner stile.
   function rows(lo,hi,pitch){
     const count=Math.round((hi-lo)/pitch)
     for(let i=0;i<count;i++){
@@ -141,32 +136,30 @@ function screen({part,w},bottom,top){
       }
     }
   }
-  if(bottom<8.33)rows(bottom+.09,8.33,.166)
-  rows(Math.max(bottom+.09,8.33),top-.09,.166/1.37)
+  rows(bottom+.09,top-.09,.18)
 }
 
-function soffit({part,w},{strip,at},bay,stainless){
-  const y=bay<6?20.47:20.327
-  if(bay<6){
-    strip(y+.12,.24,.12,2.94,'#d6d8d3')
-    strip(20.73,.53,2.94,3.015,stainless)
-  }
+function soffit({part,w},{strip,at},stainless){
+  const y=floors[5]-.98
+  strip(y+.49,.98,0,2.94,'#d6d8d3')
+  strip(y+.49,.98,2.94,3.015,ivory)
+  strip(y+.94,.09,2.94,3.04,stainless)
   for(const n of [1.17,2.27])strip(y-.008,.016,n-.011,n+.011,'#899292')
   const panels=Math.ceil(w/1.5)
   for(let i=1;i<panels;i++)part(y-.006,.012,2.72,'#899292',1.55,.018,at(i/panels,1.55))
 }
 
-export function buildColonnadeBay(kit,{side,bay,s,level,stainless,balustrade}){
-  const edges=mitres(side,s)
-  column(kit,...side.xy(s>0?.02:.98,columnOffset),stainless,bay<6?20.4:20.327,edges.yaw)
-  lowerGlazing(side,edges,level-(bay<6?.36:.673),stainless)
-  if(bay<6)cantilever(kit,side,edges,bay,s,level,stainless,balustrade)
-  if(bay===2)screen(side,9.925,15.575)
-  if(bay===4)screen(side,4.71,10.19)
-  if(bay===6){
-    // The third reading balcony passes through this screen.
-    screen(side,9.925,3*level-.673)
-    screen(side,3*level,15.575)
+export function buildColonnadeBay(kit,{side,bay,s,level,stainless,balustrade,offset,last}){
+  const edges=mitres(side,offset)
+  if(bay)column(kit,...offset(side.xy(s>0?0:1,0),columnOffset),stainless,edges.yaw)
+  lowerGlazing(side,edges,level-(bay<last?.36:1.08),stainless)
+  if(bay<last){
+    cantilever(kit,side,edges,bay,s,level,stainless,balustrade)
+    soffit(side,edges,stainless)
   }
-  soffit(side,edges,bay,stainless)
+  // Read from the hall outwards. The lower box on the left spans a shaft,
+  // while its right counterpart is one bay closer to the balcony.
+  if(s<0&&bay===2)screen(side,9.1,16.63)
+  if(bay===last-2||s<0&&bay===last-1)screen(side,level+.18,11.18)
+  if(s<0?bay===4:bay===1||bay===last-1)screen(side,15.42,22.92)
 }

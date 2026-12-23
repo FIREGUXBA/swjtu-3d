@@ -1,44 +1,75 @@
-import {creek,branch,perimeter} from './plan.js'
+import {creek,branch,basins,perimeter,mapRoutes,contextRoads,southFootbridge} from './plan.js'
+import {lakeRoad,mall,promenade,sitePaths} from './library/site.js'
+import {northRoads} from './north-roads.js'
 import * as T from 'three'
+import {grade,METRES} from './scale.js'
 import {Water} from 'three/addons/objects/Water.js'
-import { canvasMap, rng } from './kit.js'
+import {canvasMap,rng,spatialGrid,indexedGeometry,dataTexture} from './kit.js'
+import {libraryPoint} from './library/placement.js'
+import {atriumOpening} from './teaching/third/layout.js'
 import skyURL from './assets/sky.jpg'
 import treeURL from './assets/trees.webp'
 import soilURL from './assets/aerial_grass_rock.webp'
-import paveURL from './assets/pavement_03.webp'
-import roadURL from './assets/asphalt_02.webp'
+import plaqueURL from './avenue/plaque.webp'
 
 const wind={value:0}
 const PI=Math.PI
 export const sunDir=new T.Vector3(.57,.78,.72).normalize()
 export async function assets(){
   const loader = new T.TextureLoader()
-  const [sky,trees,soil,pave,road]=await Promise.all([skyURL,treeURL,soilURL,paveURL,roadURL].map(url=>loader.loadAsync(url)))
+  const [sky,trees,soil,plaque]=await Promise.all([skyURL,treeURL,soilURL,plaqueURL].map(url=>loader.loadAsync(url)))
   sky.mapping=T.EquirectangularReflectionMapping
-  for(const tex of [sky,trees,soil,pave,road]) tex.colorSpace=T.SRGBColorSpace
-  for(const tex of [soil,pave,road]){
-    tex.wrapS=tex.wrapT=T.RepeatWrapping
-    tex.anisotropy=8
-  }
-  return {sky,trees,soil,pave,road}
+  for(const tex of [sky,trees,soil,plaque])tex.colorSpace=T.SRGBColorSpace
+  soil.wrapS=soil.wrapT=T.RepeatWrapping
+  soil.anisotropy=8
+  return {sky,trees,soil,plaque}
 }
 const bank=[
- [-357,11],[-325,-9],[-293,-10],[-278,4],[-260,29],[-242,61],[-208,65],[-158,62],[-118,47],[-81,22],[-62,19],
- [-48,10],[-32,3],[-16,-1],[0,-1],[16,-1],[32,3],[48,10],[62,19],[78,24],[114,33],[155,38],[204,39],[245,35],[283,32],[310,40],[334,48],[345,58],[351,78],[339,73],[325,62],[308,58],[270,54],[233,58],[205,57],[170,60],[127,57],[86,54],[58,57],[22,67],[-23,79],[-62,82],[-123,81],[-175,78],[-232,80],[-269,87],[-301,102],[-339,95],[-361,76],[-376,39]
+ [-344,4],[-337,-3],[-325,-12],[-314,-18],[-305,-21],[-298,-25.5],[-285,-25],[-279,-22.6],[-276,-14],
+ [-272,-8],[-265,-1],[-261,8],[-259,23],[-251,33.1],[-241,40.5],[-237.2,48],[-237,60],[-236.6,68.4],
+ [-233,72],[-225.4,74.4],[-217,76],[-208,75.8],[-197,76.7],[-191,77],[-183,74.8],[-177,72.8],
+ // Narrow neck beneath the trees, then the sloping edge below Teaching 8.
+ [-160,71],[-149,68.6],[-140,64.6],[-126,56.7],[-112,46.7],[-102,39],[-94,34],[-88,26],[-80,27.2],[-73,22],[-68,12],
+ // The curved walk and two platforms overhang the water.
+ ...[[-65,20],[-48,10],[-32,3],[-16,-1],[0,-1],[16,-1],[32,3],[48,10],[59,20]].map(p=>libraryPoint(...p)),
+ // Wooded point behind the stair, two coves and the lawn behind Teaching 3.
+ [36,24],[42,26],[49,23],[54,22],[61,27],[69,32],[73,29],[78,28],[83,30],
+ [86,35],[90,41.4],[98,46.3],[111,48.4],[122,50],[135,49],[148,46],[163,46.2],[176,46],[187,47.6],
+ [200,49.8],[215,49.5],[229,46.8],[244,42],[260,40],[272,39.2],[284,38],[297,40.3],[306,44.5],
+ [317,49],[325,52.6],[330.4,56.4],[337.5,61],[342.7,68.5],[345.8,79.9],[347.1,86.5],...branch,
+ [340.8,87],[338.4,76.1],[335.3,69.1],[329.7,64.7],[325.3,63.1],[319.3,67.6],[309.6,64.1],[300,61.2],[290,61.3],[276,61.5],[258,62.8],
+ [244,64],[227,65],[212,65.3],[202,63.4],[193,62],[177,60],[159,61],
+ [139,62.8],[119,63],[96,61.5],[77,61.6],[66,60],[51,58.6],[34,56.2],[22,58],[11,62.1],[0,68.8],
+ [-12,72.8],[-21,75.7],[-40,77.6],[-63,79.2],[-81,79.4],[-96,78],[-115,76.4],[-132,73.5],[-148,72.6],
+ [-160,76],[-177,79.1],[-184,85.1],[-194,85.8],[-207,83.4],[-222,81.2],[-238,80.6],[-252,80],
+ [-261,81.2],[-273,87],[-287,91.2],[-302,95.5],[-315,99],[-326,95],[-339,86],[-346,75],[-350,62],
+ [-350.7,44],[-350,28],[-346,14]
 ]
-const rim=new T.CatmullRomCurve3(bank.map(([x,z])=>new T.Vector3(x,0,z)),true).getPoints(440).slice(0,-1)
+const rim=new T.CatmullRomCurve3(bank.map(([x,z])=>new T.Vector3(x,0,z)),true).getPoints(bank.length*4).slice(0,-1)
 const loop=p=>new T.CatmullRomCurve3(p.map(([x,z])=>new T.Vector3(x,0,z)),true).getPoints(96).slice(0,-1)
-export const inlet=loop([[-114,-130],[-111,-150],[-105,-184],[-92,-208],[-65,-214],[-34,-215],[-45,-205],[-60,-202],[-70,-194],[-73,-180],[-90,-166],[-97,-146]])
-export const island=loop([[-319,40],[-307,36],[-296,26],[-293,35],[-298,43],[-309,46]])
+export const inlet=loop([[-130,-132],[-122.4,-144.5],[-113,-155],[-110.6,-160],[-106.4,-170.3],[-103,-180],
+  [-100.3,-190],[-96,-200],[-91,-210],[-87,-215],[-81.3,-220.7],[-74.3,-224.4],[-68,-226.3],[-57,-227.8],[-48,-230.6],[-41,-235.5],
+  // The pool between Teaching 10 and 11 continues below Zhixing Road.
+  [-38.2,-243],[-35,-250.3],[-31.1,-257.6],[-27.3,-260.5],[-23.5,-258.4],[-17.7,-251.1],[-18.2,-247.3],[-23.2,-240.4],[-24.4,-234.1],
+  [-24,-230],[-29,-225.1],[-37,-221.8],[-46,-222.6],[-57,-221.3],[-64,-218.7],[-70,-213],[-75,-205],
+  [-80,-193],[-87,-183.2],[-96,-176],[-104,-164],[-113,-149],[-120,-138],[-127,-131]])
+export const island=loop([[-325,18],[-317,12],[-308,9],[-300,1],[-302,13],[-312,21],[-321,22]])
+const groveIsland=loop([[69,37],[72,34],[76,34.5],[79,38],[76,42],[72,43],[69,41]])
+export const islands=[island,groveIsland]
 const xy=points=>points.map(p=>new T.Vector2(p.x,-p.z))
 const outline=xy(rim)
-export const streams=[creek,branch].map(path=>path.map(([x,z])=>new T.Vector3(x,0,z)))
+export const streams=[creek,...basins].map(path=>path.map(([x,z])=>new T.Vector3(x,0,z)))
+const waters=[rim,inlet,...streams].map(ring=>{
+  const box=new T.Box3().setFromPoints(ring)
+  return {ring,min:box.min,max:box.max}
+})
 export function wet(x,z) {
-  if(x>=-116&&x<=-32&&z>=-218&&z<=-127)return contains(inlet,x,z)
-  if(x>185&&z>57&&streams.some(shape=>contains(shape,x,z)))return true
-  if(z>104||z< -13||x< -378||x>353)return false
-  if(x>-323&&x< -291&&z>23&&z<49&&contains(island,x,z))return false
-  return contains(rim,x,z)
+  if(x>-330&&x< -295&&z>-3&&z<27&&contains(island,x,z))return false
+  if(x>65&&x<82&&z>31&&z<46&&contains(groveIsland,x,z))return false
+  for(const {ring,min,max} of waters){
+    if(x>=min.x&&x<=max.x&&z>=min.z&&z<=max.z&&contains(ring,x,z))return true
+  }
+  return false
 }
 function contains(poly,x,z){
   let inside=false
@@ -61,20 +92,18 @@ function ripple(){
     }
     raw.set([128+u*5,128+v*6,253,255],4*(x+y*n))
   }
-  const tex=new T.DataTexture(raw,n,n)
-  tex.wrapS=tex.wrapT=T.RepeatWrapping
-  tex.minFilter=T.LinearMipmapLinearFilter
-  tex.magFilter=T.LinearFilter
-  tex.generateMipmaps=true;tex.needsUpdate=true
-  return tex
+  return dataTexture(raw,n)
 }
 export function landscape(scene,textures){
   const ground=new T.Shape([[-4200,-4000],[4200,-4000],[4200,4000],[-4200,4000]].map(p=>new T.Vector2(...p)))
   ground.holes.push(new T.Path(outline))
+  ground.holes.push(new T.Path(atriumOpening.map(([x,z])=>new T.Vector2(x,-z))))
   for(const ring of [inlet,...streams])ground.holes.push(new T.Path(xy(ring)))
-  const grass=new T.ShapeGeometry([ground,new T.Shape(xy(island))])
+  const grass=new T.ShapeGeometry([ground,...islands.map(ring=>new T.Shape(xy(ring)))])
   textures.soil.repeat.set(.058,.058)
   const lawn=new T.Mesh(grass,new T.MeshLambertMaterial({map:textures.soil,color:new T.Color(.87,1.59,1.34)}))
+  lawn.userData.terrain={water:[rim,inlet,...streams].map(r=>r.map(p=>[p.x,p.z])),
+    islands:islands.map(r=>r.map(p=>[p.x,p.z])),opening:atriumOpening}
   // Use the plan outline to mute the surrounding land at survey altitude.
   const boundary=canvasMap(2048,1536,(c,w,h)=>{
     c.fillStyle='#000';c.fillRect(0,0,w,h)
@@ -92,7 +121,9 @@ export function landscape(scene,textures){
       vec3 mid=texture2D(map,vec2(-vMapUv.y,vMapUv.x)*.57).rgb;
       vec3 albedo=mix(micro,mid,.38);
       albedo=mix(albedo,macro,.19);
-      albedo=mix(albedo,vec3(.165,.155,.054),.32+.42*smoothstep(180.,600.,vFogDepth));
+      albedo=mix(albedo,vec3(.149,.147,.076),.29+.23*smoothstep(180.,600.,vFogDepth));
+      vec3 meadow=texture2D(map,vec2(vMapUv.y,-vMapUv.x)*.052).rgb;
+      albedo*=.75+.42*smoothstep(.045,.28,meadow.g);
       vec2 point=vMapUv/.058;
       vec2 pos=(vec2(1024.,736.)+1.36*point)/vec2(2048.,1536.);
       float inside=texture2D(boundary, pos).r;
@@ -101,22 +132,22 @@ export function landscape(scene,textures){
       diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.365,.438,.347),.75*aerial*(1.-inside));
     `)
   }
-  lawn.position.y=-.035
+  lawn.position.y=grade/METRES
   lawn.rotation.x=-PI/2
   lawn.receiveShadow=true
   scene.add(lawn)
   const edges=[], faces=[]
-  for(const poly of [rim,inlet,island,...streams]) for(let i=0;i<poly.length;i++){
+  for(const poly of [rim,inlet,...islands,...streams]) for(let i=0;i<poly.length;i++){
     const {x,z}=poly[i]
     const a=edges.length/3,b=i+1===poly.length?a-i*2:a+2
-    edges.push(x,-.78,z,x,-.035,z)
+    edges.push(x,-.78,z,x,grade/METRES,z)
     faces.push(a,b,b+1,a,b+1,a+1)
   }
-  const geo = new T.BufferGeometry()
-  geo.setAttribute('position',new T.Float32BufferAttribute(edges,3));geo.setIndex(faces);geo.computeVertexNormals()
+  const geo=indexedGeometry({position:edges},faces)
+  geo.computeVertexNormals()
   scene.add(new T.Mesh(geo,new T.MeshStandardMaterial({color:0x776e54,side:T.DoubleSide})))
   const lake=new T.Shape(outline)
-  lake.holes.push(new T.Path(xy(island)))
+  for(const ring of islands)lake.holes.push(new T.Path(xy(ring)))
   const water=new Water(new T.ShapeGeometry([lake,...[inlet,...streams].map(ring=>new T.Shape(xy(ring)))]),{
     waterNormals:ripple(),textureWidth:1024,textureHeight:768,
     sunDirection:sunDir,waterColor:0x155049,sunColor:0xffefd3,distortionScale:1.03,fog:true,
@@ -143,30 +174,44 @@ export function landscape(scene,textures){
     }
   }
   const frustum=new T.Frustum(),vp=new T.Matrix4()
-  let fresh=true,lastRender=-Infinity,delay=0,time=0
+  const mirror=water.material.uniforms.mirrorSampler.value.renderTarget
+  const fullWidth=mirror.width,fullHeight=mirror.height
+  let fresh=true,lastRender=-Infinity,delay=0,time=0,filterMirror=null,low=false
   water.onBeforeRender=(r,s,c)=>{
-    // Water retains the matching projective UV matrix with its cached
-    // reflection, so it can reproject that frame while the camera pans.
+    // Keep the eye and reflection projector in step with every camera change.
+    // Follow the main resolution budget, retaining the cache for still views.
+    let w=fullWidth,h=fullHeight
+    if(filterMirror||low){
+      const {width,height}=r.domElement
+      const scale=Math.min(low?.45:.65,(low?512:fullWidth)/Math.max(width,height))
+      w=Math.max(1,Math.round(width*scale));h=Math.max(1,Math.round(height*scale))
+    }
+    if(w!==mirror.width||h!==mirror.height){
+      mirror.setSize(w,h)
+      fresh=true
+    }
     if(!fresh&&proj.equals(c.projectionMatrix) && (last.equals(c.matrixWorld)||time-lastRender<delay))return
     last.copy(c.matrixWorld);proj.copy(c.projectionMatrix);fresh=false;lastRender=time
-    renderReflection.call(water,r,s,c)
+    const restore=filterMirror?.(c.position)
+    try{renderReflection.call(water,r,s,c)}finally{restore?.()}
   }
-  function tick(t,camera,ms=0,moving=false,closedRoom=false){
+  function tick(t,camera,ms=0,moving=false,hiddenWater=false,liveMirror=null){
     wind.value=t;water.material.uniforms.time.value=t*.36
     if(!camera)return
     time=ms
-    delay=moving?(camera.position.y<4?95:46):0
+    filterMirror=liveMirror
+    delay=moving&&!filterMirror?(camera.position.y<4?95:46):0
     frustum.setFromProjectionMatrix(vp.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse))
-    const visible=!closedRoom&&pieces.some(b=>frustum.intersectsBox(b))
+    const visible=!hiddenWater&&pieces.some(b=>frustum.intersectsBox(b))
     if(visible&&!water.visible)fresh=true
     water.visible=visible
   }
   scene.add(water)
-  return {tick,refresh:()=>fresh=true}
+  return {tick,material:water.material,refresh:()=>fresh=true,setLow(value){low=value;fresh=true}}
 }
 
-export function atmosphere(scene,sky,fog){
-  const uniforms={ wind, sky:{value:sky}, mist:{value:fog.color}, sunset:{value:0} }
+export function atmosphere(scene,sky,fog,bayMix={value:0}){
+  const uniforms={ wind, sky:{value:sky}, mist:{value:fog.color}, sunset:{value:0},bayMix,sun:{value:sunDir} }
   const dome=new T.Mesh(new T.SphereGeometry(1500,48,28),new T.ShaderMaterial({
     side:T.BackSide,depthWrite:false,depthTest:true,uniforms,
     vertexShader:`varying vec3 d;
@@ -179,15 +224,28 @@ export function atmosphere(scene,sky,fog){
       uniform vec3 mist;
       uniform sampler2D sky;
       uniform float sunset;
+      uniform float bayMix;
+      uniform vec3 sun;
       uniform float wind;
       void main(){
         vec3 dir=normalize(d);
         float y=clamp(dir.y,0.,1.);
         float h=asin(y);
         vec2 uv=vec2(fract(atan(dir.z,dir.x)*.159155+.53+wind*.00019),.513+h*.314);
-        vec3 col=texture2D(sky,uv).rgb;
+        // Longitude wraps at the zenith in the overhead reflection. A screen
+        // derivative across that seam selected the last mip and drew a stripe.
+        vec3 col=textureLod(sky,uv,0.).rgb;
         col=mix(col*vec3(.87,1.04,1.28),col*vec3(1.24,.72,.55),sunset);
         col=mix(mist,col,smoothstep(.002,.20,y));
+        if(bayMix>0.){
+          vec3 clouds=col;
+          vec3 zenith=mix(vec3(.66,.91,1.08),vec3(.52,.38,.53),sunset);
+          vec3 horizon=mix(vec3(.84,.85,.79),vec3(1.,.39,.16),sunset);
+          float glow=max(dot(dir,sun),0.);
+          vec3 air=mix(horizon,clouds*zenith,smoothstep(-.04,.35,y));
+          air+=mix(vec3(1.,.89,.64),vec3(1.,.51,.14),sunset)*(pow(glow,17.)*.42+pow(glow,240.)*.79+smoothstep(.99987,.99995,glow));
+          col=mix(col,air,bayMix);
+        }
         gl_FragColor=vec4(col,1.);
         #include <colorspace_fragment>
       }`
@@ -197,9 +255,27 @@ export function atmosphere(scene,sky,fog){
   scene.add(dome)
   return s=>uniforms.sunset.value=s?1:0
 }
-export function forest(scene,world,tex){
+// Exclude trunks and scattered shrubs from registered road surfaces, even
+// when a neighbourhood plants its trees before the road meshes are batched.
+export function roadClearance(){
+  const cells=spatialGrid(24)
+  const lines=[...mapRoutes,...northRoads,[lakeRoad,9.4],[mall,11.8],[promenade,3.3],...sitePaths,[southFootbridge,3.4],
+    [[[326,39],[328.9,59.7],[332.8,85],[334.2,98]],4.8],
+    ...contextRoads.map((p,i)=>[p,i===1?24:i===8?15:8])]
+  for(const [pts,width] of lines)for(let i=1;i<pts.length;i++){
+    const [x,z,w=width]=pts[i-1],[a,b,d=width]=pts[i],dx=a-x,dz=b-z,r=Math.max(w,d)/2+.3
+    const seg={x,z,dx,dz,inv:1/(dx*dx+dz*dz),r2:r*r}
+    cells.insert(seg,Math.min(x,a)-r,Math.min(z,b)-r,Math.max(x,a)+r,Math.max(z,b)+r)
+  }
+  return (x,z)=>cells.at(x,z)?.some(p=>{
+    const dx=x-p.x,dz=z-p.z,t=Math.min(1,Math.max(0,(dx*p.dx+dz*p.dz)*p.inv))
+    return (dx-p.dx*t)**2+(dz-p.dz*t)**2<p.r2
+  })??false
+}
+export function forest(scene,world,tex,replaceTree){
   const random=rng(4235)
-  const data=[],seen=new Set()
+  const inRoad=roadClearance()
+  const candidates=[],seen=new Set()
   const leaf = new T.MeshBasicMaterial({map:tex.trees,alphaTest:.855,side:T.DoubleSide,vertexColors:true})
   leaf.shadowSide=T.DoubleSide
   // Remove pale edge pixels from the atlas before tonemapping, including on mip levels.
@@ -228,17 +304,37 @@ export function forest(scene,world,tex){
   })
   const shade=new T.MeshBasicMaterial({map:shadowMap,transparent:true,depthWrite:false,opacity:.88})
   const trunkMat=new T.MeshLambertMaterial({color:0x614f3c})
-  function plant(x,z,h=9+rnd()*4,type=0,bush=false){
+  function plant(x,z,h=9+rnd()*4,type=0,bush=false,planter=false){
     const key=Math.round(x/2)+'/'+Math.round(z/2)
-    if(seen.has(key)||wet(x,z)||world.blocked(x,z)) return
+    if(seen.has(key)||wet(x,z)||inRoad(x,z)||world.blocked(x,z)) return
     seen.add(key)
     h*=bush?.64:.78
     const w=h*(type===2?.73:.9)*(.85+random()*.3)
-    data.push({x,z,h,w,type,bush,ang:random()*PI})
-    if(!bush)world.obstruct(x,z,.33,.33)
+    candidates.push({x,z,h,w,type,bush,planter,ang:random()*PI})
   }
   const rnd=random
-  function finish(){
+  function finish(onPaving,paved){
+    // The district builders may request plants before adjoining roads exist.
+    // Register collision only for trunks which will actually be rendered.
+    const data=candidates.filter(t=>{
+      const {x,z}=t
+      if(world.blocked(x,z))return false
+      if(t.planter)return true
+      if(onPaving(x,z))return false
+      if(x< -356.5&&z> -140&&z<310)return true
+      const clear=(u,v)=>!paved(u,v)&&!paved(u-.3,v)&&!paved(u+.3,v)&&!paved(u,v-.3)&&!paved(u,v+.3)
+      if(clear(x,z))return true
+      // Move a misplaced root to the nearest verge, stopping within the original crown span.
+      for(let r=.75;r<=Math.min(6,t.w);r+=.75)for(let i=0;i<16;i++){
+        const u=x+r*Math.cos(i*PI/8),v=z+r*Math.sin(i*PI/8)
+        const cell=Math.round(u/2)+'/'+Math.round(v/2)
+        if(seen.has(cell)||inRoad(u,v)||world.blocked(u,v)||wet(u,v)||!clear(u,v))continue
+        seen.add(cell);t.x=u;t.z=v
+        return true
+      }
+      return false
+    })
+    for(const t of data)if(!t.bush)world.obstruct(t.x,t.z,.33,.33)
     const batches=new Map()
     // The crossed tree cards turn edge-on directly overhead. Use one extra
     // draw for irregular crowns viewed from above, hidden at walking height.
@@ -283,7 +379,7 @@ export function forest(scene,world,tex){
         const red=random()<.047 && !bush
         const c=red?new T.Color(1.1,.35,.15):new T.Color(c0*hue,c0,c0*(1+random()*.14))
         const u=(type%2)*.5,v0=type<2?.5:0
-        const planes=bush?3:4
+        const planes=replaceTree?.(items[i])?0:bush?3:4
         for(let j=0;j<planes;j++){
           const theta=ang+j*PI/planes
           const cs=Math.cos(theta),sn=Math.sin(theta)
@@ -307,11 +403,7 @@ export function forest(scene,world,tex){
         v.position.set(x,.018,z);v.scale.set(w*1.45,1,w*1.34);v.updateMatrix()
         shadows.setMatrixAt(i,v.matrix)
       })
-      const g=new T.BufferGeometry()
-      g.setAttribute('position',new T.Float32BufferAttribute(pos,3))
-      g.setAttribute('uv',new T.Float32BufferAttribute(uv,2))
-      g.setAttribute('color',new T.Float32BufferAttribute(col,3))
-      g.setIndex(idx)
+      const g=indexedGeometry({position:pos,uv,color:col},idx)
       g.computeVertexNormals()
       const foliage=new T.Mesh(g,leaf)
       foliage.castShadow=true;trunks.count=n

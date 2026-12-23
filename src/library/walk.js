@@ -1,7 +1,7 @@
 import * as T from 'three'
 import {canvasMap,rng} from '../kit.js'
 import {METRES} from '../scale.js'
-import {walkHeight as deck,walkDepth,railInset,hallHalfWidth,columnOffset} from './layout.js'
+import {walkHeight as deck,walkDepth,railInset,hallHalfWidth,columnOffset,towerPoint,axis} from './layout.js'
 import {glassInfill} from './railing.js'
 
 // Keep one cross-section on each post, including the shorter corner panels.
@@ -67,26 +67,24 @@ function planting(kit,s,front,offset,ribbon){
       const u=.5+((j+.5)/count-.5)*length/bay.w
       const [x,z]=bay.xy(u,s*(rand()-.5)*.26)
       const h=.16+.16*rand()
-      const bush=new T.Mesh(leaves,finish)
-      bush.position.set(x,deck+.08+h*.59,z)
-      bush.rotation.y=rand()*Math.PI
+      const bush=kit.mesh(leaves,finish,x,deck+.08+h*.59,z,rand()*Math.PI)
       bush.scale.set(.29+rand()*.09,h,.26+rand()*.08)
-      kit.group.add(bush)
     }
   }
 }
 
 export function buildLakeWalk(kit,{s,front,offset,ribbon,slab,stainless,balustrade,paving}){
-  // Sample the facade parallel at panel spacing, easing into the straight run
-  // across the tower. The last quarter turn leads back onto dry land at z=14.
+  // The walk flattens out beyond the last curved bay, then turns with the
+  // tower and runs back along its outer face to dry land.
   const pt=(x,z)=>new T.Vector2(x*s,z)
   const bow=new T.SplineCurve(front.map(p=>new T.Vector2(...offset(p,walkDepth))))
-  const rim=bow.getSpacedPoints(38)
-  const bend=new T.QuadraticBezierCurve(rim.at(-1),pt(53.7,24),pt(55.5,24))
-  rim.push(...bend.getSpacedPoints(7).slice(1))
-  for(let i=1;i<=7;i++)rim.push(pt(55.5+i,24))
-  for(let i=1;i<=3;i++)rim.push(pt(62.5+Math.sin(i*Math.PI/6),23+Math.cos(i*Math.PI/6)))
-  for(let i=1;i<=9;i++)rim.push(pt(63.5,23-i))
+  const rim=bow.getSpacedPoints(4*(front.length-1))
+  const tower=(x,z)=>new T.Vector2(...towerPoint(s,x,z))
+  const bend=new T.CubicBezierCurve(rim.at(-1),pt(s*axis+39,33),pt(s*axis+47,32),tower(55.5,24.6))
+  rim.push(...bend.getSpacedPoints(16).slice(1))
+  for(let i=1;i<=10;i++)rim.push(tower(55.5+i*.73,24.6))
+  for(let i=1;i<=3;i++)rim.push(tower(62.8+.8*Math.sin(i*Math.PI/6),23.48+1.12*Math.cos(i*Math.PI/6)))
+  for(let i=1;i<=12;i++)rim.push(tower(63.6,23.48-i*.94))
 
   const normals=rim.map((p,i)=>{
     if(!i)return new T.Vector2(0,-1)
@@ -94,7 +92,7 @@ export function buildLakeWalk(kit,{s,front,offset,ribbon,slab,stainless,balustra
     return new T.Vector2(s*d.y,-s*d.x)
   })
   const inset=d=>rim.map((p,i)=>p.clone().addScaledVector(normals[i],d).toArray())
-  const plan=edge=>[...front,[s*54.8,14],...edge.slice().reverse()]
+  const plan=edge=>[...front,towerPoint(s,54.7,10.5),...edge.slice().reverse()]
   const outer=inset(0),inner=inset(.36),rail=inset(railInset)
 
   // A recessed, wet plinth down to -0.93 m. The paving and the capstones
@@ -112,15 +110,23 @@ export function buildLakeWalk(kit,{s,front,offset,ribbon,slab,stainless,balustra
   // Use the actual slab outline, including its mirrored central edge. No
   // collision crosses this edge between the central platform and either wing.
   const outline=plan(outer)
+  const farEdge=Math.max(...outline.map(([x])=>s*x))
+  const farBank=Math.max(...outline.map(([,z])=>z))
+  // Only edges spanning the current row can cross the horizontal walking ray.
+  const rows=Array.from({length:Math.floor(farBank)+1},()=>[])
+  for(let i=0,j=outline.length-1;i<outline.length;j=i++){
+    const [a,b]=outline[j],[u,v]=outline[i]
+    const edge={a,b,u,v}
+    for(let k=Math.max(0,Math.floor(Math.min(b,v)));k<=Math.max(b,v);k++)rows[k].push(edge)
+  }
   kit.floor((x,z)=>{
-    if(s*x<hallHalfWidth||s*x>63.5||z<0||z>24)return null
+    if(s*x<hallHalfWidth||s*x>farEdge||z<0||z>farBank)return null
     let inside=false
-    for(let i=0,j=outline.length-1;i<outline.length;j=i++){
-      const [a,b]=outline[j],[u,v]=outline[i]
+    for(const {a,b,u,v} of rows[Math.floor(z)]){
       if((b>z)!==(v>z)&&s*(a+(u-a)*(z-b)/(v-b)-x)>0)inside=!inside
     }
     return inside?deck:null
-  })
+  },outline)
   planting(kit,s,front,offset,ribbon)
 
   for(let i=1;i<rail.length;i++){
@@ -138,13 +144,7 @@ export function buildLakeWalk(kit,{s,front,offset,ribbon,slab,stainless,balustra
   // The kit scales only Y. Compensate before batching to retain a round tube.
   const path=new RailCurve(rail.map(([x,z])=>new T.Vector3(x,0,z)))
   const radius=.044/METRES
-  const top=new T.Mesh(new T.TubeGeometry(path,rail.length-1,radius,8,false),stainless)
-  top.scale.y=METRES
-  top.position.y=deck+1.09
-  const end=new T.Mesh(new T.CircleGeometry(radius,8),stainless)
-  end.position.copy(path.points.at(-1))
-  end.position.y=top.position.y
-  end.rotation.y=Math.PI
-  end.scale.y=METRES
-  kit.group.add(top,end)
+  const {x,z}=path.points.at(-1),y=deck+1.09
+  kit.mesh(new T.TubeGeometry(path,rail.length-1,radius,8,false),stainless,0,y).scale.y=METRES
+  kit.mesh(new T.CircleGeometry(radius,8),stainless,x,y,z,Math.PI).scale.y=METRES
 }

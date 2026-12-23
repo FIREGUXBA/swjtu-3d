@@ -1,5 +1,5 @@
 import * as T from 'three'
-import {canvasMap,rng} from '../kit.js'
+import {tileMap,rng} from '../kit.js'
 import {registerDecks} from './levels.js'
 import {glassInfill} from './railing.js'
 import {walkHeight as ground,walkDepth as cz,railInset,hallHalfWidth as half} from './layout.js'
@@ -8,7 +8,7 @@ import {walkHeight as ground,walkDepth as cz,railInset,hallHalfWidth as half} fr
 // Each repeat covers four horizontal world units, about seven metres.
 export function terracePaving(){
   const random=rng(108)
-  const map=canvasMap(768,768,c=>{
+  const map=tileMap(768,768,c=>{
     c.fillStyle='#82837f'
     c.fillRect(0,0,768,768)
     for(let row=0;row<24;row++)for(let col=0;col<12;col++){
@@ -22,27 +22,28 @@ export function terracePaving(){
       c.fillRect(random()*768,random()*768,1.5,1)
     }
   })
-  map.wrapS=map.wrapT=T.RepeatWrapping
   return new T.MeshStandardMaterial({map,roughness:.9})
 }
 
 export function buildTerrace(kit,{level,ribbon,slab,glass,stainless,balustrade,paving}){
-  const {box:B,cylinder:C,group}=kit
+  const {box:B,cylinder:C}=kit
   const mid=(level+ground)/2
   const stone='#777470',cap='#aaa9a3',joint='#494b4b',base='#555b5b',white='#dedfd9'
   const cx=-9.35,radius=4.05
-  const start=-8,turn=-10.4,end=-11.95,back=5.8,divide=7.2,front=8.6
-  const count=12,rise=(level-ground)/(2*count),run=(start-turn)/count
+  const start=-8,turn=-11.15,end=-12.55,back=5.8,divide=7.2,front=8.6
+  const count=18,rise=(level-ground)/(2*count),run=(start-turn)/count
+  const lip=x=>11.08-.195*x
+  const thickness=1.58
 
   // The landing is over the rounded lower deck. At the mouth of the stairs
   // the two adjacent flights connect to different floors at the same X.
   const {above,below}=registerDecks(kit,mid,(x,z,from=level)=>{
-    if(Math.abs(x)>half||z<=0||z>cz+radius)return null
+    if(Math.abs(x)>half||z<=0||z>lip(start))return null
     if(x>=end&&x<=start&&z>=back&&z<=front){
       const h=Math.max(0,x-turn)*rise/run
       return mid+(z<divide?h:-h)
     }
-    const upper=Math.abs(x)<=10&&z<=9&&(x>=start||z<=back)
+    const upper=x>=-10&&x<=9.8&&z<=lip(x)&&(x>=start||z<=back)
     const lower=z<=cz||(x-cx)**2+(z-cz)**2<=radius**2
     if(upper&&(!lower||from>=mid))return level
     return lower?ground:null
@@ -100,32 +101,30 @@ export function buildTerrace(kit,{level,ribbon,slab,glass,stainless,balustrade,p
   }
   below(0,.14,20,.35)
   for(let i=-2;i<=2;i++){
-    B(i*4,1.95,.16,4,3.36,.29,glass[(i+3)%4])
-    B(i*4,1.94,.33,.099,3.25,.11,base)
+    B(i*3.4,2.54,.16,3.4,4.3,.29,glass[0])
+    B(i*3.4,2.54,.33,.099,4.3,.11,base)
   }
+  B(0,4.52,.34,17,.36,.37,base)
 
-  const form=[[-10,0],[10,0],[10,9],[start,9],[start,back],[-10,back]]
-  slab(form,level-.072,.83,stone)
+  const form=[[-10,0],[9.8,0],[9.8,lip(9.8)],[start,lip(start)],[start,back],[-10,back]]
+  slab(form,level-.072,thickness-.072,stone)
   slab(form,level,.072,paving)
-  for(const s of [-1,1]){
-    C(s*4.38,8.75,1.83,.33,.33,9.12,stainless,24)
-    above(s*4.38,1.83,.66,.66)
+  for(const s of [-1,1])above(s*4.55,2.31,.75,.75)
+  for(const [a,b] of [[form[0],form[5]],[form[1],form[2]],[form[2],form[3]],[form[3],[start,divide]]]){
+    edge(a,b,level,thickness,above)
   }
-  for(const [a,b] of [[[-10,0],[-10,back]],[[10,0],[10,9]],[[10,9],[start,9]],[[start,9],[start,divide]]]){
-    edge(a,b,level,.91,above)
-  }
-  edge([-10,back-.04],[start,back-.04],level,.91,above)
+  edge([-10,back-.04],[start,back-.04],level,thickness,above)
   // The lake-facing shafts continue below the waterline, with a separate
   // charcoal sleeve at the splash zone and pale metal casing above it.
   function pier(x,z){
-    C(x,-.12,z,.395,.405,2.49,base,24)
-    C(x,2.23,z,.381,.381,2.28,white,24)
-    for(const y of [1.13,2.22,3.23])C(x,y,z,.392,.392,.036,'#8c908e',24)
+    C(x,-.12,z,.432,.445,2.49,base,24)
+    C(x,2.95,z,.42,.42,3.66,white,24)
+    for(const y of [1.13,2.34,3.55,4.65])C(x,y,z,.428,.428,.036,'#8c908e',24)
     below(x,z,.78,.78)
   }
-  for(const x of [-5.1,1.75,8.63])pier(x,8.04)
-  for(const x of [-8.82,-4.4,0,4.4,8.82])pier(x,2.97)
-  for(const x of [-5.1,1.75,8.63])B(x,3.26,4.46,.67,.33,8.65,'#999792')
+  for(const x of [-4.2,2.9,7.32])pier(x,lip(x)-.92)
+  for(const x of [-7.82,-4.4,0,4.4,7.82])pier(x,2.97)
+  for(const x of [-4.2,2.9,7.32])B(x,level-thickness-.1,(lip(x)-.6)/2,.78,.37,lip(x)-.6,'#999792')
   for(const x of [-6.9,7.55]){
     const z=x<0?3.45:5.62
     for(let i=-2;i<=2;i++)B(x+i*.115,level+.45,z,.096,.092,2.4,'#976d4c')
@@ -147,9 +146,7 @@ export function buildTerrace(kit,{level,ribbon,slab,glass,stainless,balustrade,p
     shape.lineTo(x0+dir*run*count,y0+rise*count-.27)
     shape.closePath()
     const geo=new T.ExtrudeGeometry(shape,{depth:1.4,bevelEnabled:false})
-    const steps=new T.Mesh(geo,kit.mat('#88857e'))
-    steps.position.z=z0
-    group.add(steps)
+    kit.mesh(geo,'#88857e',0,0,z0)
     for(const z of [z0+.026,z0+1.374]){
       rail([x0,z],[x0+dir*run*count,z],y0,y0+rise*count)
     }
@@ -160,5 +157,5 @@ export function buildTerrace(kit,{level,ribbon,slab,glass,stainless,balustrade,p
   B((turn+end)/2,mid-.026,divide,turn-end,.052,front-back,cap)
   for(const z of [front,back])rail([turn,z],[end,z],mid,mid)
   rail([end,back],[end,front],mid,mid)
-  for(const z of [6.08,8.32])C(end+.28,1.15,z,.144,.144,1.5,white,12)
+  for(const z of [6.08,8.32])C(end+.28,(ground+mid-.46)/2,z,.144,.144,mid-.46-ground,white,12)
 }

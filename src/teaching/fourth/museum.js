@@ -1,6 +1,6 @@
 import * as T from 'three'
-import {crest} from './identity.js'
-import {canvasMap} from './kit.js'
+import {crest} from '../../identity.js'
+import {canvasMap} from '../../kit.js'
 
 // An interpretive ground-floor gallery, located in the south wing of 4 教.
 // The exhibition themes follow the university archives. The cases, relief,
@@ -19,7 +19,7 @@ export function buildMuseum(k){
   })
   marble.wrapT=marble.wrapS=T.RepeatWrapping;marble.repeat.set(8,7)
   box(0,.035,29,37,.1,28.4,new T.MeshStandardMaterial({map:marble,roughness:.36}))
-  k.floor((x,z)=>Math.abs(x)<18.5&&z>=14.8&&z<43.2?.085:null)
+  k.floor((x,z)=>Math.abs(x)<18.5&&z>=14.8&&z<43.2?.085:null,[-18.5,14.8,18.5,43.2])
   box(0,7.45,28.6,37.1,.44,29.2,stone)
   solid(0,3.63,15.5,36,7.25,.66,red)
   for(const s of [-1,1]){
@@ -27,11 +27,8 @@ export function buildMuseum(k){
     solid(10.41*s,3.75,42.45,16.15,7.5,1.1,'#53666c')
     for(let j=0;j<9;j++){
       const x=s*(2.45+j*1.94)
-      box(x,3.76,43,.145,7.52,.28,dark)
       box(x,3.76,41.86,.118,7.52,.17,dark)
     }
-    for(const h of [1.3,3.25,4.22,6.48])box(s*10.4,h,43.03,15.86,.12,.15,brass)
-    solid(s*4.86,2.34,44.11,.61,4.68,.64,'#b38b65')
     box(s*2.37,1.7,43.75,.16,3.4,1.6,dark)
     block(s*2.37,43.75,.16,1.6)
     box(s*2.25,1.5,44.11,.09,1,.06,brass)
@@ -65,10 +62,8 @@ export function buildMuseum(k){
     box(0,6.93,18.5+j*4.53,34,.16,.28,'#aa784e')
     box(0,6.84,18.5+j*4.53,32,.04,.11,lamp)
   }
-  box(0,5.68,43.3,13.6,3.44,1.2,red)
-  box(0,4.25,44.24,14.2,.47,3.8,dark)
-  box(0,4.4,46.15,14.21,.15,.09,brass)
-  sign('西南交通大学校史博物馆',0,5.77,43.93,11.5,1.14,'#ffe1a5')
+  box(0,5.68,42.87,13.6,3.44,.34,red)
+  box(0,4.25,42.69,14.2,.47,.7,dark)
   box(0,3.81,17,8.45,7,.48,red)
   box(0,5.58,17.265,1.05,2.07,.047,crest('#f2e2c7'))
   sign('竢 实 扬 华    自 强 不 息',0,3.63,17.27,7.74,.87,'#ffe2ac')

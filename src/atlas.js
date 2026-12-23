@@ -1,6 +1,7 @@
 import {spots} from './spots.js'
 import {metreScale,chart} from './map.js'
 import {METRES} from './scale.js'
+import {flip} from './flip.js'
 
 const $=id=>document.getElementById(id)
 const clean=s=>s.toLowerCase().normalize('NFKC').replace(/十一|十|[一二三四五六七八九零]/g,t=>t==='十一'?11:'零一二三四五六七八九十'.indexOf(t)).replace(/[\s·第号栋]/g,'').replaceAll('教学楼','教')
@@ -83,21 +84,23 @@ export function campusAtlas(show,nav,camera,modal,bloom){
       tags.appendChild(btn)
     }
   }
+  const rows=spots.map((s,id)=>{
+    const btn=document.createElement('button')
+    btn.classList.toggle('chosen',id===nav.id)
+    btn.innerHTML='<span>'+s.name+'</span><small>'+(s.inside?'可进入':s.quiet?'定位':'')+'　›</small>'
+    btn.onclick=()=>go(id)
+    return btn
+  })
   function list(){
+    const play=links.childElementCount?flip(rows,links):null
     const q=clean(search.value)
     filtered=labels.filter(({group:g,key,s})=>(group==='全部'||(group==='可进入'?s.inside:g===group))&&key.includes(q))
     if(q)filtered.sort((a,b)=>Number(clean(b.s.short)===q)-Number(clean(a.s.short)===q))
     $('results').textContent=filtered.length?filtered.length+' 个地点　·　点击前往':'没有匹配地点，试试楼号或简称'
     Array.from($('categories').children).forEach(b=>b.setAttribute('aria-pressed',b.textContent===group))
-    links.replaceChildren()
-    for(const {s,id} of filtered){
-      const btn=document.createElement('button')
-      btn.classList.toggle('chosen',id===nav.id)
-      btn.innerHTML='<span>'+s.name+'</span><small>'+(s.inside?'可进入':s.quiet?'定位':'')+'　›</small>'
-      btn.onclick=()=>go(id)
-      links.appendChild(btn)
-    }
+    links.replaceChildren(...filtered.map(({id})=>rows[id]))
     links.scrollTop=0
+    play?.()
     if(q&&filtered.length){
       const [x,,z]=filtered[0].s.pin
       vp={x,z,zoom:filtered.length>6?1.8:3}
@@ -149,11 +152,12 @@ export function campusAtlas(show,nav,camera,modal,bloom){
   }
   sheet.onpointercancel=()=>{pointer=null}
   $('measure').onclick=()=>{
+    const play=flip('#measure,#distance')
     measuring=pane.classList.toggle('measuring')
     $('measure').setAttribute('aria-pressed',String(measuring))
     $('measure').textContent=measuring?'退出测距':'测距'
     msg.textContent=measuring?'点选两个位置':'拖动地图 · 滚轮缩放'
-    points=[];paint()
+    points=[];paint();play()
   }
   list()
   const resize=new ResizeObserver(paint)

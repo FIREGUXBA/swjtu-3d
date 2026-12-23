@@ -1,24 +1,17 @@
 import {crest} from './identity.js'
+import {dataTexture} from './kit.js'
+import {registration} from './survey.js'
 import * as THREE from 'three'
 
 // Local axes: +Y up, +Z towards the visitor. All dimensions in metres.
 const PI = Math.PI
 const sides = [-1, 1]
 
-function mesh(k, geometry, material, x, y, z, yaw = 0) {
-  const object = new THREE.Mesh(geometry, material.isMaterial ? material : k.mat(material))
-  object.position.set(x, y, z)
-  object.rotation.y = yaw
-  object.castShadow = object.receiveShadow = true
-  k.group.add(object)
-  return object
-}
-
 function profile(k, points, depth, material, x, y, z, yaw = 0) {
   const shape = new THREE.Shape(points.map(([u, v]) => new THREE.Vector2(u, v)))
   const geometry = new THREE.ExtrudeGeometry(shape, { depth, bevelEnabled: false })
   geometry.translate(0, 0, -depth / 2)
-  return mesh(k, geometry, material, x, y, z, yaw)
+  return k.mesh(geometry,material,x,y,z,yaw)
 }
 
 function arc(rx, ry, count = 24) {
@@ -60,13 +53,8 @@ function grain(color, variation, repeat = 1) {
     const l = Math.max(60, Math.min(255, 222 + (rng() + rng() - 1 + f * 0.5) * variation))
     pixels.set([l, l, l, 255], i*4)
   }
-  const map = new THREE.DataTexture(pixels, n, n)
-  map.wrapS = map.wrapT = THREE.RepeatWrapping
+  const map=dataTexture(pixels,n)
   map.repeat.set(repeat, repeat)
-  map.generateMipmaps = true
-  map.magFilter = THREE.LinearFilter
-  map.minFilter = THREE.LinearMipmapLinearFilter
-  map.needsUpdate = true
   return new THREE.MeshStandardMaterial({map, color, roughness: 0.84})
 }
 
@@ -85,10 +73,7 @@ function plaque(k, x, y, z, w, h, yaw, text, bg, top, bottom, coverage = .84) {
   ctx.textAlign = 'center'
   ctx.font = 'bold 189px STXingkai, KaiTi, STKaiti, "Kaiti SC", FangSong, serif'
   const g = ctx.createLinearGradient(0, 36, 0, 218)
-  g.addColorStop(0, top)
-  g.addColorStop(.45, bottom)
-  g.addColorStop(.68, top)
-  g.addColorStop(1, bottom)
+  for(const [at,color] of [[0,top],[.45,bottom],[.68,top],[1,bottom]])g.addColorStop(at,color)
   ctx.fillStyle = g
   ctx.shadowBlur = 7
   ctx.shadowOffsetX = 4
@@ -102,13 +87,13 @@ function plaque(k, x, y, z, w, h, yaw, text, bg, top, bottom, coverage = .84) {
   map.colorSpace = THREE.SRGBColorSpace
   map.anisotropy = 4
   const panel = new THREE.MeshStandardMaterial({map, roughness:.78})
-  mesh(k, new THREE.PlaneGeometry(w,h), panel, x,y,z,yaw).castShadow = false
+  k.mesh(new THREE.PlaneGeometry(w,h),panel,x,y,z,yaw)
 }
 
 // The gate carries a carved shield on each projecting pier, on its outer face only.
 function shield(k, x, y, z, stone, edge) {
   k.box(x,y,z,1.37,1.51,.052,edge)
-  mesh(k,new THREE.PlaneGeometry(1.27,1.41),crest('#efdcbe'),x,y,z+.036)
+  k.mesh(new THREE.PlaneGeometry(1.27,1.41),crest('#efdcbe'),x,y,z+.036)
 }
 
 export function buildGate(k) {
@@ -128,8 +113,11 @@ export function buildGate(k) {
   box(0,11.57,0,13.5,.15,2.34,shade)
   box(0,11.76,0,14,.25,2.64,mid)
   box(0,11.95,0,14.34,.14,2.93,light)
-  box(0,12.12,0,14.62,.18,3.17,dark)
-  box(0,12.26,0,14.75,.12,3.25,mid)
+  box(0,12.12,0,14.62,.18,3.69,dark)
+  // The beam and capitals share a continuous coping line. The narrow
+  // shadows beside the piers belong to the lower portal, not another cap.
+  const copingDepth=4.16
+  box(0,12.26,0,14.75,.12,copingDepth,mid)
   for (const [w,y,h] of [[11.7,12.63,.65],[5.32,13.18,.48],[4.19,13.62,.42]]) {
     box(0,y,0,w,h,1.76,stone)
     box(0,y+h*.5,0,w+.13,.08,1.88,shade)
@@ -175,8 +163,8 @@ export function buildGate(k) {
     }
     for (const [y,w,h,d,mat] of [
       [9.57,2.48,.15,3.88,shade],[9.71,2.69,.14,4,light],[10.65,2.59,1.77,3.71,mid],
-      [11.6,2.85,.17,3.96,shade],[11.77,3.11,.17,4.23,mid],[11.95,3.56,.19,4.51,dark],
-      [12.1,3.69,.15,4.66,light],[12.26,3.82,.16,4.83,mid],[12.87,1.43,1.1,2.4,stone],
+      [11.6,2.85,.17,3.92,shade],[11.77,3.11,.17,3.98,mid],[11.95,3.56,.19,4.04,dark],
+      [12.1,3.69,.15,4.10,light],[12.26,3.82,.16,copingDepth,mid],[12.87,1.43,1.1,2.4,stone],
       [12.75,1.50,.19,2.45,shade],
     ]) box(x,y,0,w,h,d,mat)
     profile(k,[[-.72,0],[.72,0],[0,.25]],2.42,stone,x,13.4,0)
@@ -195,8 +183,8 @@ export function buildGate(k) {
       span(k,[s*8.36+Math.cos(a)*1.33,3.78+Math.sin(a)*1.27,0],
         [s*8.36+Math.cos(a)*d,3.78+Math.sin(a)*d,0],.026,1.731,shade)
     }
-    box(8.67*s,6.82,0,4.7,.19,2.13,shade)
-    box(8.67*s,6.95,0,4.81,.09,2.23,mid)
+    box(9.39*s,6.82,0,6.14,.19,2.88,shade)
+    box(9.49*s,6.95,0,6.33,.09,3.14,mid)
     const wing = Array.from({length:15},(_,i) => [s*(6.43+3.55*i/14), 7.78+1.93*(1-i/14)**2.85])
     profile(k,[[6.43*s,6.98], ...wing, [9.98*s,6.98]],1.85,mid,0,0,0)
     profile(k,[...wing, ...wing.map(([u,v])=>[u,v+.105]).reverse()],2.04,shade,0,0,0)
@@ -218,11 +206,26 @@ export function buildMonument(k) {
   box(0,.30,z,23.6,.14,2.96,0xc9c1af)
   const wall = [[-8.1,0],[-7.43,4.1],[0,4.8],[7.43,4.1],[8.1,0]]
   profile(k,wall,1.08,stone,0,.36,z)
-  box(0,2.16,z+.59,6.87,1.83,.12,0x27353b)
-  plaque(k,0,2.16,z+.659,6.76,1.76,0,'華揚實竢','#27353b','#a3aba5','#718383',.96)
-  disc(k,0,4.02,z+.59,.83,.15,bronze)
-  disc(k,0,4.02,z+.70,.73,.12,green)
-  mesh(k,new THREE.CircleGeometry(.68,36),crest('#f5eee0'),0,4.02,z+.788)
+  box(0,2.42,z+.59,6.87,1.83,.12,0x313b40)
+  plaque(k,0,2.42,z+.659,6.76,1.76,0,'華揚實竢','#54616a','#1e292f','#27343d',.96)
+  const patina=0x293e48
+  // The circular emblems sit in a shallow notch at the ridge. The raised
+  // concentric borders catch the light from either direction of approach.
+  for(const s of sides){
+    disc(k,0,4.31,z+s*.59,.823,.15,patina,40)
+    disc(k,0,4.31,z+s*.68,.755,.05,0x778e90,40)
+    disc(k,0,4.31,z+s*.72,.71,.05,patina,40)
+    for(let i=0;i<48;i++){
+      const a=i*PI/24
+      box(.62*Math.sin(a),4.31+.62*Math.cos(a),z+s*.755,.042,.105,.028,0x809294).rotation.z=-a
+    }
+    disc(k,0,4.31,z+s*.75,.512,.026,0x72878a,36)
+    disc(k,0,4.31,z+s*.77,.476,.027,patina,36)
+    for(let j=-2;j<=2;j++)box(j*.145,4.33,z+s*.792,.072,.59-.038*j*j,.025,0x80989a)
+    for(const y of [4.15,4.31,4.52])box(0,y,z+s*.794,.63,.036,.027,0x80989a)
+    for(const y of [1.21,2.27,3.33,4.39])box(0,y,z+s*.542,16.15-.33*y,.013,.008,0xba9d85)
+    for(let j=-4;j<=4;j++)box(j*1.75,2.67-.08*Math.abs(j),z+s*.542,.012,4.57-.16*Math.abs(j),.008,0xba9d85)
+  }
   // Low relief of the old gate, an arched bridge and a train.
   for (const s of sides) {
     const x = 5.32*s
@@ -244,19 +247,25 @@ export function buildMonument(k) {
   box(0,.37,z+1.07,22,.31,.82,0x673c35)
   const leaves = new THREE.IcosahedronGeometry(1,0)
   for(let i=0;i<132;++i) {
-    const flower = mesh(k,leaves,[0x952642,0x712435,0xa43f46,0xba4e4a,0x83243b][i%5],
+    const flower = k.mesh(leaves,[0x952642,0x712435,0xa43f46,0xba4e4a,0x83243b][i%5],
       -10.93+i/6,.62+.065*Math.cos(i*1.9),z+1.03+.18*Math.sin(i*2.1))
     flower.scale.set(.29,.22,.25)
     flower.rotation.y=i
   }
-  // Reflecting basin on the approach side.
-  block(0,3.12,7.1,2.44)
-  box(0,.18,3.12,7.1,.36,2.44,0x5a6260)
-  box(0,.38,3.12,6.56,.08,1.88,new THREE.MeshStandardMaterial({color:0x719d9b,roughness:.12}))
-  for(const s of sides){
-    box(s*3.45,.41,3.12,.33,.13,2.53,0x949c97)
-    box(0,.41,3.12+s*1.09,6.62,.13,.35,0x949c97)
+  // Historical seals on the reverse face, visible from the teaching walk.
+  for(const [x,y,r] of [[5.86,2.99,.425],[4.61,1.32,.535],[2.69,1.88,.635],[-2.58,3.15,.51],[-2.66,1.15,.59]]){
+    disc(k,x,y,z-.59,r,.108,patina)
+    disc(k,x,y,z-.652,r*.83,.031,bronze)
+    disc(k,x,y,z-.675,r*.74,.024,patina)
+    for(let i=0;i<8;i++)box(x+Math.cos(i*PI/4)*r*.48,y+Math.sin(i*PI/4)*r*.48,z-.69,r*.103,r*.26,.014,bronze).rotation.z=i*PI/4
   }
+  for(const [x,y,w,h] of [[0,2.24,1.56,1.53],[3.46,3.4,2.28,.4],[1.46,1.23,.57,.58],[-4.54,3.55,1.52,.32],[-4.41,1.86,.97,1.02],[-6.43,2,.43,2.48]]){
+    box(x,y,z-.577,w,h,.09,patina)
+    for(let j=-1;j<=1;j++)box(x+j*w*.255,y,z-.63,w*.155,h*.56,.037,bronze)
+  }
+  const line=[[6.4,1.48],[3,2.92],[1.47,2.5],[-2.15,3.64],[-6.94,2.1]]
+  for(let j=1;j<line.length;j++)span(k,[...line[j-1],z-.554],[...line[j],z-.554],.032,.022,0xbba389)
+  box(0,.305,z-1.09,22,.22,.81,0x86775d)
 }
 
 export function buildBell(k) {
@@ -271,7 +280,7 @@ export function buildBell(k) {
   k.floor((x,z)=>{
     const r=Math.hypot(x,z)
     return r < 2.69 ? .45 : r < 2.93 ? .30 : r < 3.17 ? .15 : null
-  })
+  },[-3.17,-3.17,3.17,3.17])
   for (const s of sides) {
     for(const t of sides) {
       const x = 1.45*s, z = 1.45*t
@@ -295,7 +304,7 @@ export function buildBell(k) {
   cylinder(0,5.25,0,.056,2.44,.60,0x507c72,4).rotation.y=PI/4
   cylinder(0,5.56,0,.055,.105,.16,trim)
   cylinder(0,4.06,0,.063,.084,1.55,shadow)
-  mesh(k,new THREE.TorusGeometry(.185,.064,8,24),metal,0,3.31,0)
+  k.mesh(new THREE.TorusGeometry(.185,.064,8,24),metal,0,3.31,0)
   const section = [[.052,3.26],[.37,3.20],[.53,3.09],[.59,2.96],[.61,2.08],[.64,1.85],
     [.73,1.56],[.87,1.31],[.89,1.20],[.81,1.20],[.67,1.50],[.56,1.92],[.49,2.92],[0,3.06]]
   const geometry = new THREE.LatheGeometry(section.reverse().map(([r,h])=>new THREE.Vector2(r,h)),64)
@@ -305,7 +314,7 @@ export function buildBell(k) {
     if(y<1.6) pos.setY(i,y+.07*(1.6-y)/.4*Math.cos(8*Math.atan2(pos.getX(i),pos.getZ(i))))
   }
   geometry.computeVertexNormals()
-  mesh(k,geometry,metal,0,0,0)
+  k.mesh(geometry,metal)
   for(const [y,r] of [[3.02,.582],[2.92,.596],[2.85,.599],[2.19,.612],[2.12,.613],[1.96,.637],[1.63,.725]]){
     cylinder(0,y,0,r+.009,r+.012,.032,trim,32)
   }
@@ -386,7 +395,7 @@ function steamEngine(k,z) {
     const a=i*PI/8
     axial(k,.306,2.72+Math.cos(a)*.876,z+Math.sin(a)*.876,.039,.08,rim,6)
   }
-  mesh(k,new THREE.TorusGeometry(.226,.033,6,16),band,.462,2.64,z,PI/2)
+  k.mesh(new THREE.TorusGeometry(.226,.033,6,16),band,.462,2.64,z,PI/2)
   axial(k,.418,2.64,z,.07,.21,band,12)
   for(let i=0;i<3;i++) box(.46,2.64,z,.05,.45,.04,band).rotation.x=i*PI/3
   box(.406,3.15,z,.087,.254,.88,red)
@@ -470,35 +479,38 @@ function pantograph(k,x,z) {
 
 function mainline(k, x, z, electric) {
   const {box,block,cylinder,sign}=k
-  const paint = electric?0x496964:0x24644b
-  const stripe = electric?cream:0xf1b649
-  const roof = electric?0x849a94:0xd6d8d6
+  const paint = electric?0x566465:0x32565a
+  const stripe = electric?cream:0xe1aa58
+  const roof = electric?0x616663:0xaab2ba
   const number = electric ? 'SS1 0818' : 'DF4 7019'
-  const lower = electric?0x354c50:0x5c7178
+  const lower = electric?0x465355:0x84929f
   block(x,z,20.4,3.36)
   box(x,1.29,z,19.78,.42,2.99,iron)
   box(x,1.792,z,19.91,.79,3.145,lower)
   box(x,2.69,z,20.06,1.77,3.25,paint)
-  box(x,3.49,z,19.92,.72,3.12,paint)
-  box(x,1.89,z,20.12,.135,3.278,stripe)
+  box(x,3.49,z,19.92,.72,3.12,electric?cream:paint)
+  box(x,1.89,z,20.12,electric?.16:.115,3.278,stripe)
   box(x,2.902,z,20.13,electric?.249:.112,3.284,stripe)
+  if(electric)box(x,3.36,z,20.09,.86,3.267,cream)
   profile(k,[[-1.65,0],[-1.57,.233],[-1.09,.396],[1.09,.396],[1.57,.233],[1.65,0]],20.13,roof,x,3.775,z,PI/2)
   for(const s of sides){
     const xf=x+s*10.036
     const yaw = s*PI/2
     const sideYaw=s>0 ? 0:PI
     for(let i=-1;i<=1;++i) wheel(k,x+s*6.37+i*1.726,z,.498)
-    box(x+s*9.727,1.033,z,.69,.78,2.948,red)
-    for(let i=0;i<3;++i) box(x+s*10.098,.836+i*.189,z,.085,.091,2.566,iron)
+    box(x+s*9.727,1.033,z,.69,.78,2.948,electric?iron:red)
+    for(let i=0;i<3;++i)box(x+s*10.098,.68+i*.16,z,.085,.084,2.86,electric?red:iron)
     coupler(k,xf+s*.12,z,s)
     headlamp(k,xf,3.938,z,.194,s)
-    box(xf+s*.105,1.716,z,.106,.264,1.166,red)
-    sign(number,xf+s*.168,1.723,z,1.104,.218,'#fff7dc',null,yaw)
+    box(xf+s*.048,1.89,z,.075,electric?.16:.24,3.21,stripe)
+    box(xf+s*.105,1.89,z,.106,.264,1.166,red)
+    sign(number,xf+s*.168,1.89,z,1.104,.218,'#fff7dc',null,yaw)
+    if(electric)profile(k,[[-.85,2.98],[0,2.08],[.85,2.98]],.058,cream,xf+s*.094,0,z,yaw)
     for(const t of sides){
       box(xf+s*.014,3.347,z+t*.736,.084,.763,1.389,iron)
       box(xf+s*.068,3.342,z+t*.736,.046,.679,1.273,glass)
       span(k,[xf+s*.112,3.055,z+t*.553],[xf+s*.112,3.229,z+t*1.206],.045,.032,iron)
-      span(k,[xf+s*.085,2.889,z+t*1.562],[xf+s*.085,2.191,z],.091,.204,stripe)
+      if(!electric)span(k,[xf+s*.085,2.889,z+t*1.562],[xf+s*.085,2.191,z],.091,.204,stripe)
       box(xf+s*.031,2.368,z+t*1.112,.106,.26,.469,iron)
       for(const a of sides) headlamp(k,xf+s*.116,2.36,z+t*1.112+a*.103,.082,s)
       box(x+t*6.37,.934,z+s*1.181,5.017,.284,.34,iron)
@@ -528,9 +540,9 @@ function mainline(k, x, z, electric) {
     box(x,1.13,z+s*1.03,5.33,.626,.613,lower)
     for(let i=-4;i<=4;i++) {
       const u=x+i*1.481
-      const vent = electric? i%2===0 : Math.abs(i)>=3
+      const vent = electric||Math.abs(i)>=3
       box(u,3.33,z+s*1.634,1.239,.61,.061,vent ? iron : glass)
-      if (vent) for(let j=0;j<6;j++) box(u,3.077+j*.097,z+s*1.681,1.23,.044,.061,paint)
+      if (vent) for(let j=0;j<6;j++) box(u,3.077+j*.097,z+s*1.681,1.23,.044,.061,electric?cream:paint)
       else box(u,3.33,z+s*1.679,.054,.61,.033,rim)
       box(u-.712,2.723,z+s*1.626,.019,1.561,.015,lower)
     }
@@ -558,22 +570,54 @@ function mainline(k, x, z, electric) {
 export function buildTrains(k) {
   const {box} = k
   const gravel=grain(0x928e85,222,4.5)
-  for (const z of [-6.4,0,6.4]) {
-    for (let i=0;i<10;i++) box(-36+i*8,.048,z,8,.096,3.61,gravel)
-    for(let i=0;i<113;i++) box(-39.2+i*.70,.123,z,.237,.096,2.541,[0x715c48,0x62534b,0x5d4e44][i%3])
-    for (const s of sides) {
-      box(0,.198,z+s*.7175,79.51,.102,.091,0x7d5d46)
-      box(0,.249,z+s*.7175,79.53,.031,.102,0x999088)
-      for(const f of sides){
-        span(k,[s*39.55,.24,z+.72*f],[s*38.8,1.09,z+.72*f],.128,.128,iron)
-        box(s*38.81,.658,z+.72*f,.12,.865,.124,iron)
-      }
-      box(s*38.80,1.106,z,.161,.193,2.006,0x9f3721)
-      k.block(s*39.13,z,.94,1.93)
+  // Platform road and its turnout. SS1 lies on the diverging line, with
+  // the straight through road still visible beside it in the yard photos.
+  const platform=-4.76,split=-4,join=38,slope=.094
+  const branch=x=>platform-slope*(Math.min(join,x)-split)
+  const tracks=[platform,0,4.45]
+  function rails(length,z,offset=0){
+    const n=Math.ceil(length/8),w=length/n
+    for(let i=0;i<n;i++)box((i+.5)*w-length/2,.048+offset,z,w,.096,3.61,gravel)
+    for(const s of sides){
+      box(0,.198,z+s*.7175,length,.102,.091,0x7d5d46)
+      box(0,.249+offset,z+s*.7175,length,.031,.102,0x999088)
     }
   }
-  steamEngine(k,6.4)
-  mainline(k,16,0,false)
-  mainline(k,-12,-6.4,true)
-  k.floor((x,z)=>Math.abs(x)<40 && Math.abs(z)<8.2 && Math.abs(z-Math.round(z/6.4)*6.4)<1.79 ? .175 : null)
+  for (const z of tracks) {
+    rails(143.5,z)
+    for(let i=0;i<205;i++){
+      const x=-71.4+i*.70,d=z===platform&&x>split?z-branch(x):0
+      const c=[0x715c48,0x62534b,0x5d4e44][i%3]
+      if(d>2.65)box(x,.123,branch(x),.237,.096,2.541,c)
+      const extra=d>2.65?0:d
+      box(x,.123,z-extra/2,.237,.096,2.541+extra,c)
+    }
+    for (const s of sides) {
+      for(const f of sides){
+        span(k,[s*71.55,.24,z+.72*f],[s*70.8,1.09,z+.72*f],.128,.128,iron)
+        box(s*70.81,.658,z+.72*f,.12,.865,.124,iron)
+      }
+      box(s*70.80,1.106,z,.161,.193,2.006,0x9f3721)
+      k.block(s*71.13,z,.94,1.93)
+    }
+  }
+  const mid=(split+join)/2,angle=Math.atan(slope)
+  k.atSite(registration(0,0,mid,branch(mid),angle),()=>rails((join-split)/Math.cos(angle),0,.003))
+  k.atSite(registration(0,0,(71.75+join)/2,branch(join)),()=>rails(71.75-join,0,.003))
+  box(70.8,.57,branch(join),.48,1.13,2.03,0xc5bcb0)
+  k.block(70.8,branch(join),.48,2.03)
+  // Switch stand with the yellow and black direction board.
+  k.cylinder(split,.82,-2.83,.045,.084,1.52,iron,8)
+  axial(k,split,1.56,-2.83,.15,.21,iron,12)
+  axial(k,split-.113,1.56,-2.83,.096,.04,rubber,12)
+  box(split,.795,-2.37,.065,.87,.39,0xe3ae45)
+  for(const s of sides)box(split,.81,-2.37+s*.096,.078,.075,.249,iron).rotation.x=-s*.62
+  k.block(split,-2.61,.22,.88)
+  const first=k.group.children.length
+  k.atSite(registration(0,0,-44.1,0),()=>steamEngine(k,tracks[2]))
+  mainline(k,51,tracks[1],false)
+  k.atSite(registration(0,0,16.4,branch(16.4),angle),()=>mainline(k,0,0,true))
+  for(let i=0;i<first;i++)k.group.children[i].userData.track=true
+  k.floor((x,z)=>Math.abs(x)<71.75&&(tracks.some(axis=>Math.abs(z-axis)<1.79)||
+    (x>split&&Math.abs(z-branch(x))<1.79))?.175:null,[-71.75,branch(join)-1.79,71.75,tracks[2]+1.79])
 }

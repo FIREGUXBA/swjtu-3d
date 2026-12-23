@@ -1,6 +1,7 @@
 // Calibrated against the 100 m scale bar (~221 px on the 5140 px plan).
 // Plan units are 0.64 per 2048 px source pixel. Heights and floors use metres.
 export const METRES=1.775
+export const grade=-.004 // metres below the walking datum
 const surveyedProps=new Set(['南门','机车博物园','唐山钟','竢实扬华碑'])
 // Lane one follows the measurement line 30 cm outside the kerb.
 const track= (400-2*Math.PI*.30) / ((128+2*Math.PI*23.8)*METRES)

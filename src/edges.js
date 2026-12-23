@@ -1,38 +1,59 @@
-import {lawnX,walkYaw} from './promenade.js'
+import {lawnX,walkYaw,onLane,plazaJoint,walkNormalOffset} from './promenade.js'
+import {band,groundTools,roundPaving} from './ground.js'
+import {lowKerb,drainGrate} from './avenue/index.js'
+import {libraryPoint,libraryYaw} from './library/placement.js'
+import {stairProfile} from './library/stairs.js'
 import {perimeter} from './plan.js'
+import {roadClearance} from './nature.js'
 import {rng} from './kit.js'
 
 // The oblique footprint between the subsidiary sports halls and the courts.
 // The plan gives its footprint only. Avoid attributing a specific use.
 export function sportsAnnex(world){
-  const k=world.kit(94,175,-.55,'体育馆配楼')
+  const k=world.kit(61.4,198.1,0,'体育馆配楼')
   const {box,block}=k
   const wall='#d3c3a8',steel='#9faaa7',glass='#486875',ivory='#efe8d6'
-  block(0,0,39,19)
-  for(const [y,w,h,d,m] of [[4.2,39,8.4,19,wall],[8.2,39.3,4,19.2,glass],[10.3,40.2,.53,20.4,ivory]]){
-    box(0,y,0,w,h,d,m)
-  }
-  for(let s of [-1,1]){
-    for(let i=-7;i<=7;i++){
-      box(i*2.7,5.2,s*9.74,.28,10.4,.61,ivory)
-      box(i*2.7,10.74,0,.156,.41,20.06,steel)
-      if(i!==7)box(i*2.7+1.35,2.18,s*9.65,1.9,3.05,.12,glass)
+  const outline=[[-7.72,-24.75],[23.24,-4.02],[10.56,26.82],[-24.17,-.52]]
+  function slab(y,h,inset,material) {
+    const piece=box(0,y,0,1,h,1,material)
+    piece.geometry=piece.geometry.clone()
+    const vertices=piece.geometry.attributes.position
+    for(let i=0;i<vertices.count;i++){
+      const index=vertices.getZ(i)<0?(vertices.getX(i)<0?0:1):(vertices.getX(i)>0?2:3)
+      const [x,z]=outline[index]
+      vertices.setXYZ(i,x*inset,vertices.getY(i),z*inset)
     }
-    for(let i=-3;i<=3;i++)box(s*19.62,5.2,i*3,.51,10.43,.25,ivory)
-    box(0,3.86,s*10.7,11.12,.43,2.46,steel)
-    box(0,4.15,s*10.7,11.4,.16,2.64,ivory)
-    box(0,11.22,s*4,32,.78,1.36,'#809699')
-    for(let i=-6;i<=6;i++)box(i*2.58,11.65,s*4,.13,.06,1.46,ivory)
+    piece.geometry.computeVertexNormals()
   }
+  slab(4.2,8.4,.96,wall)
+  slab(8.2,4,.975,glass)
+  slab(10.3,.53,1,ivory)
+  for(let i=0;i<outline.length;i++){
+    const [x,z]=outline[i],[u,v]=outline[(i+1)%outline.length]
+    const dx=u-x,dz=v-z,width=Math.hypot(dx,dz),yaw=-Math.atan2(dz,dx)
+    block((x+u)*.49,(z+v)*.49,width*.98,1.15,yaw)
+    const bays=Math.round(width/2.7)
+    for(let j=0;j<bays;j++){
+      const t=(j+.5)/bays
+      box((x+t*dx)*.977,5.2,(z+t*dz)*.977,.27,10.4,.61,ivory,yaw)
+      box((x+(t+.47/bays)*dx)*.967,2.18,(z+(t+.47/bays)*dz)*.967,1.9,3.05,.12,glass,yaw)
+    }
+    if(i===1||i===3){
+      box((x+u)*.53,3.86,(z+v)*.53,11.12,.43,2.46,steel,yaw)
+      box((x+u)*.53,4.15,(z+v)*.53,11.4,.16,2.64,ivory,yaw)
+    }
+  }
+  box(0,10.63,0,37,.19,.49,steel,-.59)
   k.finish()
 }
 
 // Low wall sections, planting belts and the long parking strips on the west
 // side. Only the mapped perimeter is reproduced, with openings at the gates.
-export function edges(world,trees,{roadLine,stone,pave,light,bench}){
+export function edges(world,trees,stone){
+  const inRoad=roadClearance()
   const k=world.kit(0,0,0,'校园边界'),{box,block}=k
   const rand=rng(1023)
-  const openings=[[111,318,20],[514,-113,24],[90,-457,48],[-576,21,13],[-347,-114,14],[-478,313,16],
+  const openings=[[103,311,20],[502,-104,24],[90,-481,48],[-576,21,13],[-347,-114,14],[-478,313,16],
     [-144,-117,18],[405,107,23],[440,148,29],[419,321,17],[566,320,14],[259,316,8],[-156,318,9]]
   for(let j=1;j<perimeter.length;j++){
     const [x,z]=perimeter[j-1],[X,Z]=perimeter[j]
@@ -44,7 +65,7 @@ export function edges(world,trees,{roadLine,stone,pave,light,bench}){
       if(u>44&&u<388&&Math.abs(v+494.2-u*.18)<8)continue
       if(v>300&&u>-375||u>365&&v>99||u>500&&v< -100&&v> -130)continue
       if(i%3!==1)trees.plant(u-2.25*s,v-2.25*c,8+rand()*9,i%5?0:2)
-      if(world.blocked(u,v))continue
+      if(world.blocked(u,v)||inRoad(u,v)||inRoad(u+step*c*.5,v-step*s*.5)||inRoad(u-step*c*.5,v+step*s*.5))continue
       box(u,.46,v,step+.04,.92,.39,'#aa8065',a)
       box(u,.98,v,step+.04,.135,.5,'#ddcfb5',a)
       box(u,1.38,v,step+.03,.71,.13,'#5c644e',a)
@@ -54,13 +75,19 @@ export function edges(world,trees,{roadLine,stone,pave,light,bench}){
   }
   // Along the west edge of the central sports complex and the canteens.
   const paint=['#d5d4cb','#667683','#a1533f','#efece4','#537581','#394652']
-  for(const [x,z,n] of [[-321,307,22],[-242,311,44],[-92,312,47],[8,312,55],[193,312,42],[333,310,58],[212,322,26]]){
-    box(x,-.04,z,n*1.65,.102,5.8,'#949597')
+  // Each interval ends at the break between rows or at a driveway. The
+  // long strip beside the canal beyond the footbridge is a belt of trees.
+  for(const [lo,hi,z,occupied] of [[-289,-267,311.6,.81],[-287,-273,305.65,.51],
+    [-225,-165,312.4,.72],[-224,-204,306.3,.76],[-193,-168,306.4,.31],
+    [49,61.5,308,.3],[52,66,314.4,.34],[131,150,309.6,.78],[156,191,309.9,.84],
+    [130,151,316,.72],[154,192.5,316.2,.8],[360.6,388.8,309.9,.47]]){
+    const n=Math.round((hi-lo)/1.69),pitch=(hi-lo)/n
+    box((lo+hi)/2,-.042,z,hi-lo+.12,.1,3.55,'#b5b3ac').userData.surface={role:'parking'}
     for(let i=0;i<=n;i++){
-      const u=x+(i-n/2)*1.65
-      box(u,.025,z+.44,.046,.012,3.73,'#f0ede1')
-      if(i===n||rand()<.56)continue
-      const p=u+.81,q=z+.37
+      const u=lo+i*pitch
+      box(u,.023,z,.052,.012,3.48,'#ede7d7')
+      if(i===n||rand()>occupied)continue
+      const p=u+pitch/2,q=z
       const color=paint[Math.floor(rand()*paint.length)]
       box(p,.62,q,1.08,.8,2.58,color)
       box(p,1.18,q+.13,1,.6,1.6,'#33434e')
@@ -72,32 +99,44 @@ export function edges(world,trees,{roadLine,stone,pave,light,bench}){
       }
     }
   }
+  for(let i=0;i<23;i++){
+    const x=286.3+i*3.12
+    trees.plant(x,308.3+.013*(x-286),7.3+rand()*2.2,i%4?0:3)
+  }
   for(const [lo,hi] of [[-360,-145],[-133,95],[141,247],[269,400]]){
     for(let i=lo;i<hi;i+=5.5){
       if(Math.abs(i-259)<7)continue
-      trees.plant(i,318.1,9+rand()*4,i%4?0:3)
-      if(i>0&&i<95||i< -146)trees.plant(i,298.3,7+rand()*7,2)
+      if(i<123||i>197&&i<248)trees.plant(i,i>197?313.4:318.1,9+rand()*4,i%4?0:3)
+      if(i>0&&i<90||i< -146)trees.plant(i,291,7+rand()*7,2)
     }
   }
   // Gardens flanking the library axis and the alleys between teaching blocks.
-  roadLine([[lawnX(-75),-75],[lawnX(-121),-121]],26,stone,-.012)
-  for(let j=-4;j<=4;j++){
-    const z=-100-1.28*Math.abs(j),len=34-2.5*Math.abs(j)
-    const u=lawnX(z)+j*2.4,v=z+j*.46
-    box(u,.11,v,1.83,.27,len,'#c3b99e',walkYaw)
-    box(u,.27,v,1.52,.2,len-.3,'#668338',walkYaw)
-    for(let i=0;i<len-1;i+=1.6){
-      const a=i-(len-1)/2
-      trees.plant(u-.191*a,v+.982*a,1.72,i%2?0:1,true)
-    }
+  // The centre strip is planted. The four aisles meet the crosswalk in front of the beds.
+  const pitch=5.42
+  const frame={x:lawnX(-100),z:-100,angle:walkYaw}
+  const {area}=groundTools(k)
+  const aisle=[-81,-121].map(z=>[lawnX(z),z])
+  const front=u=>libraryPoint(u,-60),back=u=>onLane(frame,u,-26)
+  const half=walkNormalOffset-2.7
+  area([plazaJoint(-half),plazaJoint(half),back(half),back(-half)],stone,-.004).userData.surface={
+    role:'plaza',id:'library-axis-garden',landing:true,routes:[
+      {role:'path',use:'plaza',width:7.8,points:[band(aisle,-14.3)[0],band(aisle,14.3)[0]]},
+      ...[-1.5,-.5,.5,1.5].map(j=>({role:'path',width:pitch-2.6,points:band(aisle,j*pitch)}))
+    ]
   }
-  for(const [x,z,u,v] of [[55,-89,73,-99],[57,-184,72,-168],[136,-109,160,-135],[128,-161,150,-118],
-    [128,-134,158,-164],[220,-144,251,-127],[303,-159,337,-120],[303,-119,335,-155],
-    [162,-9,177,-43],[147,-48,184,-19],[242,-52,258,-39],[85,-27,101,-7],[-33,-116,-5,-90],[-16,-80,-42,-104]]){
-    roadLine([[x,z],[u,v]],2.1,pave,-.013)
+  // The stair landing and all four aisles use one continuous stone field.
+  const foot=u=>libraryPoint(u,stairProfile.stairFoot)
+  area([foot(-35),foot(35),front(35),front(-23),[-16.6,-67],[-27,-67]],stone,-.004).userData.surface={role:'apron',landing:true}
+  for(const u of [-12,-6.02,0,6.02,12])drainGrate(k,...front(u),libraryYaw)
+  for(let j=-2;j<=2;j++){
+    const point=(u,v)=>onLane(frame,j*pitch+u,v)
+    const ring=roundPaving([point(-1.3,-15.5),point(1.3,-15.5),point(1.3,15.5),point(-1.3,15.5)],1.23)
+    area(ring,'#71874c',-.004).userData.surface={role:'green',median:true}
+    lowKerb(k,ring,-.012)
+    for(let i=-2;i<=2;i++)trees.plant(...point(0,6.25*i),10.1+1.4*rand(),2,false,true)
   }
-  for(const [x,z,w,d] of [[141,-143,15,59],[238,-143,24,58],[317,-138,24,40],[163,-18,19,63],[252,-7,17,55],
-    [75,-18,19,46],[-39,-100,20,30],[-217,-15,17,34]]){
+  for(const [x,z,w,d] of [[141,-143,15,59],[238,-143,24,58],[317,-138,24,40],[252,-7,17,55],
+    [-208,-15,10,34]]){
     for(let j=0;j<w*d/29;j++){
       const u=x+(rand()-.5)*w,v=z+(rand()-.5)*d
       if(Math.abs(u-259)<14||Math.abs(v+62+.1*u)<13)continue
@@ -109,7 +148,7 @@ export function edges(world,trees,{roadLine,stone,pave,light,bench}){
     [130,127,0,5,34],[-25,116,5,0,31],[-116,117,6,0,15],[48,112,4,0,22],[71,127,5,0,10],
     [86,138,4,0,9],[22,298,4,0,23],[-116,197,4,0,5],[433,177,0,4,9],[561,229,0,4,19],
     [70,-204,5,.85,12],[138,-196,5,.78,13],[231,-181,5,.79,19],[300,-169,5,.82,11],
-    [-105,38,4,-2.45,11],[-191,55,4,-.46,12],[119,31,4,.24,14],[210,32,4,-.4,9]]){
+    [-105,38,4,-2.45,11],[-191,55,4,-.46,12],[210,32,4,-.4,9]]){
     for(let i=0;i<n;i++){
       const u=x+dx*i,v=z+dz*i
       if(Math.abs(u-52)<4||Math.abs(u-30)<7&&v<130||Math.abs(u)<6)continue
